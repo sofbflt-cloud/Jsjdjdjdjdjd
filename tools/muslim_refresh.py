@@ -1442,7 +1442,7 @@ s = once(s,
     "        final bool? open = await showDialog<bool>(\n"
     "          context: context,\n"
     "          builder: (BuildContext dialogContext) => AlertDialog(\n"
-    "            title: Text(context.l10n.autoSilent),\n"
+    "            title: Text(context.l10n.silentMode),\n"
     "            content: Text(context.l10n.silentNeedsPolicy),\n"
     "            actions: <Widget>[\n"
     "              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),\n"
