@@ -202,11 +202,25 @@ jobs:
           git add apps/noor
           if ! git diff --cached --quiet; then
             git commit -m "Add complete NOOR Flutter app and bundled source projects"
-            # README or other repo metadata may have landed while the large source
-            # archives were downloading. Rebase this generated commit before push.
-            git fetch origin main
-            git rebase origin/main
-            git push origin "HEAD:main"
+            # Documentation and release metadata can change while large source
+            # archives are downloading. Rebase and retry instead of failing on
+            # a concurrent fast-forward update.
+            pushed=false
+            for attempt in 1 2 3 4 5; do
+              git fetch origin main
+              git rebase origin/main
+              if git push origin "HEAD:main"; then
+                pushed=true
+                break
+              fi
+              echo "Concurrent main update detected (attempt $attempt); retrying."
+              git rebase --abort || true
+              sleep "$attempt"
+            done
+            if [ "$pushed" != true ]; then
+              echo "Could not publish assembled source after five retries."
+              exit 1
+            fi
           fi
 
       - name: Set up Java 17
