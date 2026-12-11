@@ -131,46 +131,32 @@ app_settings = once(
 )
 # Every prayer alert is migrated to one of the two bundled full recitations.
 # Preserve Adhan 2; old system, mute, short-beep and missing values become Adhan 1.
-# Migrate every old main-adhan choice to one of the bundled full recitations.
-# Keep the second full adhan if selected; system/silent/chimes become Adhan 1.
-adhan_pattern = (
-    r"adhanSound:\s*adhanWire is String\s*"
-    r"\?\s*AdhanSound\.fromWire\(adhanWire\)\s*"
-    r":\s*\(pick<bool>\('notificationSound',\s*true\)\s*"
-    r"\?\s*AdhanSound\.\w+\s*:\s*AdhanSound\.\w+\),"
-)
-app_settings, adhan_count = re.subn(
-    adhan_pattern,
-    "adhanSound: adhanWire == AdhanSound.adhanTwo.wire\\n"
-    "          ? AdhanSound.adhanTwo\\n"
-    "          : AdhanSound.adhanOne,",
-    app_settings,
-    count=1,
-    flags=re.DOTALL,
-)
-if adhan_count != 1:
-    raise RuntimeError(f"Could not migrate old adhan setting (matches: {adhan_count})")
+# Use stable field boundaries inside fromJson rather than matching one exact
+# formatting variant from the upstream AppSettings source.
+wire_at = app_settings.index("final Object? adhanWire")
+pre_wire_at = app_settings.index("final Object? preAdhanWire", wire_at)
 
-# The pre-adhan reminder remains a short chime, never a full call to prayer.
-pre_pattern = (
-    r"preAdhanSound:\s*preAdhanWire is String\s*"
-    r"\?\s*AdhanSound\.fromWire\(preAdhanWire\)\s*"
-    r":\s*\(pick<bool>\('preAdhanSound',\s*false\)\s*"
-    r"\?\s*AdhanSound\.\w+\s*:\s*AdhanSound\.silent\),"
+pre_start = app_settings.index("      preAdhanSound:", pre_wire_at)
+pre_end = app_settings.index("      libraryCdnBaseUrl:", pre_start)
+app_settings = (
+    app_settings[:pre_start]
+    + "      preAdhanSound: preAdhanWire is String\\n"
+      "          ? (preAdhanWire == 'system' ? AdhanSound.tanbihOne : AdhanSound.fromWire(preAdhanWire))\\n"
+      "          : (pick<bool>('preAdhanSound', false)\\n"
+      "              ? AdhanSound.tanbihOne\\n"
+      "              : AdhanSound.silent),\\n"
+    + app_settings[pre_end:]
 )
-app_settings, pre_count = re.subn(
-    pre_pattern,
-    "preAdhanSound: preAdhanWire is String\\n"
-    "          ? (preAdhanWire == 'system' ? AdhanSound.tanbihOne : AdhanSound.fromWire(preAdhanWire))\\n"
-    "          : (pick<bool>('preAdhanSound', false)\\n"
-    "              ? AdhanSound.tanbihOne\\n"
-    "              : AdhanSound.silent),",
-    app_settings,
-    count=1,
-    flags=re.DOTALL,
+
+adhan_start = app_settings.index("      adhanSound:", wire_at)
+adhan_end = app_settings.index("      notificationVibration:", adhan_start)
+app_settings = (
+    app_settings[:adhan_start]
+    + "      adhanSound: adhanWire == AdhanSound.adhanTwo.wire\\n"
+      "          ? AdhanSound.adhanTwo\\n"
+      "          : AdhanSound.adhanOne,\\n"
+    + app_settings[adhan_end:]
 )
-if pre_count != 1:
-    raise RuntimeError(f"Could not migrate old pre-adhan reminder (matches: {pre_count})")
 app_settings = once(
     app_settings,
     "lockScreenAllDay:\n"
