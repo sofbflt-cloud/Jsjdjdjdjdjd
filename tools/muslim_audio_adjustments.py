@@ -641,3 +641,541 @@ assert 'AdhanSound.system,' not in read("lib/features/settings/presentation/scre
 assert (ROOT / "lib/features/settings/presentation/screens/prayer_time_adjustments_screen.dart").exists()
 assert (ROOT / "test/prayer_adjustments_test.dart").exists()
 print("Muslim audio, lock-screen, monochrome identity and prayer-offset changes applied.")
+
+
+# ---------------------------------------------------------------------------
+# Additional usability and reliability pass (2026-12).
+
+# ---------------------------------------------------------------------------
+# Additional usability and reliability pass (2026-12).
+#
+# Keep the prayer follow-up screen under normal Android lifecycle control:
+# screen pinning can trap navigation, and holding the screen awake indefinitely
+# makes the device appear stuck. The notification remains scheduled natively.
+focus_path = "lib/features/prayer_engine/presentation/screens/prayer_commitment_screen.dart"
+focus = read(focus_path)
+focus = focus.replace("import 'package:flutter/services.dart';\n", "")
+focus = focus.replace(
+    "  static const MethodChannel _focus = MethodChannel('muslim/prayer_focus');\n"
+    "  static const MethodChannel _clock = MethodChannel('awan/clock');\n\n",
+    "",
+)
+focus = once(
+    focus,
+    "  void initState() {\n"
+    "    super.initState();\n"
+    "    _enableFocus();\n"
+    "    _ticker = Timer.periodic(const Duration(seconds: 20), (_) {\n"
+    "      if (mounted) setState(() => _now = DateTime.now());\n"
+    "    });\n"
+    "  }\n\n"
+    "  Future<void> _enableFocus() async {\n"
+    "    try {\n"
+    "      await _clock.invokeMethod<void>('keepScreenOn', <String, Object?>{'on': true});\n"
+    "    } catch (_) {}\n"
+    "    try {\n"
+    "      await _focus.invokeMethod<bool>('startPin');\n"
+    "    } catch (_) {\n"
+    "      // Android screen pinning remains controlled by the device owner/user.\n"
+    "    }\n"
+    "  }\n",
+    "  void initState() {\n"
+    "    super.initState();\n"
+    "    // No kiosk mode and no forced wake lock: the user retains the normal\n"
+    "    // power button, navigation and Android screen timeout controls.\n"
+    "    _ticker = Timer.periodic(const Duration(seconds: 20), (_) {\n"
+    "      if (mounted) setState(() => _now = DateTime.now());\n"
+    "    });\n"
+    "  }\n",
+    "remove forced prayer-screen pinning",
+)
+focus = focus.replace(
+    "      try {\n"
+    "        await _clock.invokeMethod<void>('keepScreenOn', <String, Object?>{'on': false});\n"
+    "      } catch (_) {}\n",
+    "",
+)
+focus = once(
+    focus,
+    "  void dispose() {\n"
+    "    _ticker?.cancel();\n"
+    "    _clock.invokeMethod<void>('keepScreenOn', <String, Object?>{'on': false}).catchError((Object _) {});\n"
+    "    _focus.invokeMethod<void>('stopPin').catchError((Object _) {});\n"
+    "    super.dispose();\n"
+    "  }\n",
+    "  void dispose() {\n"
+    "    _ticker?.cancel();\n"
+    "    super.dispose();\n"
+    "  }\n",
+    "release prayer screen native lock",
+)
+write(focus_path, focus)
+
+native_path = "android/app/src/main/kotlin/com/saip/awan/MainActivity.kt"
+native = read(native_path)
+pin_handlers = (
+    "                    \"startPin\" -> {\n"
+    "                        try {\n"
+    "                            runOnUiThread { startLockTask() }\n"
+    "                            result.success(true)\n"
+    "                        } catch (_: Exception) {\n"
+    "                            result.success(false)\n"
+    "                        }\n"
+    "                    }\n"
+    "                    \"stopPin\" -> {\n"
+    "                        try { runOnUiThread { stopLockTask() } } catch (_: Exception) {}\n"
+    "                        result.success(null)\n"
+    "                    }\n"
+)
+if pin_handlers in native:
+    native = native.replace(pin_handlers, "", 1)
+write(native_path, native)
+
+# Tasbih: animate the actual beads along the string, not just the counter label.
+tasbih_path = "lib/features/tasbih/presentation/screens/tasbih_screen.dart"
+tasbih = read(tasbih_path)
+tasbih = once(
+    tasbih,
+    "import 'dart:async';\n",
+    "import 'dart:async';\nimport 'dart:math' as math;\n",
+    "tasbih motion math import",
+)
+tasbih = once(
+    tasbih,
+    "class _TasbihScreenState extends State<TasbihScreen> {",
+    "class _TasbihScreenState extends State<TasbihScreen> with TickerProviderStateMixin {",
+    "tasbih animation ticker",
+)
+tasbih = once(
+    tasbih,
+    "  bool _loaded = false;\n",
+    "  bool _loaded = false;\n"
+    "  late final AnimationController _beadMotion;\n",
+    "tasbih animation controller field",
+)
+tasbih = once(
+    tasbih,
+    "  void initState() {\n"
+    "    super.initState();\n"
+    "    unawaited(_load());\n"
+    "  }\n",
+    "  void initState() {\n"
+    "    super.initState();\n"
+    "    _beadMotion = AnimationController(\n"
+    "      vsync: this,\n"
+    "      duration: const Duration(milliseconds: 1800),\n"
+    "    )..repeat();\n"
+    "    unawaited(_load());\n"
+    "  }\n\n"
+    "  @override\n"
+    "  void dispose() {\n"
+    "    _beadMotion.dispose();\n"
+    "    super.dispose();\n"
+    "  }\n",
+    "tasbih animation lifecycle",
+)
+tasbih = once(
+    tasbih,
+    "                          child: CustomPaint(painter: _TasbihBeadsPainter(\n"
+    "                            color: green, progress: target == 0 ? 0 : _counts[_selected] / target)),",
+    "                          child: AnimatedBuilder(\n"
+    "                            animation: _beadMotion,\n"
+    "                            builder: (BuildContext context, Widget? child) => CustomPaint(\n"
+    "                              painter: _TasbihBeadsPainter(\n"
+    "                                color: green,\n"
+    "                                progress: target == 0 ? 0 : _counts[_selected] / target,\n"
+    "                                phase: _beadMotion.value,\n"
+    "                              ),\n"
+    "                            ),\n"
+    "                          ),",
+    "animated tasbih beads",
+)
+tasbih = once(
+    tasbih,
+    "  const _TasbihBeadsPainter({required this.color, required this.progress});\n"
+    "  final Color color;\n"
+    "  final double progress;\n",
+    "  const _TasbihBeadsPainter({required this.color, required this.progress, required this.phase});\n"
+    "  final Color color;\n"
+    "  final double progress;\n"
+    "  final double phase;\n",
+    "tasbih painter phase input",
+)
+tasbih = once(
+    tasbih,
+    "    for (int i = 0; i < 9; i++) {\n"
+    "      final double x = unit * (i + 0.55);\n"
+    "      final double normal = (i - 4).abs() / 4;\n"
+    "      final double y = centreY + normal * size.height * 0.20;\n"
+    "      final Offset centre = Offset(x, y);\n"
+    "      final Rect rect = Rect.fromCircle(center: centre, radius: radius);",
+    "    for (int i = 0; i < 9; i++) {\n"
+    "      final double angle = phase * math.pi * 2 + i * 0.58;\n"
+    "      final double movement = math.sin(angle);\n"
+    "      final double x = unit * (i + 0.55) + movement * unit * 0.10;\n"
+    "      final double normal = (i - 4).abs() / 4;\n"
+    "      final double y = centreY + normal * size.height * 0.20 + movement * 4.5;\n"
+    "      final double beadRadius = radius * (1 + 0.045 * math.sin(angle + 0.8));\n"
+    "      final Offset centre = Offset(x, y);\n"
+    "      final Rect rect = Rect.fromCircle(center: centre, radius: beadRadius);",
+    "tasbih bead movement",
+)
+tasbih = once(
+    tasbih,
+    "      canvas.drawCircle(centre, radius, bead);\n"
+    "      canvas.drawCircle(centre, radius, Paint()..color = Colors.white.withOpacity(0.28)\n"
+    "        ..style = PaintingStyle.stroke..strokeWidth = 1.6);\n"
+    "      canvas.drawCircle(Offset(x - radius * 0.30, y - radius * 0.34),\n"
+    "        radius * 0.23, Paint()..color = Colors.white.withOpacity(0.78));",
+    "      canvas.drawCircle(centre, beadRadius, bead);\n"
+    "      canvas.drawCircle(centre, beadRadius, Paint()..color = Colors.white.withOpacity(0.28)\n"
+    "        ..style = PaintingStyle.stroke..strokeWidth = 1.6);\n"
+    "      canvas.drawCircle(Offset(x - beadRadius * 0.30, y - beadRadius * 0.34),\n"
+    "        beadRadius * 0.23, Paint()..color = Colors.white.withOpacity(0.78));",
+    "tasbih animated bead rendering",
+)
+tasbih = once(
+    tasbih,
+    "      oldDelegate.color != color || oldDelegate.progress != progress;",
+    "      oldDelegate.color != color || oldDelegate.progress != progress || oldDelegate.phase != phase;",
+    "tasbih repaint on animation phase",
+)
+write(tasbih_path, tasbih)
+
+# Prayer adjustment cards show the computed clock time before and after offsets.
+adjust_path = "lib/features/settings/presentation/screens/prayer_time_adjustments_screen.dart"
+adjust = read(adjust_path)
+adjust = once(
+    adjust,
+    "import 'package:awan/core/providers/core_providers.dart';\n",
+    "import 'package:awan/core/providers/core_providers.dart';\n"
+    "import 'package:awan/core/utils/labels.dart';\n",
+    "prayer clock formatter import",
+)
+adjust = once(
+    adjust,
+    "    final settings = ref.watch(settingsProvider);\n"
+    "    final bool isArabic = Localizations.localeOf(context).languageCode == 'ar';",
+    "    final settings = ref.watch(settingsProvider);\n"
+    "    final dayAsync = ref.watch(dayPrayerTimesProvider(ref.watch(todayProvider)));\n"
+    "    final today = dayAsync.valueOrNull;\n"
+    "    final bool isArabic = Localizations.localeOf(context).languageCode == 'ar';",
+    "load computed prayer times",
+)
+adjust = once(
+    adjust,
+    "                title: Text(_label(context, prayer)),\n"
+    "                subtitle: Text(\n"
+    "                  _offsetLabel(settings.adjustmentFor(prayer.key), isArabic),\n"
+    "                  style: Theme.of(context).textTheme.bodySmall,\n"
+    "                ),",
+    "                title: Row(\n"
+    "                  children: <Widget>[\n"
+    "                    Expanded(child: Text(_label(context, prayer))),\n"
+    "                    if (today != null)\n"
+    "                      Container(\n"
+    "                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),\n"
+    "                        decoration: BoxDecoration(\n"
+    "                          color: Theme.of(context).colorScheme.primaryContainer,\n"
+    "                          borderRadius: BorderRadius.circular(12),\n"
+    "                        ),\n"
+    "                        child: Text(\n"
+    "                          formatClock(today.timeOf(prayer), settings.localeCode),\n"
+    "                          style: Theme.of(context).textTheme.titleSmall?.copyWith(\n"
+    "                                fontWeight: FontWeight.w900,\n"
+    "                                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],\n"
+    "                              ),\n"
+    "                        ),\n"
+    "                      ),\n"
+    "                  ],\n"
+    "                ),\n"
+    "                subtitle: Column(\n"
+    "                  crossAxisAlignment: CrossAxisAlignment.start,\n"
+    "                  children: <Widget>[\n"
+    "                    if (today != null)\n"
+    "                      Text(\n"
+    "                        (isArabic ? 'قبل التعديل: ' : 'Before adjustment: ') +\n"
+    "                        formatClock(\n"
+    "                          today.timeOf(prayer).subtract(\n"
+    "                            Duration(minutes: settings.adjustmentFor(prayer.key)),\n"
+    "                          ),\n"
+    "                          settings.localeCode,\n"
+    "                        ),\n"
+    "                      )\n"
+    "                    else\n"
+    "                      Text(isArabic ? 'جارٍ حساب وقت الصلاة...' : 'Calculating prayer time...'),\n"
+    "                    Text(\n"
+    "                      (isArabic ? 'بعد التعديل: ' : 'Adjusted by: ') +\n"
+    "                      _offsetLabel(settings.adjustmentFor(prayer.key), isArabic),\n"
+    "                    ),\n"
+    "                  ],\n"
+    "                ),",
+    "show base and adjusted prayer clock times",
+)
+write(adjust_path, adjust)
+
+# Month view: replace the compressed wide table with readable daily cards.
+month_path = "lib/features/prayer_engine/presentation/screens/monthly_timetable_screen.dart"
+month = read(month_path)
+month = month.replace(
+    "                  ref.watch(settingsProvider).cityAr,",
+    "                  ui.localeCode == 'ar'\n"
+    "                      ? ref.watch(settingsProvider).cityAr\n"
+    "                      : ref.watch(settingsProvider).cityEn,",
+)
+month_start = month.index("class _MonthTable extends StatelessWidget {")
+month = month[:month_start] + r"""
+class _MonthTable extends StatelessWidget {
+  const _MonthTable({
+    required this.days,
+    required this.localeCode,
+    required this.elderly,
+  });
+
+  final List<DayPrayerTimes> days;
+  final String localeCode;
+  final bool elderly;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final DateTime today = DateTime.now();
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final int columns = constraints.maxWidth >= 760 ? 3 : 2;
+        const double horizontalPadding = 16;
+        const double gap = 8;
+        final double itemWidth =
+            (constraints.maxWidth - horizontalPadding * 2 - gap * (columns - 1)) /
+                columns;
+
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          itemCount: days.length,
+          separatorBuilder: (BuildContext context, int index) =>
+              const SizedBox(height: 10),
+          itemBuilder: (BuildContext context, int index) {
+            final DayPrayerTimes day = days[index];
+            final bool isToday = _isSameDay(day.date, today);
+
+            return Card(
+              margin: EdgeInsets.zero,
+              elevation: isToday ? 2 : 0,
+              color: isToday ? scheme.primaryContainer.withOpacity(0.36) : null,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                  color: isToday
+                      ? scheme.primary.withOpacity(0.45)
+                      : scheme.outlineVariant.withOpacity(0.65),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isToday
+                                ? scheme.primary
+                                : scheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            day.date.day.toString(),
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  color: isToday ? scheme.onPrimary : scheme.onSurface,
+                                  fontWeight: FontWeight.w900,
+                                  fontFeatures: const <FontFeature>[
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                weekdayName(day.date, localeCode),
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
+                              Text(
+                                "${day.date.day}/${day.date.month}/${day.date.year}",
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isToday)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.primary,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              localeCode == 'ar' ? 'اليوم' : 'Today',
+                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: scheme.onPrimary,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: <Widget>[
+                        for (final PrayerName prayer in PrayerName.values)
+                          SizedBox(
+                            width: itemWidth,
+                            child: _PrayerTimeTile(
+                              label: prayerLabel(context.l10n, prayer),
+                              time: formatClock(day.timeOf(prayer), localeCode),
+                              elderly: elderly,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+class _PrayerTimeTile extends StatelessWidget {
+  const _PrayerTimeTile({
+    required this.label,
+    required this.time,
+    required this.elderly,
+  });
+
+  final String label;
+  final String time;
+  final bool elderly;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withOpacity(0.48),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontSize: elderly ? 13 : null,
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            time,
+            textDirection: TextDirection.ltr,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: elderly ? 15 : null,
+                  fontWeight: FontWeight.w900,
+                  fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+"""
+write(month_path, month)
+
+# Quran reading surface: a narrower page width and clear surah opening basmala.
+quran_path = "lib/features/quran_tafseer/presentation/screens/quran_reader_screen.dart"
+quran = read(quran_path)
+quran = once(
+    quran,
+    "            constraints: const BoxConstraints(maxWidth: 940),",
+    "            constraints: const BoxConstraints(maxWidth: 760),",
+    "comfortable Quran page width",
+)
+quran = once(
+    quran,
+    "                      _PageHeading(\n"
+    "                        appearance: appearance,\n"
+    "                        surahName: refs.isEmpty ? '' : text.surah(refs.first.surah).nameAr,\n"
+    "                        juz: refs.isEmpty ? 1 : (index.positionOf(refs.first.surah, refs.first.ayah)?.juz ?? 1),\n"
+    "                        page: page,\n"
+    "                        pageLabel: l10n.page,\n"
+    "                        juzLabel: l10n.juz,\n"
+    "                      ),",
+    "                      _PageHeading(\n"
+    "                        appearance: appearance,\n"
+    "                        surahName: refs.isEmpty ? '' : text.surah(refs.first.surah).nameAr,\n"
+    "                        juz: refs.isEmpty ? 1 : (index.positionOf(refs.first.surah, refs.first.ayah)?.juz ?? 1),\n"
+    "                        page: page,\n"
+    "                        pageLabel: l10n.page,\n"
+    "                        juzLabel: l10n.juz,\n"
+    "                      ),\n"
+    "                      if (refs.isNotEmpty && refs.first.ayah == 1 &&\n"
+    "                          refs.first.surah != 1 && refs.first.surah != 9)\n"
+    "                        Padding(\n"
+    "                          padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),\n"
+    "                          child: Text(\n"
+    "                            'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',\n"
+    "                            textAlign: TextAlign.center,\n"
+    "                            textDirection: TextDirection.rtl,\n"
+    "                            style: TextStyle(\n"
+    "                              fontFamily: appearance.font.family,\n"
+    "                              fontFamilyFallback: kQuranFallback,\n"
+    "                              fontSize: appearance.ayahSize * 0.9,\n"
+    "                              color: palette.accent,\n"
+    "                            ),\n"
+    "                          ),\n"
+    "                        ),",
+    "surah basmala on printed page",
+)
+write(quran_path, quran)
+
+# Assertions are intentional: a source update must fail before compilation if any
+# of these reliability or interaction protections silently disappear.
+assert "startLockTask()" not in read(native_path)
+assert "stopLockTask()" not in read(native_path)
+assert "startPin" not in read(focus_path)
+assert "_beadMotion.repeat()" in read(tasbih_path)
+assert "phase: _beadMotion.value" in read(tasbih_path)
+assert "formatClock(today.timeOf(prayer)" in read(adjust_path)
+assert "class _PrayerTimeTile" in read(month_path)
+assert "maxWidth: 760" in read(quran_path)
+print("Prayer focus, animated tasbih, prayer clock adjustments, monthly timetable and Quran layout updated.")
