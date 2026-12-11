@@ -9,18 +9,19 @@ import 'package:awan/features/prayer_engine/domain/entities/adhan_sound.dart';
 /// naming: if they drift, the reader's choice silently reverts to a stale clip.
 void main() {
   group('AdhanSound storage', () {
-    test('every choice round trips through its stored value', () {
+    test('bundled choices round trip, while the old system value migrates', () {
       for (final AdhanSound sound in AdhanSound.values) {
+        if (sound == AdhanSound.system) continue;
         expect(AdhanSound.fromWire(sound.wire), sound);
       }
+      expect(AdhanSound.fromWire('system'), AdhanSound.adhanOne);
     });
 
-    test('an unknown or missing value means the system tone, never silence', () {
-      // A hand-edited preference or a value from a newer build must not leave the
-      // adhan mute without the reader asking for that.
-      expect(AdhanSound.fromWire(null), AdhanSound.system);
-      expect(AdhanSound.fromWire(''), AdhanSound.system);
-      expect(AdhanSound.fromWire('beep'), AdhanSound.system);
+    test('a missing or unknown value migrates to bundled Adhan 1', () {
+      expect(AdhanSound.fromWire(null), AdhanSound.adhanOne);
+      expect(AdhanSound.fromWire(''), AdhanSound.adhanOne);
+      expect(AdhanSound.fromWire('beep'), AdhanSound.adhanOne);
+      expect(AdhanSound.fromWire('system'), AdhanSound.adhanOne);
     });
 
     test('the wire values are stable text, not indices', () {

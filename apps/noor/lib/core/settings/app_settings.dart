@@ -517,9 +517,9 @@ class AppSettings {
       // The reader's clip, with the two older on/off switches read once as a
       // migration: on meant "the phone's own tone", off meant silence.
       preAdhanSound: preAdhanWire is String
-          ? AdhanSound.fromWire(preAdhanWire)
+          ? (preAdhanWire == 'system' ? AdhanSound.tanbihOne : AdhanSound.fromWire(preAdhanWire))
           : (pick<bool>('preAdhanSound', false)
-              ? AdhanSound.system
+              ? AdhanSound.tanbihOne
               : AdhanSound.silent),
       libraryCdnBaseUrl: pick<String>(
         'libraryCdnBaseUrl',
@@ -537,11 +537,9 @@ class AppSettings {
         'quranShowMutashabihat',
         defaults.quranShowMutashabihat,
       ),
-      adhanSound: adhanWire is String
-          ? AdhanSound.fromWire(adhanWire)
-          : (pick<bool>('notificationSound', true)
-              ? AdhanSound.adhanOne
-              : AdhanSound.silent),
+      adhanSound: adhanWire == AdhanSound.adhanTwo.wire
+          ? AdhanSound.adhanTwo
+          : AdhanSound.adhanOne,
       notificationVibration:
           pick<bool>('notificationVibration', defaults.notificationVibration),
       lockScreenAllDay: false,

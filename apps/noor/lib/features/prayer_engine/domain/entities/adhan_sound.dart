@@ -61,8 +61,8 @@ enum AdhanSound {
     tanbihThree,
   ];
 
-  /// A stored value back to a choice. An unknown or missing value is the system
-  /// tone, so a hand-edited preference cannot leave an alert mute.
+  /// A stored value back to a choice. Missing or unknown values migrate to
+  /// bundled Adhan 1 so the prayer alert always has an in-app recitation.
   static AdhanSound fromWire(String? wire) {
     // Older builds defaulted to the phone's alarm tone. Migrate that value
     // (and unknown values) to the bundled full adhan instead.
