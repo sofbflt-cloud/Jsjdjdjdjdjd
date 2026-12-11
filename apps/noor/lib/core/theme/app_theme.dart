@@ -88,7 +88,7 @@ class AppTheme {
         titleTextStyle: text.titleLarge,
         iconTheme: IconThemeData(color: ink, size: 22),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: surface,
         elevation: 0,
         margin: EdgeInsets.zero,
@@ -176,7 +176,7 @@ class AppTheme {
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
-      dialogTheme: DialogTheme(
+      dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
@@ -217,7 +217,7 @@ class AppTheme {
         labelStyle: text.labelMedium,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
-      tabBarTheme: TabBarTheme(
+      tabBarTheme: TabBarThemeData(
         labelColor: primary,
         unselectedLabelColor: inkSoft,
         indicatorColor: primary,
