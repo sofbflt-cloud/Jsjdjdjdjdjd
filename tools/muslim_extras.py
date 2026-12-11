@@ -679,7 +679,7 @@ else_at = s.find('                    else -> result.notImplemented()', start)
 if else_at < 0:
     raise RuntimeError("prayer-focus channel end not found")
 branches = """                    "overlayAllowed" -> {
-                        result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))
+                        result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity))
                     }
                     "openOverlaySettings" -> {
                         try {
