@@ -83,11 +83,27 @@ jobs:
           sed -i 's/^  intl: \^0\.19\.0$/  intl: ^0.20.3/' pubspec.yaml
           grep -q '^  intl: \^0\.20\.3$' pubspec.yaml
 
-          # Flutter 3.50 Material theme normalization and google_fonts FontWeight const fix.
-          sed -i 's/^  google_fonts: \\^6\\.3\\.0$/  google_fonts: ^6.3.3/' pubspec.yaml
-          sed -i 's/CardTheme(/CardThemeData(/g; s/DialogTheme(/DialogThemeData(/g; s/TabBarTheme(/TabBarThemeData(/g' lib/core/theme/app_theme.dart
-          grep -q '^  google_fonts: \\^6\\.3\\.3$' pubspec.yaml
-          ! grep -Eq 'CardTheme\\(|DialogTheme\\(|TabBarTheme\\(' lib/core/theme/app_theme.dart
+          # Flutter 3.50 Material theme API and google_fonts FontWeight const fix.
+          python3 - <<'PY'
+          from pathlib import Path
+          pub = Path('pubspec.yaml')
+          pub_text = pub.read_text(encoding='utf-8')
+          if '  google_fonts: ^6.3.0' in pub_text:
+              pub_text = pub_text.replace('  google_fonts: ^6.3.0', '  google_fonts: ^6.3.3', 1)
+          elif '  google_fonts: ^6.3.3' not in pub_text:
+              raise SystemExit('Expected google_fonts 6.3.0 or 6.3.3 in pubspec.yaml')
+          pub.write_text(pub_text, encoding='utf-8')
+          theme = Path('lib/core/theme/app_theme.dart')
+          theme_text = theme.read_text(encoding='utf-8')
+          theme_text = theme_text.replace('CardTheme(', 'CardThemeData(')
+          theme_text = theme_text.replace('DialogTheme(', 'DialogThemeData(')
+          theme_text = theme_text.replace('TabBarTheme(', 'TabBarThemeData(')
+          theme.write_text(theme_text, encoding='utf-8')
+          assert 'CardTheme(' not in theme_text
+          assert 'DialogTheme(' not in theme_text
+          assert 'TabBarTheme(' not in theme_text
+          assert '  google_fonts: ^6.3.3' in pub_text
+          PY
 
           # The Flutter/Kotlin toolchain used by this runner needs AGP 8.5.2+.
           # AGP 8.6.1 supports compileSdk 35 and requires Gradle 8.7.
