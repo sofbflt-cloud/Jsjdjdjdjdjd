@@ -729,6 +729,10 @@ pin_handlers = (
 )
 if pin_handlers in native:
     native = native.replace(pin_handlers, "", 1)
+native = native.replace(
+    "                        try { runOnUiThread { stopLockTask() } } catch (_: Exception) {}\n",
+    "",
+)
 write(native_path, native)
 
 # Tasbih: animate the actual beads along the string, not just the counter label.
