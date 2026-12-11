@@ -438,6 +438,37 @@ quran = once(
 )
 write(quran_path, quran)
 
+# Optional Google Play upload key. Private material is supplied at build time;
+# the keystore is never committed to the repository.
+gradle_path = "android/app/build.gradle"
+gradle = read(gradle_path)
+gradle = once(
+    gradle,
+    "    buildTypes {",
+    """    signingConfigs {
+        if (System.getenv("ANDROID_UPLOAD_KEYSTORE_PATH")) {
+            release {
+                storeFile file(System.getenv("ANDROID_UPLOAD_KEYSTORE_PATH"))
+                storePassword System.getenv("ANDROID_UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_UPLOAD_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {""",
+    "add optional Play signing config",
+)
+gradle = once(
+    gradle,
+    "            signingConfig = signingConfigs.debug",
+    """            signingConfig = System.getenv("ANDROID_UPLOAD_KEYSTORE_PATH")
+                ? signingConfigs.release
+                : signingConfigs.debug""",
+    "choose Play or CI sideload signing",
+)
+write(gradle_path, gradle)
+
 # Public Play profile: remove permissions not essential to core usage.
 manifest_path = "android/app/src/main/AndroidManifest.xml"
 manifest = read(manifest_path)
