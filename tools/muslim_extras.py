@@ -679,7 +679,7 @@ else_at = s.find('                    else -> result.notImplemented()', start)
 if else_at < 0:
     raise RuntimeError("prayer-focus channel end not found")
 branches = """                    "overlayAllowed" -> {
-                        result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity))
+                        result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity.applicationContext))
                     }
                     "openOverlaySettings" -> {
                         try {
@@ -704,7 +704,11 @@ branches = """                    "overlayAllowed" -> {
                     "openBatteryOptimizationSettings" -> {
                         try {
                             // Open Android's general allow-list UI; do not send a direct exemption request.
-                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            startActivity(
+                                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    data = android.net.Uri.parse("package:$packageName")
+                                }
+                            )
                             result.success(true)
                         } catch (_: Exception) {
                             result.success(false)
@@ -801,6 +805,8 @@ write(p, s)
 # Ask for special Android permissions once on first launch, after explaining why.
 p = "lib/features/shell/presentation/app_shell.dart"
 s = read(p)
+# Use the existing localized DND label; Awan has no autoSilent getter.
+s = s.replace("context.l10n.autoSilent", "context.l10n.silentMode")
 anchor = "      await ref.read(notificationServiceProvider).requestPermissions();\n    } catch (_) {}\n"
 permission_prompts = """      try {
         final bool overlayAllowed =
@@ -874,7 +880,7 @@ assert 'USE_FULL_SCREEN_INTENT' in read("android/app/src/main/AndroidManifest.xm
 assert 'android:showWhenLocked="true"' in read("android/app/src/main/AndroidManifest.xml")
 assert 'SYSTEM_ALERT_WINDOW' in read("android/app/src/main/AndroidManifest.xml")
 assert 'ACTION_MANAGE_OVERLAY_PERMISSION' in read("android/app/src/main/kotlin/com/saip/awan/MainActivity.kt")
-assert 'ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS' in read("android/app/src/main/kotlin/com/saip/awan/MainActivity.kt")
+assert 'ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' in read("android/app/src/main/kotlin/com/saip/awan/MainActivity.kt")
 assert 'class _TasbihBeadsPainter' in read("lib/features/tasbih/presentation/screens/tasbih_screen.dart")
 assert (ROOT / "lib/features/settings/presentation/screens/legal_document_screen.dart").exists()
 print("Muslim extras applied.")
