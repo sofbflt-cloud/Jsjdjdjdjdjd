@@ -469,6 +469,21 @@ gradle = once(
 )
 write(gradle_path, gradle)
 
+# Android 16 / API 36 is required for new Google Play apps and updates
+# from 31 August 2026. Keep compile and target SDK levels aligned.
+gradle, compile_count = re.subn(r"(?m)^\\s*compileSdk\\s*=\\s*35\\s*$", "    compileSdk = 36", gradle, count=1)
+if compile_count != 1:
+    raise RuntimeError("Expected compileSdk = 35 in upstream app Gradle file")
+gradle, target_count = re.subn(
+    r"(?m)^\\s*targetSdk\\s*=\\s*flutter\\.targetSdkVersion\\s*$",
+    "        targetSdk = 36",
+    gradle,
+    count=1,
+)
+if target_count != 1:
+    raise RuntimeError("Expected targetSdk = flutter.targetSdkVersion in upstream app Gradle file")
+
+
 # Public Play profile: remove permissions not essential to core usage.
 manifest_path = "android/app/src/main/AndroidManifest.xml"
 manifest = read(manifest_path)
