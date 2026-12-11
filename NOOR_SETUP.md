@@ -12,3 +12,5 @@ First-run onboarding now explains and offers the optional overlay and battery op
 First-run permission prompt labels reuse the existing Arabic and English Android settings translations.
 
 About screen displays developer name محمد and Telegram @mouhamed_ma.
+
+Android overlay uses the Activity application context; the first-run DND prompt uses the existing localized silentMode label. Battery exemption opens Android's app-specific user approval intent.
