@@ -155,6 +155,7 @@ write(p,s)
 # Tasbih screen inspired by the submitted visual: 4 adhkar tabs, separate counters,
 # saved state, target completion feedback and tactile bead strand.
 write("lib/features/tasbih/presentation/screens/tasbih_screen.dart", """import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -624,7 +625,7 @@ class AboutScreen extends StatelessWidget {
             child: Column(
               children: <Widget>[
                 ListTile(
-                  leading: const Icon(Icons.telegram),
+                  leading: const Icon(Icons.send_outlined),
                   title: const Text('التواصل عبر Telegram'),
                   subtitle: const Text(_telegram, textDirection: TextDirection.ltr),
                   trailing: const Icon(Icons.open_in_new),
