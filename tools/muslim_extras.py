@@ -699,7 +699,7 @@ branches = """                    "overlayAllowed" -> {
                     }
                     "openBatteryOptimizationSettings" -> {
                         try {
-                            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {\n                                data = android.net.Uri.parse("package:$packageName")\n                            })
+                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))\n                            })
                             result.success(true)
                         } catch (_: Exception) {
                             result.success(false)
