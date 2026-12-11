@@ -167,6 +167,10 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "complete" -> {
+                        val prayerPayload = call.argument<String>("payload") ?: ""
+                        if (prayerPayload.startsWith("prayer:")) {
+                            AdhanAlarm.cancelFollowUpForPrayer(applicationContext, prayerPayload)
+                        }
                         try {
                             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                                 .cancel(AdhanNotification.ID)

@@ -62,9 +62,6 @@ class _PrayerCommitmentScreenState extends State<PrayerCommitmentScreen> {
       try {
         await _clock.invokeMethod<void>('keepScreenOn', <String, Object?>{'on': false});
       } catch (_) {}
-      try {
-        await _focus.invokeMethod<void>('complete');
-      } catch (_) {}
       if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _saving = false);

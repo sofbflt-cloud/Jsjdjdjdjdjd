@@ -86,6 +86,40 @@ class _AppShellState extends ConsumerState<AppShell>
       await ref.read(notificationServiceProvider).requestPermissions();
     } catch (_) {}
     try {
+      final bool allowed = await _prayerFocusChannel.invokeMethod<bool>('fullScreenAllowed') ?? true;
+      if (!allowed && mounted) {
+        final bool? open = await showDialog<bool>(
+          context: context,
+          builder: (BuildContext dialogContext) => AlertDialog(
+            title: Text(context.l10n.fullScreenPermission),
+            content: Text(context.l10n.fullScreenPermissionDesc),
+            actions: <Widget>[
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.l10n.openSettings)),
+            ],
+          ),
+        );
+        if (open == true) await _prayerFocusChannel.invokeMethod<void>('openFullScreenSettings');
+      }
+    } catch (_) {}
+    try {
+      final audio = ref.read(audioManagerServiceProvider);
+      if (!await audio.hasPolicyAccess() && mounted) {
+        final bool? open = await showDialog<bool>(
+          context: context,
+          builder: (BuildContext dialogContext) => AlertDialog(
+            title: Text(context.l10n.autoSilent),
+            content: Text(context.l10n.silentNeedsPolicy),
+            actions: <Widget>[
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.l10n.openSettings)),
+            ],
+          ),
+        );
+        if (open == true) await audio.openPolicySettings();
+      }
+    } catch (_) {}
+    try {
       await ref.read(settingsControllerProvider.notifier).mutate(
         (AppSettings current) => current.copyWith(onboardingSeen: true),
       );
@@ -104,8 +138,11 @@ class _AppShellState extends ConsumerState<AppShell>
     if (!mounted || _focusVisible || !ref.read(settingsProvider).prayerFocusEnabled) {
       return;
     }
-    if (!payload.startsWith('prayer:')) return;
-    final String rest = payload.substring('prayer:'.length);
+    final String prefix = payload.startsWith('prayer-followup:')
+        ? 'prayer-followup:'
+        : 'prayer:';
+    if (!payload.startsWith(prefix)) return;
+    final String rest = payload.substring(prefix.length);
     final int split = rest.indexOf(':');
     if (split <= 0) return;
     final String key = rest.substring(0, split);
@@ -170,7 +207,9 @@ class _AppShellState extends ConsumerState<AppShell>
             onConfirm: (String status) async {
               await _confirmationStore.confirm(prayer.key, at, status);
               try {
-                await _prayerFocusChannel.invokeMethod<void>('complete');
+                await _prayerFocusChannel.invokeMethod<void>('complete', <String, Object?>{
+                  'payload': 'prayer:' + prayer.key + ':' + at.toIso8601String(),
+                });
               } catch (_) {}
             },
           ),

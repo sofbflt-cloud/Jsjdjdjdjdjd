@@ -86,6 +86,10 @@ class NotificationIds {
   static int adhan(int prayerIndex, int dayOffset) =>
       _base + dayOffset * _daySpan + prayerIndex;
 
+  /// Follow-up at the end of the prayer-focus delay.
+  static int prayerFollowUp(int prayerIndex, int dayOffset) =>
+      _base + 25000 + dayOffset * _daySpan + prayerIndex;
+
   /// Pre-adhan reminder for the same slot.
   static int preAdhan(int prayerIndex, int dayOffset) =>
       _base + 50000 + dayOffset * _daySpan + prayerIndex;

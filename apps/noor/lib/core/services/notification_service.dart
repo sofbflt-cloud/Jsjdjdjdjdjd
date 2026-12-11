@@ -209,6 +209,16 @@ class NotificationService {
         enableVibration: false,
       ),
     );
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        kPrayerFocusChannelId,
+        'تأكيد الصلاة',
+        description: 'شاشة متابعة الصلاة بعد الأذان',
+        importance: Importance.max,
+        playSound: false,
+        enableVibration: false,
+      ),
+    );
     // One channel per alert mode. A channel's sound and vibration are baked in at
     // creation and later edits are ignored, so «إشعار» / «اهتزاز» / «اهتزاز ونغمة»
     // cannot be a flag on a single adhan channel — they are three channels, and
@@ -336,24 +346,27 @@ class NotificationService {
       // A reminder is audible only when the reader asked for it *and* this item
       // was planned with sound; the adhan keeps its own choice.
       final bool reminderAudible = item.playsSound && preAdhanSound.audible;
-      // The chosen clip *is* the channel id: a channel's sound is frozen when it
-      // is created, so picking a different clip must mean a different channel.
-      final String channel = item.isReminder
-          ? preAdhanSound.reminderChannelId()
-          : switch (item.alertMode) {
-              AdhanAlertMode.tone => adhanSound.adhanChannelId(),
-              AdhanAlertMode.vibrate => AdhanSound.vibrateChannelId,
-              AdhanAlertMode.quiet => AdhanSound.quietChannelId,
-            };
-      final bool sounds = item.isReminder
-          ? reminderAudible
-          : (adhanSound.audible && item.alertMode == AdhanAlertMode.tone);
-      final bool buzzes = item.alertMode != AdhanAlertMode.quiet;
+      final bool prayerFollowUp = item.payload?.startsWith('prayer-followup:') ?? false;
+      final String channel = prayerFollowUp
+          ? kPrayerFocusChannelId
+          : item.isReminder
+              ? preAdhanSound.reminderChannelId()
+              : switch (item.alertMode) {
+                  AdhanAlertMode.tone => adhanSound.adhanChannelId(),
+                  AdhanAlertMode.vibrate => AdhanSound.vibrateChannelId,
+                  AdhanAlertMode.quiet => AdhanSound.quietChannelId,
+                };
+      final bool sounds = prayerFollowUp
+          ? false
+          : item.isReminder
+              ? reminderAudible
+              : (adhanSound.audible && item.alertMode == AdhanAlertMode.tone);
+      final bool buzzes = !prayerFollowUp && item.alertMode != AdhanAlertMode.quiet;
 
       // Android: hand the alarm to the native scheduler, which posts under one
       // fixed id. Everything below is the plugin path, still used on iOS and
       // for the pre-adhan reminder.
-      if (Platform.isAndroid && !item.isReminder) {
+      if (Platform.isAndroid && (!item.isReminder || prayerFollowUp)) {
         nativeAdhans.add(<String, Object?>{
           'id': item.id,
           'at': item.at.millisecondsSinceEpoch,
@@ -477,6 +490,7 @@ class NotificationService {
     return armed;
   }
 
+  static const String kPrayerFocusChannelId = 'muslim.prayer-focus';
   static const int _salawatReminderBaseId = 970000;
   static const int _salawatAndroidSlots = 15;
   static const int _salawatIosSlots = 4;

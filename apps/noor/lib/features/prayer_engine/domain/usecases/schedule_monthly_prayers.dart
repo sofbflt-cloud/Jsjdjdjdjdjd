@@ -117,6 +117,20 @@ class ScheduleMonthlyPrayers {
           alertMode: settings.adhanPreferences.alertModeFor(prayer.key),
         ));
 
+        if (settings.prayerFocusEnabled) {
+          final int delay = settings.prayerFocusDelayMinutes.clamp(5, 60);
+          items.add(ScheduledAdhan(
+            id: NotificationIds.prayerFollowUp(prayer.notificationIndex, offset),
+            at: at.add(Duration(minutes: delay)),
+            title: text.title,
+            body: text.body,
+            payload: 'prayer-followup:' + prayer.key + ':' + date.toIso8601String(),
+            isReminder: true,
+            playsSound: false,
+            alertMode: AdhanAlertMode.quiet,
+          ));
+        }
+
         // The pre-prayer hourglass: off unless the reader asked for it, and
         // silent unless they asked for the chime too. Minutes default to 20 in
         // the settings model, so an install that enabled the switch but never

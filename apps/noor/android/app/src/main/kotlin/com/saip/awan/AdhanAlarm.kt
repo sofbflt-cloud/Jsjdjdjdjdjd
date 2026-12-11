@@ -107,6 +107,28 @@ object AdhanAlarm {
             .apply()
     }
 
+
+    fun cancelFollowUpForPrayer(context: Context, adhanPayload: String) {
+        val parts = adhanPayload.split(":")
+        if (parts.size < 2) return
+        val prefix = "prayer-followup:" + parts[1] + ":"
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val plan = readPlan(context)
+        val kept = JSONArray()
+        for (i in 0 until plan.length()) {
+            val entry = plan.optJSONObject(i) ?: continue
+            if (entry.optString("payload").startsWith(prefix)) {
+                manager.cancel(pendingIntent(context, entry.optInt("id", 0), entry))
+            } else {
+                kept.put(entry)
+            }
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PLAN, kept.toString())
+            .apply()
+    }
+
     /**
      * Alarms do not survive a reboot. The plan is kept as JSON, so the boot
      * receiver can arm the remaining prayers without the Flutter engine — the
@@ -126,6 +148,7 @@ object AdhanAlarm {
                     "body" to entry.optString("body"),
                     "channel" to entry.optString("channel"),
                     "countdown" to entry.optLong("countdown"),
+                    "payload" to entry.optString("payload"),
                 )
             )
         }
@@ -250,11 +273,11 @@ object AdhanNotification {
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setAutoCancel(!payload.startsWith("prayer:"))
-            .setOngoing(payload.startsWith("prayer:"))
+            .setAutoCancel(!(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:")))
+            .setOngoing(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:"))
             .setContentIntent(open)
             .apply {
-                if (payload.startsWith("prayer:")) setFullScreenIntent(open, true)
+                if (payload.startsWith("prayer:") || payload.startsWith("prayer-followup:")) setFullScreenIntent(open, true)
             }
             .setTimeoutAfter(TIMEOUT_MS)
             .apply {
