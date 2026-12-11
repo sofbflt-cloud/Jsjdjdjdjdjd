@@ -83,6 +83,15 @@ jobs:
           sed -i 's/^  intl: \^0\.19\.0$/  intl: ^0.20.3/' pubspec.yaml
           grep -q '^  intl: \^0\.20\.3$' pubspec.yaml
 
+          # The Flutter/Kotlin toolchain used by this runner needs AGP 8.5.2+.
+          # AGP 8.6.1 supports compileSdk 35 and requires Gradle 8.7.
+          sed -i 's/id "com.android.application" version "8.1.0"/id "com.android.application" version "8.6.1"/' android/settings.gradle
+          sed -i 's/id "org.jetbrains.kotlin.android" version "1.8.22"/id "org.jetbrains.kotlin.android" version "2.4.0"/' android/settings.gradle
+          sed -i 's/gradle-8.3-all.zip/gradle-8.7-all.zip/' android/gradle/wrapper/gradle-wrapper.properties
+          grep -q 'com.android.application" version "8.6.1"' android/settings.gradle
+          grep -q 'org.jetbrains.kotlin.android" version "2.4.0"' android/settings.gradle
+          grep -q 'gradle-8.7-all.zip' android/gradle/wrapper/gradle-wrapper.properties
+
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -189,8 +198,8 @@ jobs:
 
       - name: Run Flutter tests
         working-directory: apps/noor
-        run: flutter test
-        continue-on-error: true
+        # The DST regression case expects Egypt's IANA timezone, not the runner's UTC.
+        run: TZ=Africa/Cairo flutter test
 
       - name: Build universal Android APK
         working-directory: apps/noor
