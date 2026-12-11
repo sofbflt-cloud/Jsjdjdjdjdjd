@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: muslim-android-release
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   assemble-and-build:
