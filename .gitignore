@@ -1,0 +1,23 @@
+# Generated release bundles
+/release/
+/dist/
+
+# Android signing materials and secrets
+*.jks
+*.keystore
+*.p12
+*.pfx
+.env
+.env.*
+
+# Local Flutter and IDE output
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+.gradle/
+.idea/
+.vscode/
+.DS_Store
+__pycache__/
+*.py[cod]
