@@ -200,7 +200,7 @@ class MainActivity : FlutterActivity() {
                         } else result.success(true)
                     }
                     "overlayAllowed" -> {
-                        result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))
+                        result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity))
                     }
                     "openOverlaySettings" -> {
                         try {

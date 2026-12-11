@@ -160,7 +160,7 @@ class _AppShellState extends ConsumerState<AppShell>
         final bool? open = await showDialog<bool>(
           context: context,
           builder: (BuildContext dialogContext) => AlertDialog(
-            title: Text(context.l10n.autoSilent),
+            title: Text(context.l10n.silentMode),
             content: Text(context.l10n.silentNeedsPolicy),
             actions: <Widget>[
               TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),
