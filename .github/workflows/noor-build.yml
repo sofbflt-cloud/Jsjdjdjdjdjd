@@ -8,7 +8,6 @@ on:
       - 'NOOR_SETUP.md'
       - 'tools/**'
       - 'tools/muslim_refresh.py'
-      - 'tools/muslim_extra.py'
       - 'tools/muslim_experience_patch.py'
   workflow_dispatch:
 
@@ -192,8 +191,6 @@ jobs:
       - name: Apply tasbih, legal pages and special Android permission changes
         run: python3 tools/muslim_experience_patch.py apps/noor
 
-      - name: Apply Muslim tasbeeh, legal and Android permissions
-        run: python3 tools/muslim_extra.py apps/noor
 
       - name: Commit the complete source tree to main
         shell: bash
