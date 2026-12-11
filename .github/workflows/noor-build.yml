@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/noor-build.yml'
       - 'NOOR_SETUP.md'
+      - 'tools/muslim_refresh.py'
   workflow_dispatch:
 
 permissions:
