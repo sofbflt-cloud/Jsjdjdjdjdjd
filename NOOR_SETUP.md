@@ -8,3 +8,5 @@ The latest CI applies the tasbih, privacy/terms, developer contacts, special And
 CI script corrected: optional first-run overlay and battery dialogs now use Python syntax.
 
 First-run onboarding now explains and offers the optional overlay and battery optimization permissions. Users may decline and change them later in adhan settings.
+
+First-run permission prompt labels reuse the existing Arabic and English Android settings translations.
