@@ -1,3 +1,10 @@
-# م | مسلم — UI and permissions update
+# سجل ملاحظات تحديثات م | مسلم
 
-This update adds a four-dhikr interactive tasbih, offline privacy policy and terms pages, developer contact shortcuts, and opt-in Android settings entries for overlay access, battery optimization exemption, and Do Not Disturb access. Android special permissions are requested only after the user selects the relevant action in settings.
+هذا الملف سجل داخلي موجز لتغييرات سابقة في الواجهة والأذونات. تعليماته القديمة حول طلب صلاحيات overlay أو battery optimization أو تثبيت APK ذاتياً لم تعد تمثل إعدادات نسخة التوزيع العام الحالية.
+
+راجع الوثائق المحدثة بدلاً من تطبيق تعليمات هذا السجل:
+
+- [README.md](README.md) — وصف المشروع وطريقة البناء.
+- [سياسة الخصوصية](docs/privacy/index.html) — الإفصاحات والبيانات.
+- [قائمة تحقق Google Play](docs/PLAY_STORE_RELEASE_CHECKLIST.md) — الأذونات والتوقيع ومتطلبات المتجر.
+- [عملية الإصدار](docs/RELEASE_PROCESS.md) — خطوات بناء الحزم والتحقق منها.
