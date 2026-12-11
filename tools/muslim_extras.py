@@ -621,42 +621,46 @@ write("TERMS.md", """# شروط الاستخدام — م | مسلم
 
 p = "android/app/src/main/AndroidManifest.xml"
 s = read(p)
-if 'android.permission.USE_FULL_SCREEN_INTENT' not in s:
-    s, count = re.subn(
-        r'(?m)^([ \t]*)<application\b',
-        r'\1<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />\n\1<application',
-        s,
-        count=1,
-    )
-    if count != 1:
-        raise RuntimeError("Could not insert USE_FULL_SCREEN_INTENT permission")
-if 'android.permission.SYSTEM_ALERT_WINDOW' not in s:
-    s = once(
-        s,
-        '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
-        '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
-        '    <!-- Optional, user-granted permission for a prayer prompt over other apps. -->\n'
-        '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
-        "overlay permission manifest",
-    )
-if 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' not in s:
-    s = once(
-        s,
-        '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
-        '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
-        '    <!-- User-approved exemption request for reliable scheduled prayer alerts. -->\n'
-        '    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />',
-        "battery optimization request permission",
-    )
+
+def ensure_permission(permission: str, comment: str = "") -> None:
+    global s
+    if permission in s:
+        return
+    marker = '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+    if marker in s:
+        addition = marker + "\\n"
+        if comment:
+            addition += "    <!-- " + comment + " -->\\n"
+        addition += '    <uses-permission android:name="' + permission + '" />'
+        s = s.replace(marker, addition, 1)
+    else:
+        pos = s.find("<application")
+        if pos < 0:
+            raise RuntimeError("Android manifest application node not found")
+        line = '    <uses-permission android:name="' + permission + '" />\\n'
+        s = s[:pos] + line + s[pos:]
+
+ensure_permission(
+    "android.permission.USE_FULL_SCREEN_INTENT",
+    "Full-screen adhan notifications require this user-visible capability on Android 14+.",
+)
+ensure_permission(
+    "android.permission.SYSTEM_ALERT_WINDOW",
+    "Optional overlay permission; Android asks the user separately.",
+)
+ensure_permission(
+    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+    "Optional battery exemption requested only after the user's explicit action.",
+)
+
 s = re.sub(r'android:label="[^"]+"', 'android:label="م | مسلم"', s, count=1)
-activity_anchor = '        <activity\n            android:name=".MainActivity"\n'
 if 'android:showWhenLocked="true"' not in s:
-    s = once(
-        s,
-        activity_anchor,
-        activity_anchor + '            android:showWhenLocked="true"\n'
-        '            android:turnScreenOn="true"\n',
-        "show adhan screen over lock screen",
+    s = s.replace(
+        'android:name=".MainActivity"',
+        'android:name=".MainActivity"\\n'
+        '            android:showWhenLocked="true"\\n'
+        '            android:turnScreenOn="true"',
+        1,
     )
 write(p, s)
 
@@ -699,7 +703,11 @@ branches = """                    "overlayAllowed" -> {
                     }
                     "openBatteryOptimizationSettings" -> {
                         try {
-                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))\n                            })
+                            startActivity(
+                                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    data = android.net.Uri.parse("package:$packageName")
+                                }
+                            )\n                            })
                             result.success(true)
                         } catch (_: Exception) {
                             result.success(false)
