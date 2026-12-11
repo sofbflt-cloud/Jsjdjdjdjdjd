@@ -255,6 +255,7 @@ jobs:
           KEYSTORE="$HOME/.android/muslim-sideload.keystore"
           LEGACY="$HOME/.android/debug.keystore"
           PREVIOUS_RELEASE_CERT="4536e337da619ed8925d0f4bd20c212abb82362ed5be4f83ab123c59d9f32f6f"
+          COMPATIBILITY="Reused the stable cached sideload signing identity"
 
           if [ ! -s "$KEYSTORE" ]; then
             LEGACY_CERT=""
@@ -294,6 +295,7 @@ jobs:
       # Save immediately, before compilation, so later build/test failures do
       # not cause the next workflow run to generate a different signing key.
       - name: Pin stable sideload signing key
+        if: steps.stable-sideload.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ~/.android/muslim-sideload.keystore
@@ -472,11 +474,11 @@ jobs:
           set -euo pipefail
           mkdir -p ../../release
           cp build/app/outputs/flutter-apk/app-release.apk ../../release/MUSLIM-Android.apk
-          cp build/app/outputs/bundle/release/app-release.aab ../../release/MUSLIM-Android.aab
-          cd ../../release
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../../release/MUSLIM-Android-arm64.apk
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ../../release/MUSLIM-Android-armeabi-v7a.apk
           cp build/app/outputs/flutter-apk/app-x86_64-release.apk ../../release/MUSLIM-Android-x86_64.apk
+          cp build/app/outputs/bundle/release/app-release.aab ../../release/MUSLIM-Android.aab
+          cd ../../release
           sha256sum MUSLIM-Android*.apk MUSLIM-Android.aab > SHA256SUMS.txt
           if [ -n "${ANDROID_UPLOAD_KEYSTORE_PATH:-}" ]; then
             SIGNING_MODE="Configured Android upload key"
@@ -492,6 +494,7 @@ jobs:
           Version: 1.1.0+${GITHUB_RUN_NUMBER}
           Signing: ${SIGNING_MODE}
           Signing certificate SHA-256: ${APK_SIGNING_CERT_SHA256}
+          Signing compatibility: ${ANDROID_SIDELOAD_COMPATIBILITY}
           APK signature schemes: V1 + V2
           Minimum Android API: 23
           Target Android API: 36
