@@ -85,6 +85,58 @@ class _AppShellState extends ConsumerState<AppShell>
     try {
       await ref.read(notificationServiceProvider).requestPermissions();
     } catch (_) {}
+      try {
+        final bool overlayAllowed =
+            await _prayerFocusChannel.invokeMethod<bool>('overlayAllowed') ?? false;
+        if (!overlayAllowed && mounted) {
+          final bool? open = await showDialog<bool>(
+            context: context,
+            builder: (BuildContext dialogContext) => AlertDialog(
+              title: Text(context.l10n.displayOverApps),
+              content: Text(context.l10n.displayOverAppsDesc),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(context.l10n.cancel),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(context.l10n.openSettings),
+                ),
+              ],
+            ),
+          );
+          if (open == true) {
+            await _prayerFocusChannel.invokeMethod<void>('openOverlaySettings');
+          }
+        }
+      } catch (_) {}
+      try {
+        final bool batteryExempt =
+            await _prayerFocusChannel.invokeMethod<bool>('batteryOptimizationExempt') ?? false;
+        if (!batteryExempt && mounted) {
+          final bool? open = await showDialog<bool>(
+            context: context,
+            builder: (BuildContext dialogContext) => AlertDialog(
+              title: Text(context.l10n.batteryOptimization),
+              content: Text(context.l10n.batteryOptimizationDesc),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(context.l10n.cancel),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(context.l10n.openSettings),
+                ),
+              ],
+            ),
+          );
+          if (open == true) {
+            await _prayerFocusChannel.invokeMethod<void>('openBatteryOptimizationSettings');
+          }
+        }
+      } catch (_) {}
     try {
       final bool allowed = await _prayerFocusChannel.invokeMethod<bool>('fullScreenAllowed') ?? true;
       if (!allowed && mounted) {
