@@ -703,11 +703,8 @@ branches = """                    "overlayAllowed" -> {
                     }
                     "openBatteryOptimizationSettings" -> {
                         try {
-                            startActivity(
-                                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                    data = android.net.Uri.parse("package:$packageName")
-                                }
-                            )\n                            })
+                            // Open Android's general allow-list UI; do not send a direct exemption request.
+                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                             result.success(true)
                         } catch (_: Exception) {
                             result.success(false)
