@@ -868,7 +868,7 @@ methods = """
     if (!mounted || _focusVisible) return;
     final AppSettings settings = ref.read(settingsProvider);
     if (!settings.prayerFocusEnabled) return;
-    final day = ref.read(prayerControllerProvider).valueOrNull;
+    final day = ref.read(dayPrayerTimesProvider(ref.read(todayProvider))).valueOrNull;
     if (day == null) return;
     final DateTime now = DateTime.now();
     final int shift = resolveDstMinutes(settings.dstMode);
