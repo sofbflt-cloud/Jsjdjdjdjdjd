@@ -362,6 +362,16 @@ class _PermissionCardState extends ConsumerState<_PermissionCard> {
                 ),
               ],
             ),
+            const SizedBox(height: 10),
+            Text(
+              Localizations.localeOf(context).languageCode == 'ar'
+                  ? 'عند السماح، يقرأ التطبيق عناوين وأوقات وأوصاف أحداث التقويم في الفترة المعروضة لاكتشاف التعارضات. ويمكنه إضافة أو تحديث كتل الصلاة التي تنشئها هنا. لا يحتاج التطبيق إلى التقويم لمواقيت الصلاة الأساسية. يستخدم التطبيق تقويم Android، وقد يزامن حساب التقويم المرتبط الأحداث وفق إعداداته. يمكنك رفض الإذن ومواصلة استخدام بقية التطبيق.'
+                  : 'When allowed, the app reads calendar event titles, times and descriptions in the displayed range to detect conflicts. It can add or update prayer blocks you create here. Calendar access is not needed for basic prayer times. Android Calendar or your linked calendar account may sync these entries according to its own settings. You may decline and keep using the rest of the app.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.55,
+              ),
+            ),
             const SizedBox(height: 12),
             FilledButton.tonal(
               onPressed: _grant,
