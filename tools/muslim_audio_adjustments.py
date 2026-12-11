@@ -131,32 +131,46 @@ app_settings = once(
 )
 # Every prayer alert is migrated to one of the two bundled full recitations.
 # Preserve Adhan 2; old system, mute, short-beep and missing values become Adhan 1.
-app_settings = once(
-    app_settings,
-    "adhanSound: adhanWire is String\n"
-    "          ? AdhanSound.fromWire(adhanWire)\n"
-    "          : (pick<bool>('notificationSound', true)\n"
-    "              ? AdhanSound.adhanOne\n"
-    "              : AdhanSound.silent),",
-    "adhanSound: adhanWire == AdhanSound.adhanTwo.wire\n"
-    "          ? AdhanSound.adhanTwo\n"
+# Migrate every old main-adhan choice to one of the bundled full recitations.
+# Keep the second full adhan if selected; system/silent/chimes become Adhan 1.
+adhan_pattern = (
+    r"adhanSound:\s*adhanWire is String\s*"
+    r"\?\s*AdhanSound\.fromWire\(adhanWire\)\s*"
+    r":\s*\(pick<bool>\('notificationSound',\s*true\)\s*"
+    r"\?\s*AdhanSound\.\w+\s*:\s*AdhanSound\.\w+\),"
+)
+app_settings, adhan_count = re.subn(
+    adhan_pattern,
+    "adhanSound: adhanWire == AdhanSound.adhanTwo.wire\\n"
+    "          ? AdhanSound.adhanTwo\\n"
     "          : AdhanSound.adhanOne,",
-    "migrate every old adhan choice to a full bundled adhan",
-)
-app_settings = once(
     app_settings,
-    "preAdhanSound: preAdhanWire is String\n"
-    "          ? AdhanSound.fromWire(preAdhanWire)\n"
-    "          : (pick<bool>('preAdhanSound', false)\n"
-    "              ? AdhanSound.system\n"
-    "              : AdhanSound.silent),",
-    "preAdhanSound: preAdhanWire is String\n"
-    "          ? (preAdhanWire == 'system' ? AdhanSound.tanbihOne : AdhanSound.fromWire(preAdhanWire))\n"
-    "          : (pick<bool>('preAdhanSound', false)\n"
-    "              ? AdhanSound.tanbihOne\n"
-    "              : AdhanSound.silent),",
-    "migrate old system pre-alert to a short bundled reminder",
+    count=1,
+    flags=re.DOTALL,
 )
+if adhan_count != 1:
+    raise RuntimeError(f"Could not migrate old adhan setting (matches: {adhan_count})")
+
+# The pre-adhan reminder remains a short chime, never a full call to prayer.
+pre_pattern = (
+    r"preAdhanSound:\s*preAdhanWire is String\s*"
+    r"\?\s*AdhanSound\.fromWire\(preAdhanWire\)\s*"
+    r":\s*\(pick<bool>\('preAdhanSound',\s*false\)\s*"
+    r"\?\s*AdhanSound\.\w+\s*:\s*AdhanSound\.silent\),"
+)
+app_settings, pre_count = re.subn(
+    pre_pattern,
+    "preAdhanSound: preAdhanWire is String\\n"
+    "          ? (preAdhanWire == 'system' ? AdhanSound.tanbihOne : AdhanSound.fromWire(preAdhanWire))\\n"
+    "          : (pick<bool>('preAdhanSound', false)\\n"
+    "              ? AdhanSound.tanbihOne\\n"
+    "              : AdhanSound.silent),",
+    app_settings,
+    count=1,
+    flags=re.DOTALL,
+)
+if pre_count != 1:
+    raise RuntimeError(f"Could not migrate old pre-adhan reminder (matches: {pre_count})")
 app_settings = once(
     app_settings,
     "lockScreenAllDay:\n"
