@@ -622,13 +622,14 @@ write("TERMS.md", """# شروط الاستخدام — م | مسلم
 p = "android/app/src/main/AndroidManifest.xml"
 s = read(p)
 if 'android.permission.USE_FULL_SCREEN_INTENT' not in s:
-    s = once(
+    s, count = re.subn(
+        r'(?m)^([ \t]*)<application\b',
+        r'\1<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />\n\1<application',
         s,
-        '    <application\n',
-        '    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />\n'
-        '    <application\n',
-        "full screen intent manifest",
+        count=1,
     )
+    if count != 1:
+        raise RuntimeError("Could not insert USE_FULL_SCREEN_INTENT permission")
 if 'android.permission.SYSTEM_ALERT_WINDOW' not in s:
     s = once(
         s,
