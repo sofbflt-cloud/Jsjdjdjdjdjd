@@ -21,6 +21,7 @@ import 'package:awan/features/shamila_library/presentation/screens/library_home_
 import 'package:awan/features/prayer_engine/presentation/providers/prayer_providers.dart';
 import 'package:awan/features/settings/presentation/screens/about_screen.dart';
 import 'package:awan/features/settings/presentation/screens/adhan_alerts_screen.dart';
+import 'package:awan/features/settings/presentation/screens/prayer_time_adjustments_screen.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
 /// Settings — the display half (Step 2).
@@ -232,6 +233,30 @@ class SettingsScreen extends ConsumerWidget {
                       : Icons.chevron_right,
                 ),
                 onTap: () => _pickDstMode(context, ref),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.tune),
+                title: Text(
+                  Localizations.localeOf(context).languageCode == 'ar'
+                      ? 'ضبط أوقات الصلاة'
+                      : 'Prayer time adjustments',
+                ),
+                subtitle: Text(
+                  Localizations.localeOf(context).languageCode == 'ar'
+                      ? 'تقديم أو تأخير كل صلاة بالدقائق'
+                      : 'Advance or delay each prayer in minutes',
+                ),
+                trailing: Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Icons.chevron_left
+                      : Icons.chevron_right,
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PrayerTimeAdjustmentsScreen(),
+                  ),
+                ),
               ),
             ],
           ),

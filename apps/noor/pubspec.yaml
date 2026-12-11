@@ -2,8 +2,7 @@ name: awan
 description: "م | مسلم — مواقيت الصلاة والقرآن والأذكار"
 publish_to: 'none'
 
-version: 1.0.0+2
-
+version: 1.0.0+3
 environment:
   sdk: ^3.5.3
 
@@ -134,7 +133,7 @@ flutter_launcher_icons:
   android: true
   ios: true
   image_path: "img/icon_legacy.png"
-  adaptive_icon_background: "#F5F2EB"
+  adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "img/adaptive_foreground.png"
   remove_alpha_ios: true
   min_sdk_android: 23
@@ -146,14 +145,14 @@ flutter_launcher_icons:
 # continuous surface rather than a white flash; OLED black in dark mode.
 # ---------------------------------------------------------------------------
 flutter_native_splash:
-  color: "#F5F2EB"
-  color_dark: "#000000"
+  color: "#FFFFFF"
+  color_dark: "#FFFFFF"
   image: img/logo_mark.png
   image_dark: img/logo_mark.png
   android: true
   ios: false
   android_12:
     image: img/adaptive_foreground.png
-    color: "#F5F2EB"
-    color_dark: "#000000"
-    icon_background_color: "#F5F2EB"
+    color: "#FFFFFF"
+    color_dark: "#FFFFFF"
+    icon_background_color: "#FFFFFF"

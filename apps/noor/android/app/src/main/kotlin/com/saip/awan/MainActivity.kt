@@ -178,27 +178,6 @@ class MainActivity : FlutterActivity() {
                         try { runOnUiThread { stopLockTask() } } catch (_: Exception) {}
                         result.success(null)
                     }
-                    "fullScreenAllowed" -> {
-                        val allowed = if (Build.VERSION.SDK_INT >= 34) {
-                            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-                                .canUseFullScreenIntent()
-                        } else true
-                        result.success(allowed)
-                    }
-                    "openFullScreenSettings" -> {
-                        if (Build.VERSION.SDK_INT >= 34) {
-                            try {
-                                startActivity(
-                                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
-                                        data = android.net.Uri.parse("package:$packageName")
-                                    }
-                                )
-                                result.success(true)
-                            } catch (_: Exception) {
-                                result.success(false)
-                            }
-                        } else result.success(true)
-                    }
                     "overlayAllowed" -> {
                         result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity.applicationContext))
                     }

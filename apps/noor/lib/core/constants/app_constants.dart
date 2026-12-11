@@ -6,7 +6,7 @@ class AppConstants {
   AppConstants._();
 
   static const String appNameAr = 'م | مسلم';
-  static const String appNameEn = 'Muslim';
+  static const String appNameEn = 'M | Muslim';
   static const String packageId = 'com.saip.awan';
 
   /// The version the app reports, in one place: `pubspec.yaml`'s version line.

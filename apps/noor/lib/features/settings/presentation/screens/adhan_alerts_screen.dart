@@ -50,7 +50,6 @@ class AdhanAlertsScreen extends ConsumerWidget {
             subtitle: Text(l10n.prayerFocusHint),
             onChanged: (bool value) async {
               await ref.read(settingsControllerProvider.notifier).setPrayerFocusEnabled(value);
-              if (value) await _requestFullScreenAccess(context);
             },
           ),
           if (settings.prayerFocusEnabled)
@@ -89,11 +88,6 @@ class AdhanAlertsScreen extends ConsumerWidget {
                 await service.cancelSalawatReminders();
               }
             },
-          ),
-          OutlinedButton.icon(
-            onPressed: () => _requestFullScreenAccess(context),
-            icon: const Icon(Icons.open_in_new),
-            label: Text(l10n.fullScreenPermission),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
@@ -134,6 +128,7 @@ class AdhanAlertsScreen extends ConsumerWidget {
             title: l10n.adhanSoundTitle,
             hint: l10n.adhanSoundHint,
             selected: settings.adhanSound,
+            choices: const <AdhanSound>[AdhanSound.adhanOne, AdhanSound.adhanTwo],
             onSelected: (AdhanSound sound) => _setAdhanSound(context, ref, sound),
           ),
           SizedBox(height: 14.h),
@@ -141,48 +136,17 @@ class AdhanAlertsScreen extends ConsumerWidget {
             title: l10n.preAdhanSoundTitle,
             hint: l10n.preAdhanSoundHint,
             selected: settings.preAdhanSound,
+            choices: const <AdhanSound>[
+              AdhanSound.silent,
+              AdhanSound.tanbihOne,
+              AdhanSound.tanbihTwo,
+              AdhanSound.tanbihThree,
+            ],
             onSelected: (AdhanSound sound) =>
                 _setPreAdhanSound(context, ref, sound),
           ),
           SizedBox(height: 14.h),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: settings.lockScreenAllDay,
-            onChanged: (bool value) => _setLockScreen(context, ref, value),
-            title: Row(
-              children: <Widget>[
-                Icon(Icons.lock_clock, size: 20.sp),
-                SizedBox(width: 10.w),
-                Expanded(child: Text(l10n.lockScreenAllDayLabel)),
-              ],
-            ),
-            subtitle: Padding(
-              padding: EdgeInsets.only(top: 4.h),
-              child: Text(
-                l10n.lockScreenAllDayHint,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: EdgeInsets.all(14.w),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Icon(Icons.timer_outlined, size: 20.sp),
-                  SizedBox(width: 10.w),
-                  Expanded(
-                    child: Text(
-                      l10n.lockScreenCountdown,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+
         ],
       ),
     );
@@ -233,22 +197,6 @@ class AdhanAlertsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _requestFullScreenAccess(BuildContext context) async {
-    try {
-      final bool allowed =
-          await _focusChannel.invokeMethod<bool>('fullScreenAllowed') ?? true;
-      if (!allowed) {
-        await _focusChannel.invokeMethod<void>('openFullScreenSettings');
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('راجع إعدادات إشعارات التطبيق للسماح بالتنبيه الكامل.')),
-        );
-      }
-    }
-  }
-
   /// A new clip only takes effect on the next plan, so the schedule is re-armed
   /// right away — the reader hears the change at the next adhan, not tomorrow.
   Future<void> _setAdhanSound(
@@ -271,17 +219,6 @@ class AdhanAlertsScreen extends ConsumerWidget {
 
   /// The card is posted, not scheduled, so the new state is applied by the
   /// re-plan that follows — which is also what re-reads the setting.
-  Future<void> _setLockScreen(
-    BuildContext context,
-    WidgetRef ref,
-    bool value,
-  ) async {
-    await ref
-        .read(settingsControllerProvider.notifier)
-        .setLockScreenAllDay(value);
-    await _rearm(ref);
-  }
-
   String _prayerName(AppLocalizations l10n, PrayerName prayer) =>
       switch (prayer) {
         PrayerName.sunrise => l10n.sunrise,
@@ -519,12 +456,14 @@ class _SoundPicker extends ConsumerStatefulWidget {
     required this.hint,
     required this.selected,
     required this.onSelected,
+    required this.choices,
   });
 
   final String title;
   final String hint;
   final AdhanSound selected;
   final ValueChanged<AdhanSound> onSelected;
+  final List<AdhanSound> choices;
 
   @override
   ConsumerState<_SoundPicker> createState() => _SoundPickerState();
@@ -579,11 +518,7 @@ class _SoundPickerState extends ConsumerState<_SoundPicker> {
             SizedBox(height: 2.h),
             Text(widget.hint, style: Theme.of(context).textTheme.bodySmall),
             SizedBox(height: 4.h),
-            for (final AdhanSound sound in <AdhanSound>[
-              AdhanSound.system,
-              ...AdhanSound.bundled,
-              AdhanSound.silent,
-            ])
+            for (final AdhanSound sound in widget.choices)
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,

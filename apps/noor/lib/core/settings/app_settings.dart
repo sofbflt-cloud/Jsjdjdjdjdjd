@@ -42,9 +42,9 @@ class AppSettings {
     this.libraryReaderNight = false,
     this.quranShowMutashabihat = false,
     this.preAdhanSound = AdhanSound.silent,
-    this.adhanSound = AdhanSound.system,
+    this.adhanSound = AdhanSound.adhanOne,
     this.notificationVibration = true,
-    this.lockScreenAllDay = true,
+    this.lockScreenAllDay = false,
     this.prayerFocusEnabled = true,
     this.prayerFocusDelayMinutes = 15,
     this.salawatReminderEnabled = true,
@@ -540,12 +540,11 @@ class AppSettings {
       adhanSound: adhanWire is String
           ? AdhanSound.fromWire(adhanWire)
           : (pick<bool>('notificationSound', true)
-              ? AdhanSound.system
+              ? AdhanSound.adhanOne
               : AdhanSound.silent),
       notificationVibration:
           pick<bool>('notificationVibration', defaults.notificationVibration),
-      lockScreenAllDay:
-          pick<bool>('lockScreenAllDay', defaults.lockScreenAllDay),
+      lockScreenAllDay: false,
       prayerFocusEnabled:
           pick<bool>('prayerFocusEnabled', defaults.prayerFocusEnabled),
       prayerFocusDelayMinutes: pick<int>(

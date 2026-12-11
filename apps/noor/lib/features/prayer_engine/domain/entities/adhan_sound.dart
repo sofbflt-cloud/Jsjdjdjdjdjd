@@ -64,10 +64,13 @@ enum AdhanSound {
   /// A stored value back to a choice. An unknown or missing value is the system
   /// tone, so a hand-edited preference cannot leave an alert mute.
   static AdhanSound fromWire(String? wire) {
+    // Older builds defaulted to the phone's alarm tone. Migrate that value
+    // (and unknown values) to the bundled full adhan instead.
+    if (wire == null || wire == 'system') return AdhanSound.adhanOne;
     for (final AdhanSound sound in AdhanSound.values) {
       if (sound.wire == wire) return sound;
     }
-    return AdhanSound.system;
+    return AdhanSound.adhanOne;
   }
 
   // ------------------------------------------------------------- channel ids

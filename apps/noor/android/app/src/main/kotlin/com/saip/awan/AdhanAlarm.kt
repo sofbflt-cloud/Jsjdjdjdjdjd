@@ -277,9 +277,6 @@ object AdhanNotification {
             .setAutoCancel(!(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:")))
             .setOngoing(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:"))
             .setContentIntent(open)
-            .apply {
-                if (payload.startsWith("prayer:") || payload.startsWith("prayer-followup:")) setFullScreenIntent(open, true)
-            }
             .setTimeoutAfter(TIMEOUT_MS)
             .apply {
                 if (countdownTo > 0L) {

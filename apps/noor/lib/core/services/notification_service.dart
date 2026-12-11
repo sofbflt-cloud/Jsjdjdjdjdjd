@@ -129,7 +129,7 @@ class NotificationService {
     required String reminderName,
     required String fridayName,
     String lockScreenName = 'مواقيت الصلاة',
-    AdhanSound adhanSound = AdhanSound.system,
+    AdhanSound adhanSound = AdhanSound.adhanOne,
   }) async {
     await init();
     if (!Platform.isAndroid) return;
@@ -313,7 +313,7 @@ class NotificationService {
     List<ScheduledAdhan> items, {
     bool playSound = true,
     bool vibrate = true,
-    AdhanSound adhanSound = AdhanSound.system,
+    AdhanSound adhanSound = AdhanSound.adhanOne,
     AdhanSound preAdhanSound = AdhanSound.silent,
     String? channelName,
     List<EidMoment> eidMoments = const <EidMoment>[],
