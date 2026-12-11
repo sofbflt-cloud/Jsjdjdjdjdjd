@@ -1,0 +1,30 @@
+# .gitleaks.toml for iaser-ai/ansari (deployed to the monorepo root in Phase 3).
+# Every allowlist entry MUST carry a justification — never widen without one.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Adjudicated synthetic fixtures (Spec 68 export manifest, data-scan section)"
+regexes = [
+  # tests/auth.test.ts negative-path fixture: a deliberately WRONG JWT secret used to
+  # prove verifyToken rejects it. Literal string, not a credential.
+  '''wrong-secret-key-32-characters-long''',
+  # tests/migration/bcrypt-compat.test.ts: a bcrypt hash of the literal string
+  # 'testpassword123', generated for the Python<->Node compatibility test. The
+  # plaintext is printed beside it in the test; not a real user's hash.
+  '''\$2b\$12\$qr31iYHUYhv/HngLaSEgpePzhlT7HIfUmh32ZdoZ5eKLtS0Wl8Vgi''',
+  # packages/auth/tests/auth.integration.test.ts (spec 59): a deliberately fake
+  # BETTER_AUTH_SECRET, set on process.env so createAuth() passes its zod min(32)
+  # check while the test drives sign-up/sign-in against pglite. Literal string,
+  # not a credential; trips generic-api-key purely on length + the "secret" key.
+  '''test-secret-at-least-32-characters-long-000''',
+  # Spec 329 probe scripts, in branch history only: packages/auth/scripts/probes/probe-db.ts
+  # (commit 90aff8c) and packages/auth/scripts/probes/exchange-lock-probe.ts (commit 427f8fd).
+  # Synthetic BETTER_AUTH_SECRET and RESEND_API_KEY values, set on process.env so createAuth()
+  # passes its zod checks for probes run against a throwaway local Postgres. Literal strings,
+  # not credentials; adjudicated by the security architect, spec 329. Exact full literals,
+  # never a prefix or a pattern. The tip uses setAuthEnv's placeholders instead.
+  '''probe-secret-at-least-32-characters-long-00''',
+  '''re_probe_key_at_least_20_chars''',
+]

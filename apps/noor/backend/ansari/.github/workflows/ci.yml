@@ -1,0 +1,326 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+# Cancel superseded runs for the same ref (e.g. rapid pushes to a PR branch).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Third-party actions are pinned to a full commit SHA (with a trailing version
+# comment) so a moved tag can't silently change what runs in CI.
+jobs:
+  api:
+    name: api (lint, typecheck, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # No version input: pnpm/action-setup reads the exact version from the
+      # root package.json "packageManager" field.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # `--filter ansari-api...` (trailing dots) selects the app AND its workspace
+      # dependencies. @ansari/eslint-config and @ansari/tsconfig appear in scope but
+      # define no lint/typecheck scripts, so turbo runs nothing FOR them — expect
+      # "3 packages in scope, 1 task".
+      #
+      # Their correctness is still enforced, indirectly and sufficiently: the app
+      # consumes both, so a broken base.js or base.json fails THIS step. They are also
+      # in turbo.json globalDependencies, so editing either busts the app's cache
+      # rather than replaying a stale pass. The dependency-closure filter is what makes
+      # that work — a bare `--filter ansari-api` would not pick up the change.
+      - name: Lint
+        run: pnpm exec turbo run lint --filter ansari-api...
+
+      # Build BEFORE the dummy env is loaded: the api build must need no env
+      # (#260 — nothing may read lib/config.ts at import). GITHUB_ENV only reaches
+      # later steps, so this run sees no DATABASE_URL/AUTH_URL, and a module-scope
+      # config read fails it with `Environment validation failed`.
+      - name: Build
+        run: pnpm exec turbo run build --filter ansari-api...
+
+      # The committed dummy env (apps/api/.env.ci) is the single no-secrets env
+      # source — every value is deliberately fake. No repository secrets are
+      # used anywhere in this workflow.
+      - name: Load CI dummy env
+        run: grep -v '^#' apps/api/.env.ci >> "$GITHUB_ENV"
+
+      - name: Typecheck
+        run: pnpm exec turbo run typecheck --filter ansari-api...
+
+      # Runs the full suite AND emits a coverage summary. Report-only — there is
+      # deliberately no coverage threshold gate yet.
+      - name: Test (with coverage)
+        run: pnpm exec turbo run test:coverage --filter ansari-api...
+
+  # Better Auth service (issue #59: apps/auth + packages/auth). Mirrors the `api`
+  # job, scoped to the auth dependency closure — `--filter ansari-auth...`
+  # (trailing dots) selects apps/auth AND its workspace deps, so @ansari/auth's
+  # lint/typecheck/test run here too. This is the ONLY job that reaches apps/auth;
+  # neither `ansari-api...` nor `ansari-frontend...` does. (packages/auth is ALSO
+  # lint+typecheck'd by the frontend job's `--filter ./packages/*` step — but that
+  # step runs no test/build, so its tests need this job as their home.)
+  auth:
+    name: auth (lint, typecheck, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm exec turbo run lint --filter ansari-auth...
+
+      # Committed dummy env (apps/auth/.env.ci) — every value is deliberately
+      # fake, no repository secrets. Loaded so any code path that reads env has
+      # values during typecheck/test/build.
+      - name: Load CI dummy env
+        run: grep -v '^#' apps/auth/.env.ci >> "$GITHUB_ENV"
+
+      - name: Typecheck
+        run: pnpm exec turbo run typecheck --filter ansari-auth...
+
+      - name: Test
+        run: pnpm exec turbo run test --filter ansari-auth...
+
+      - name: Build
+        run: pnpm exec turbo run build --filter ansari-auth...
+
+  # TypeScript WhatsApp service (issue #358: apps/whatsapp). Mirrors the `auth` job.
+  # Its id and name say "service" because a job named `whatsapp` used to check
+  # the Python service this app ports. That job was removed (#462: no CI
+  # job builds, lints or tests the old projects under legacy/). `--filter ansari-whatsapp...` selects the app and its
+  # workspace deps (the two config packages, which define no tasks, so expect
+  # "3 packages in scope, 1 task" per step). Nothing in the tests reaches the
+  # network: every outside service is a fake or a mock.
+  whatsapp-service:
+    name: whatsapp service (lint, typecheck, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm exec turbo run lint --filter ansari-whatsapp...
+
+      # Committed dummy env (apps/whatsapp/.env.ci): every value is deliberately
+      # fake, no repository secrets. Loaded so the service's configuration is
+      # valid wherever a task reads it.
+      - name: Load CI dummy env
+        run: grep -v '^#' apps/whatsapp/.env.ci >> "$GITHUB_ENV"
+
+      - name: Typecheck
+        run: pnpm exec turbo run typecheck --filter ansari-whatsapp...
+
+      - name: Test
+        run: pnpm exec turbo run test --filter ansari-whatsapp...
+
+      - name: Build
+        run: pnpm exec turbo run build --filter ansari-whatsapp...
+
+  # Model evaluation harness (issue #397: apps/eval). It runs apps/api's
+  # facilitator in process but is its own package, so that it is neither in the
+  # api image nor a reason to redeploy the api. No other job reaches it:
+  # `ansari-api...` does not, since apps/api must not depend on the harness.
+  # The suite needs no env and no secrets: it drives a scripted facilitator, and
+  # the api modules it loads read no config at import (#260).
+  eval:
+    name: eval (lint, typecheck, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      # The full install, not `--filter ansari-eval...`: tsc and the tests follow
+      # `@/` into apps/api, whose imports resolve from apps/api/node_modules.
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm exec turbo run lint --filter ansari-eval...
+
+      - name: Typecheck
+        run: pnpm exec turbo run typecheck --filter ansari-eval...
+
+      - name: Test
+        run: pnpm exec turbo run test --filter ansari-eval...
+
+  # Repo-wide source scans (issue #458: apps/repo-scans). Rules over the whole
+  # tracked tree, or over every app and package: no RAILWAY_* read in code, the
+  # removed leaderboard variable named nowhere current. No other job reaches
+  # the package, since nothing depends on it. Its `test` task is `cache: false`
+  # (apps/repo-scans/turbo.json), so it always runs against the tree as it is.
+  # The suite needs no env and no secrets; it asks git for the tracked files,
+  # which the default shallow checkout answers.
+  repo-scans:
+    name: repo scans (lint, typecheck, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm exec turbo run lint --filter ansari-repo-scans...
+
+      - name: Typecheck
+        run: pnpm exec turbo run typecheck --filter ansari-repo-scans...
+
+      - name: Test
+        run: pnpm exec turbo run test --filter ansari-repo-scans...
+
+  frontend:
+    # Emitted name deliberately unchanged (human decision, spec 48), even though
+    # this job now also runs `test` and `build`. Check names are matched by
+    # branch protection, and this one IS a required check on `develop`
+    # (verified 2026-10-11, #262): renaming the job would leave the required
+    # check pending forever and block every PR. Any rename must be ONE
+    # coordinated admin change (job name + branch protection together, see
+    # RELEASE.md). The label lagging its contents is the accepted cost.
+    name: frontend (lint, typecheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm exec turbo run lint --filter ansari-frontend...
+
+      # `typecheck` no longer chains `gen:types` with `&&` — turbo.json declares
+      # `typecheck.dependsOn: ["gen:types"]`, so the graph regenerates the
+      # gitignored uniwind-types.d.ts before tsc runs. (build:web KEEPS its
+      # in-script chain: Dockerfile.web has no turbo. See turbo.json.)
+      - name: Typecheck
+        run: pnpm exec turbo run typecheck --filter ansari-frontend...
+
+      # The app's vitest suite (lib/ components/ hooks/ constants/, jsdom +
+      # testing-library). It never ran in CI while the app lived outside the
+      # workspace as the SDK 54 prototype (#262). The job name above stays
+      # frozen, so the required check now covers tests without a rename.
+      - name: Test
+        run: pnpm exec turbo run test --filter ansari-frontend...
+
+      # This step exists for @ansari/types specifically — the one package under
+      # packages/ with NO consumer, so it sits outside every app's dependency closure
+      # and no `--filter <app>...` can reach it. `./packages/*` now puts four packages
+      # in scope (eslint-config, tsconfig, types, auth); the tasks that RUN are the
+      # lint+typecheck of the two that define them — @ansari/types and @ansari/auth —
+      # so expect "4 packages in scope, 4 tasks".
+      #
+      # @ansari/auth is picked up here incidentally (lint+typecheck only); its test AND
+      # build coverage live in the dedicated `auth` job above via `ansari-auth...`. The
+      # two config packages (eslint-config, tsconfig) define no tasks and need no step:
+      # the apps that consume them fail if they break.
+      #
+      # Placed BEFORE the frontend build deliberately: steps are sequential and
+      # fail-fast, so running it after `build` would mean a build failure silently
+      # skips the only coverage @ansari/types gets.
+      - name: Lint + typecheck shared packages
+        run: pnpm exec turbo run lint typecheck --filter './packages/*'
+
+      # NEW in spec 48: the frontend was never built in CI. `pnpm build` now
+      # means "both apps", so this enforces that rather than merely claiming it.
+      # expo export already runs in Dockerfile.web at deploy time, so this moves
+      # an existing failure mode earlier rather than inventing a new one.
+      - name: Build
+        run: pnpm exec turbo run build --filter ansari-frontend...
+
+  gitleaks:
+    name: gitleaks (secret scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, so the push scan covers every commit on the branch. This
+          # also fetches every OTHER branch; gitleaks-scan.sh scopes the scan so
+          # an unmerged branch's finding can't fail unrelated PRs (#175).
+          fetch-depth: 0
+
+      # Plain binary instead of gitleaks-action: the action requires a license
+      # key for organization repos; the binary is free for all use. The tarball
+      # is verified against its published SHA-256 checksum before extraction so
+      # a tampered release artifact can't run in CI.
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          GITLEAKS_VERSION=8.24.3
+          EXPECTED_SHA=9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o gitleaks.tar.gz
+          echo "${EXPECTED_SHA}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          sudo mv gitleaks /usr/local/bin/
+
+      # PR: only the PR's own commits (origin/<base>..HEAD). Push to main/develop:
+      # the full history of the pushed branch.
+      - name: Scan
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: .github/scripts/gitleaks-scan.sh
+
+      - name: Regression test scan scoping (#175)
+        run: .github/scripts/gitleaks-scan.test.sh

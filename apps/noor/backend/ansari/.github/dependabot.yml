@@ -1,0 +1,35 @@
+version: 2
+updates:
+  # JavaScript dependencies for the whole pnpm workspace.
+  #
+  # `directory: "/"` is deliberate and covers every workspace package. There is
+  # exactly ONE lockfile (the root pnpm-lock.yaml) and Dependabot's npm
+  # ecosystem resolves the pnpm workspace from it, so per-package entries are
+  # unnecessary — and a per-app-only config would leave the ROOT package.json
+  # unwatched, which is where the task runner (turbo) lives.
+  #
+  # Note: there is no "pnpm" package-ecosystem value; pnpm is handled by "npm".
+  - package-ecosystem: "npm"
+    directory: "/"
+    # legacy/frontend-* hold archived snapshots of the pre-monorepo frontend (issue #150).
+    # They sit outside the pnpm workspace and are never built or deployed, but
+    # each keeps its own npm/yarn lockfile as a reference for the track merge —
+    # without this, Dependabot opens update PRs against code nothing runs.
+    #
+    # More broadly, ALL of legacy/ is the old system and is excluded from
+    # Dependabot version updates by the owner's decision of 2026-11-24; no other
+    # entry in this file covers any of it. That includes legacy/whatsapp, which
+    # is still built and deployed (spec 321) but gets no version-update PRs.
+    # Its security ALERTS are not affected by this file.
+    exclude-paths:
+      - "legacy/**"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
+  # GitHub Actions used by the workflows in .github/workflows.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
