@@ -140,11 +140,11 @@ pre_start = app_settings.index("      preAdhanSound:", pre_wire_at)
 pre_end = app_settings.index("      libraryCdnBaseUrl:", pre_start)
 app_settings = (
     app_settings[:pre_start]
-    + "      preAdhanSound: preAdhanWire is String\\n"
-      "          ? (preAdhanWire == 'system' ? AdhanSound.tanbihOne : AdhanSound.fromWire(preAdhanWire))\\n"
-      "          : (pick<bool>('preAdhanSound', false)\\n"
-      "              ? AdhanSound.tanbihOne\\n"
-      "              : AdhanSound.silent),\\n"
+    + "      preAdhanSound: preAdhanWire is String\n"
+      "          ? (preAdhanWire == 'system' ? AdhanSound.tanbihOne : AdhanSound.fromWire(preAdhanWire))\n"
+      "          : (pick<bool>('preAdhanSound', false)\n"
+      "              ? AdhanSound.tanbihOne\n"
+      "              : AdhanSound.silent),\n"
     + app_settings[pre_end:]
 )
 
@@ -152,9 +152,9 @@ adhan_start = app_settings.index("      adhanSound:", wire_at)
 adhan_end = app_settings.index("      notificationVibration:", adhan_start)
 app_settings = (
     app_settings[:adhan_start]
-    + "      adhanSound: adhanWire == AdhanSound.adhanTwo.wire\\n"
-      "          ? AdhanSound.adhanTwo\\n"
-      "          : AdhanSound.adhanOne,\\n"
+    + "      adhanSound: adhanWire == AdhanSound.adhanTwo.wire\n"
+      "          ? AdhanSound.adhanTwo\n"
+      "          : AdhanSound.adhanOne,\n"
     + app_settings[adhan_end:]
 )
 app_settings = once(
