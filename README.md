@@ -1,19 +1,55 @@
-# م | مسلم | نور
+<div align="center">
 
-A Flutter Islamic application workspace assembled from pinned open-source projects.
+# م | مسلم · M | Muslim
 
-## Android build
+**تطبيق إسلامي للأندرويد يجمع مواقيت الصلاة والأذان والقرآن والأذكار في واجهة واحدة.**
 
-The workflow **م | مسلم Android and iOS source build** downloads the pinned upstream sources, places the complete source trees in `apps/muslim`, applies م | مسلم display branding, resolves Flutter packages, builds an APK and Android App Bundle, and publishes both to GitHub Actions artifacts and GitHub Releases.
+[آخر إصدار](https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/latest) ·
+[سجل البناء](https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/actions) ·
+[الخصوصية](docs/privacy/index.html) ·
+[شروط الاستخدام](docs/terms/index.html)
 
-- [Latest CI runs](https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/actions)
-- [Releases](https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases)
+</div>
 
-After the first source-assembly workflow has committed `apps/muslim`, clone and build locally:
+---
+
+## عن المشروع
+
+م | مسلم مشروع Flutter مستقل يهدف إلى تقديم أدوات يومية للمسلم: مواقيت الصلاة، تنبيهات الأذان، قراءة القرآن، الأذكار، القبلة، ومكتبة إسلامية. الواجهة متاحة بالعربية والإنجليزية، مع دعم العمل دون اتصال للمواد التي يضمّها التطبيق محلياً.
+
+هذا المستودع يحتوي على مصدر التطبيق وسكربتات تجهيز المصدر وسلسلة البناء. بعض المشاريع المساندة، مثل مصدر مكتبة القرآن ومصدر Ansari، مرفقة ضمن شجرة المشروع؛ وجود مصدر خلفية AI لا يعني أن خدمة خارجية منشورة أو مفعّلة تلقائياً في إصدار Android.
+
+## الميزات الأساسية
+
+| القسم | الوظائف |
+|---|---|
+| الصلاة | حساب المواقيت، جدول شهري، إعدادات التقديم والتأخير، مواقيت الصلاة التالية |
+| الأذان | تنبيهات صوتية واهتزازية، اختيار أصوات الأذان، معاينة شاشة الأذان واختبار الصوت |
+| القرآن الكريم | قارئ صفحات وسور، حفظ موضع القراءة وعلامة التوقف، التفسير، إعدادات الخط والحجم والوضع الليلي |
+| الأذكار والتسبيح | أذكار يومية، عداد تسبيح، حفظ العدّادات محلياً |
+| أدوات مساعدة | القبلة، البحث عن المساجد، التقويم وبعض أدوات المكتبة |
+
+قد تختلف بعض الوظائف بحسب إصدار التطبيق وأذونات Android وإتاحة الخدمات الخارجية. مواقيت الصلاة تقديرية ويجب مطابقتها مع التقويم المحلي المعتمد.
+
+## تنزيل Android
+
+تُنشأ ملفات APK وAAB بواسطة GitHub Actions، ثم تُنشر في صفحة الإصدارات:
+
+- [تنزيل أحدث إصدار](https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/latest)
+- [عرض جميع الإصدارات](https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases)
+- [عرض سجلات CI](https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/actions)
+
+**مهم:** قد يكون ملف APK الموزع من CI موقّعاً بمفتاح sideload مخصص للاختبار. لا يُعدّ هذا مفتاح Google Play upload key. يتطلب النشر على المتجر إعداد keystore خاص وتخزينه في GitHub Actions Secrets ثم التحقق من إعدادات App signing داخل Play Console.
+
+## البناء من المصدر
+
+المتطلبات: Flutter stable، وJDK 17، وAndroid SDK 36، واتصال بالإنترنت لتنزيل الاعتماديات والمصادر المثبتة.
+
+### البناء المحلي بعد تجميع المصدر
 
 ```bash
 git clone https://github.com/sofbflt-cloud/Jsjdjdjdjdjd.git
-cd Jsjdjdjdjdjd/apps/muslim
+cd Jsjdjdjdjdjd/apps/noor
 flutter pub get
 flutter analyze
 flutter test
@@ -21,30 +57,57 @@ flutter build apk --release
 flutter build appbundle --release
 ```
 
-## Pinned upstream sources
+### البناء الكامل عبر GitHub Actions
 
-| Component | Upstream | Pinned commit |
-|---|---|---|
-| Flutter application base | [omaryounesEG/awan](https://github.com/omaryounesEG/awan) | `71a553afbd54a2b2408ee61c070c7b191be280a4` |
-| Qur'an Library source | [alheekmahlib/quran_library](https://github.com/alheekmahlib/quran_library) | `a292b6da4e74e6c1f7d8093b08b3c423a74d7c69` |
-| AI/RAG backend source | [iaser-ai/ansari](https://github.com/iaser-ai/ansari) | `6805cc45474fc3bcb28bddf0b7ccaf23557f17c9` |
+الملف [noor-build.yml](.github/workflows/noor-build.yml) يقوم بما يلي:
 
-The upstream projects are retained under `apps/muslim`; see their included license notices and documentation. The Quran Library and Ansari source trees are included for integration/deployment work. Their inclusion alone does not mean every API/backend service is already configured or running.
+1. تنزيل نسخ محددة (pinned commits) من المشاريع مفتوحة المصدر.
+2. تطبيق إصلاحات التوافق وتجهيز العلامة التجارية.
+3. تطبيق تحسينات الصلاة والقرآن والأذان وسياسات التوزيع.
+4. توليد موارد أيقونة Android وشاشة البداية.
+5. تحليل Dart وتشغيل الاختبارات.
+6. بناء APK وAAB وفحص توقيع APK ومحاذاته وسلامة محتوياته وtargetSdkVersion 36.
+7. إنشاء SHA-256 ورفع الملفات إلى GitHub Release.
 
-## Release and security notes
+تُحفظ مفاتيح التوقيع الخاصة في أسرار CI فقط ولا تُضاف إلى Git. مفاتيح التوقيع الحساسة لا ينبغي إرسالها في Issues أو إضافتها إلى ملفات المشروع.
 
-- The CI workflow produces Android release-mode packages. Google Play distribution requires a private upload keystore and signing secrets; do not commit keystores or passwords into the repository.
-- The AI/RAG backend requires its own deployment and provider credentials. Configure secrets in the hosting platform or GitHub Actions secrets; never hard-code API keys in Flutter source.
-- Check the included upstream licenses and third-party content rights before distributing Qur'an audio, tafsir, translations, hadith databases, or book scans.
-- Prayer calculations and notification schedules must be verified on physical devices and against the target region's trusted prayer timetable before broad release.
-- iOS source is included with the Flutter application, but this workflow builds Android packages only. iOS signing and App Store builds require macOS runners and Apple Developer signing configuration.
-
-## Repository layout
+## بنية المستودع
 
 ```text
-.github/workflows/muslim-build.yml
-apps/noor/                  # full Flutter source (assembled by CI)
-apps/muslim/third_party/      # Quran Library source
-apps/muslim/backend/          # Ansari AI/RAG backend source
-release/                    # generated CI outputs (not committed)
+.github/workflows/       سلسلة بناء Android
+apps/noor/               تطبيق Flutter بعد تجميع المصدر
+tools/                   سكربتات التخصيص والتوافق والتجهيز
+tools/assets/            أصول البناء المستخدمة في إنشاء العلامة والأيقونة
+docs/                    سياسات الخصوصية والشروط وأدلة الإصدار والنشر
+NOOR_SETUP.md            ملاحظات تجهيز المشروع
+MUSLIM_UPDATE.md         ملاحظات تحديثات سابقة
 ```
+
+## الخصوصية والأمان
+
+- راجع [سياسة الخصوصية](docs/privacy/index.html) و[شروط الاستخدام](docs/terms/index.html).
+- يطلب التطبيق بعض الأذونات عند الحاجة لوظيفة يختارها المستخدم؛ يجب مراجعة شاشة الإفصاح والموافقة قبل كل استخدام لبيانات حساسة.
+- قد تستخدم ميزات البحث أو الروابط الشبكة للاتصال بمزود خارجي. تنطبق سياسة المزود على المعالجة التي تتم لديه.
+- لا ينبغي إدخال معلومات شخصية حساسة في خدمات خارجية اختيارية.
+- أبلغ عن الثغرات الأمنية وفق [SECURITY.md](SECURITY.md)، ولا تنشر تفاصيل الاستغلال علناً قبل معالجة البلاغ.
+
+## متطلبات النشر العام
+
+يوجد دليل عملي في [قائمة تحقق Google Play](docs/PLAY_STORE_RELEASE_CHECKLIST.md). إعداد ملفات السياسات ورفع AAB لا يعني وحده موافقة Google Play أو اكتمال المراجعة القانونية. قبل الإرسال يجب على مالك حساب المطور:
+
+- إضافة الاسم القانوني ووسيلة دعم صالحة، بما فيها بريد إلكتروني للدعم.
+- نشر سياسة الخصوصية على رابط HTTPS عام وتفعيل GitHub Pages أو استضافة مماثلة.
+- ملء نموذج Data safety والإفصاحات والتصنيف العمري بناءً على مراجعة جميع SDKs والبيانات الفعلية.
+- التأكد من حقوق نشر نصوص القرآن والخطوط والتلاوات والترجمات والكتب والأحاديث.
+- ضبط مفتاح توقيع Google Play وفحص AAB على جهاز حقيقي.
+
+## المصادر والتراخيص
+
+هذا المستودع يجمع عدة مشاريع ومحتويات تختلف تراخيصها. لا توجد رخصة واحدة في الجذر تمنح تلقائياً حق إعادة توزيع كل ملف داخل المستودع. راجع [إشعارات الطرف الثالث](docs/THIRD_PARTY_NOTICES.md) وملفات LICENSE المرفقة مع كل مكوّن قبل التوزيع التجاري.
+
+## المساهمة والدعم
+
+- المساهمة: [CONTRIBUTING.md](CONTRIBUTING.md)
+- الإبلاغ عن خلل: [Bug report](.github/ISSUE_TEMPLATE/bug_report.yml)
+- طلب ميزة: [Feature request](.github/ISSUE_TEMPLATE/feature_request.yml)
+- الدعم: [SUPPORT.md](SUPPORT.md)
