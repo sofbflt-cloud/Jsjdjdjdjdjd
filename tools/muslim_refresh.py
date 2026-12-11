@@ -25,7 +25,7 @@ def once(text, old, new, label):
 # existing code imports package:awan and changing it would break every import.
 pub = read("pubspec.yaml")
 pub = re.sub(r"(?m)^description:.*$", 'description: "م | مسلم — مواقيت الصلاة والقرآن والأذكار"', pub, count=1)
-pub = re.sub(r"(?m)^version:.*$", "version: 1.0.0+1", pub, count=1)
+pub = re.sub(r"(?m)^version:.*$", "version: 1.0.0+2", pub, count=1)
 write("pubspec.yaml", pub)
 
 p = "lib/core/constants/app_constants.dart"
