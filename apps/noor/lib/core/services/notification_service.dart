@@ -199,6 +199,16 @@ class NotificationService {
         audioAttributesUsage: AudioAttributesUsage.notification,
       ),
     );
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'muslim.salawat.48h',
+        'الصلاة على النبي ﷺ',
+        description: 'تذكير هادئ كل 48 ساعة',
+        importance: Importance.defaultImportance,
+        playSound: false,
+        enableVibration: false,
+      ),
+    );
     // One channel per alert mode. A channel's sound and vibration are baked in at
     // creation and later edits are ignored, so «إشعار» / «اهتزاز» / «اهتزاز ونغمة»
     // cannot be a flag on a single adhan channel — they are three channels, and
@@ -299,7 +309,12 @@ class NotificationService {
     List<EidMoment> eidMoments = const <EidMoment>[],
   }) async {
     await init();
-    await _plugin.cancelAll();
+    final List<PendingNotificationRequest> pendingBefore = await _pendingOrEmpty();
+    for (final PendingNotificationRequest request in pendingBefore) {
+      final bool isSalawat = request.id > _salawatReminderBaseId &&
+          request.id <= _salawatReminderBaseId + _salawatAndroidSlots;
+      if (!isSalawat) await _plugin.cancel(request.id);
+    }
     int armed = 0;
     final DateTime now = DateTime.now();
 
@@ -346,6 +361,7 @@ class NotificationService {
           'body': item.body,
           'channel': channel,
           'countdown': item.countdownTo?.millisecondsSinceEpoch ?? 0,
+          'payload': item.payload ?? '',
         });
         armed++;
         continue;
@@ -459,6 +475,77 @@ class NotificationService {
       }
     }
     return armed;
+  }
+
+  static const int _salawatReminderBaseId = 970000;
+  static const int _salawatAndroidSlots = 15;
+  static const int _salawatIosSlots = 4;
+
+  Future<int> pendingSalawatReminderCount() async {
+    await init();
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    return pending.where((PendingNotificationRequest request) =>
+        request.id > _salawatReminderBaseId &&
+        request.id <= _salawatReminderBaseId + _salawatAndroidSlots).length;
+  }
+
+  /// A rolling horizon: 30 days on Android, eight days on iOS (which limits
+  /// an app to 64 pending notifications). Opening the app tops up the horizon.
+  Future<int> topUpSalawatReminders() async {
+    await init();
+    final int existing = await pendingSalawatReminderCount();
+    if (existing >= 3) return existing;
+    await cancelSalawatReminders();
+    final int slots = Platform.isIOS ? _salawatIosSlots : _salawatAndroidSlots;
+    final DateTime now = DateTime.now();
+    for (int index = 1; index <= slots; index++) {
+      final DateTime at = now.add(Duration(hours: 48 * index));
+      try {
+        await _plugin.zonedSchedule(
+          _salawatReminderBaseId + index,
+          'صلِّ على النبي ﷺ',
+          'اللهم صل وسلم على نبينا محمد ﷺ',
+          tz.TZDateTime.from(at, tz.local),
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'muslim.salawat.48h',
+              'الصلاة على النبي ﷺ',
+              channelDescription: 'تذكير هادئ كل 48 ساعة',
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
+              playSound: false,
+              enableVibration: false,
+              category: AndroidNotificationCategory.reminder,
+            ),
+            iOS: DarwinNotificationDetails(
+              presentAlert: true,
+              presentSound: false,
+              presentBadge: false,
+              interruptionLevel: InterruptionLevel.passive,
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          payload: 'salawat:48h',
+        );
+      } catch (error) {
+        _lastError = '$error';
+        if (kDebugMode) debugPrint('salawat schedule failed: $error');
+      }
+    }
+    return pendingSalawatReminderCount();
+  }
+
+  Future<void> cancelSalawatReminders() async {
+    await init();
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    for (final PendingNotificationRequest request in pending) {
+      if (request.id > _salawatReminderBaseId &&
+          request.id <= _salawatReminderBaseId + _salawatAndroidSlots) {
+        await _plugin.cancel(request.id);
+      }
+    }
   }
 
   Future<void> cancelAdhan() async {

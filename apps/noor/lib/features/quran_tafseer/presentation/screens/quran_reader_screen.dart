@@ -402,50 +402,88 @@ class _MushafPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = context.l10n;
+    final QuranPalette palette = appearance.palette;
     final List<AyahRef> refs = index.pageRefs(page);
     final bool isMarked = isMarkedPage(marker, index, page);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(0, 0, 0, 26),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          _PageHeading(
-            appearance: appearance,
-            surahName: refs.isEmpty ? '' : text.surah(refs.first.surah).nameAr,
-            juz: refs.isEmpty ? 1 : (index.positionOf(refs.first.surah, refs.first.ayah)?.juz ?? 1),
-            page: page,
-            pageLabel: l10n.page,
-            juzLabel: l10n.juz,
-          ),
-          if (isMarked)
-            StopRibbon(appearance: appearance, label: l10n.stopMarker),
-          for (final AyahRef aref in refs)
-            AyahView(
-              text: text.ayah(aref.surah, aref.ayah)?.text ?? '',
-              number: aref.ayah,
-              appearance: appearance,
-              marked: marker == aref,
-              similar:
-                  similarIds.contains(numbering.idOf(aref.surah, aref.ayah)),
-              isSajda: index.positionOf(aref.surah, aref.ayah)?.isSajda ?? false,
-              sajdaLabel: l10n.sajdaAyah,
-              onTap: () => onAyahTap(aref),
-            ),
-          const SizedBox(height: 10),
-          Center(
-            child: Text(
-              arabicDigits(page),
-              style: TextStyle(
-                fontFamily: appearance.font.family,
-                fontFamilyFallback: kQuranFallback,
-                fontSize: 15,
-                color: appearance.palette.dim,
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool wide = constraints.maxWidth >= 720;
+        final double side = wide ? 24 : 9;
+        final double textInset = wide ? 22 : 7;
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 940),
+            child: Container(
+              margin: EdgeInsets.fromLTRB(side, 10, side, 22),
+              decoration: BoxDecoration(
+                color: palette.surface,
+                border: Border.all(color: palette.divider, width: 1.2),
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: palette.text.withOpacity(0.06),
+                    blurRadius: 16,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(21),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(wide ? 28 : 13, wide ? 22 : 14, wide ? 28 : 13, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      _PageHeading(
+                        appearance: appearance,
+                        surahName: refs.isEmpty ? '' : text.surah(refs.first.surah).nameAr,
+                        juz: refs.isEmpty ? 1 : (index.positionOf(refs.first.surah, refs.first.ayah)?.juz ?? 1),
+                        page: page,
+                        pageLabel: l10n.page,
+                        juzLabel: l10n.juz,
+                      ),
+                      if (isMarked) StopRibbon(appearance: appearance, label: l10n.stopMarker),
+                      for (final AyahRef aref in refs)
+                        AyahView(
+                          text: text.ayah(aref.surah, aref.ayah)?.text ?? '',
+                          number: aref.ayah,
+                          appearance: appearance,
+                          marked: marker == aref,
+                          similar: similarIds.contains(numbering.idOf(aref.surah, aref.ayah)),
+                          isSajda: index.positionOf(aref.surah, aref.ayah)?.isSajda ?? false,
+                          sajdaLabel: l10n.sajdaAyah,
+                          padding: EdgeInsets.symmetric(horizontal: textInset, vertical: wide ? 15 : 10),
+                          onTap: () => onAyahTap(aref),
+                        ),
+                      const SizedBox(height: 12),
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: palette.markWash,
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(color: palette.divider),
+                          ),
+                          child: Text(
+                            arabicDigits(page),
+                            style: TextStyle(
+                              fontFamily: appearance.font.family,
+                              fontFamilyFallback: kQuranFallback,
+                              fontSize: 15,
+                              color: palette.dim,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

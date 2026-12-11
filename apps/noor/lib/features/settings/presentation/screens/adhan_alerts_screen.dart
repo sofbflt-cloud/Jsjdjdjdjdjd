@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -42,6 +43,59 @@ class AdhanAlertsScreen extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           SizedBox(height: 10.h),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: settings.prayerFocusEnabled,
+            title: Text(l10n.prayerFocus),
+            subtitle: Text(l10n.prayerFocusHint),
+            onChanged: (bool value) async {
+              await ref.read(settingsControllerProvider.notifier).setPrayerFocusEnabled(value);
+              if (value) await _requestFullScreenAccess(context);
+            },
+          ),
+          if (settings.prayerFocusEnabled)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.prayerFocusDelay),
+              trailing: DropdownButton<int>(
+                value: settings.prayerFocusDelayMinutes,
+                items: <int>[5, 10, 15, 20, 30, 60].map(
+                  (int minutes) => DropdownMenuItem<int>(
+                    value: minutes,
+                    child: Text('$minutes'),
+                  ),
+                ).toList(),
+                onChanged: (int? value) async {
+                  if (value != null) {
+                    await ref.read(settingsControllerProvider.notifier)
+                        .setPrayerFocusDelayMinutes(value);
+                  }
+                },
+              ),
+            ),
+          const Divider(height: 20),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: settings.salawatReminderEnabled,
+            title: Text(l10n.salawatReminder),
+            subtitle: Text(l10n.salawatReminderDesc),
+            onChanged: (bool value) async {
+              await ref.read(settingsControllerProvider.notifier)
+                  .setSalawatReminderEnabled(value);
+              final service = ref.read(notificationServiceProvider);
+              if (value) {
+                await service.topUpSalawatReminders();
+              } else {
+                await service.cancelSalawatReminders();
+              }
+            },
+          ),
+          OutlinedButton.icon(
+            onPressed: () => _requestFullScreenAccess(context),
+            icon: const Icon(Icons.open_in_new),
+            label: Text(l10n.fullScreenPermission),
+          ),
+          const SizedBox(height: 12),
           for (final PrayerName prayer in PrayerName.obligatory)
             _PrayerAlertCard(
               prayer: prayer,
@@ -113,6 +167,24 @@ class AdhanAlertsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  static const MethodChannel _focusChannel = MethodChannel('muslim/prayer_focus');
+
+  Future<void> _requestFullScreenAccess(BuildContext context) async {
+    try {
+      final bool allowed =
+          await _focusChannel.invokeMethod<bool>('fullScreenAllowed') ?? true;
+      if (!allowed) {
+        await _focusChannel.invokeMethod<void>('openFullScreenSettings');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('راجع إعدادات إشعارات التطبيق للسماح بالتنبيه الكامل.')),
+        );
+      }
+    }
   }
 
   /// A new clip only takes effect on the next plan, so the schedule is re-armed

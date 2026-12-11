@@ -1,8 +1,8 @@
-﻿{
+{
   "@@locale": "ar",
-  "appName": "أَوَان",
-  "appFullName": "أَوَان | مواقيت الصلاة والقرآن",
-  "tagline": "سكينة للروح",
+  "appName": "م | مسلم",
+  "appFullName": "م | مسلم",
+  "tagline": "رفيقك للصلاة والقرآن والذكر",
   "ok": "حسناً",
   "cancel": "إلغاء",
   "save": "حفظ",
@@ -1271,5 +1271,30 @@
   "eidTakbirTitle": "تكبيرات العيد",
   "eidFitr": "عيد الفطر",
   "eidAdha": "عيد الأضحى",
-  "eidTakbirBody": "قبل شروق الشمس بخمس وعشرين دقيقة"
+  "eidTakbirBody": "قبل شروق الشمس بخمس وعشرين دقيقة",
+  "developer": "المطوّر",
+  "prayerFocus": "تأكيد الصلاة",
+  "prayerFocusHint": "تظهر شاشة الصلاة عند الأذان، وتتغير بعد المهلة التي تختارها. اختر حالتك ثم أكّد.",
+  "prayerFocusDelay": "إظهار التذكير بعد الأذان",
+  "salawatReminder": "التذكير بالصلاة على النبي ﷺ",
+  "salawatReminderDesc": "إشعار هادئ كل 48 ساعة للصلاة على النبي ﷺ.",
+  "fullScreenPermission": "السماح بشاشة الصلاة الكاملة",
+  "fullScreenPermissionDesc": "يسمح للنظام بفتح شاشة الصلاة فوق شاشة القفل عند الأذان، حسب إصدار Android وموافقتك.",
+  "prayerFocusOnTime": "صليت في الوقت",
+  "prayerFocusLate": "صليت متأخراً",
+  "prayerFocusMissed": "فاتتني الصلاة",
+  "confirmPrayer": "تأكيد العهد",
+  "prayerTimeNow": "حان وقت صلاة",
+  "prayerTimePassed": "مرّ {minutes} دقيقة على أذان",
+  "@prayerTimePassed": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "prayerFocusHadithTitle": "قال رسول الله ﷺ",
+  "prayerFocusHadith": "العهد الذي بيننا وبينهم الصلاة، فمن تركها فقد كفر",
+  "prayerFocusHintLine": "ستبقى هذه الشاشة حتى تؤكد حالتك في الصلاة.",
+  "prayerFocusPinned": "وضع التركيز للصلاة مفعّل"
 }

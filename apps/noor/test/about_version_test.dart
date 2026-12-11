@@ -13,7 +13,9 @@ void main() {
     final String declared = lines
         .firstWhere((String l) => l.startsWith('version:'))
         .split(':')[1]
-        .trim();
+        .trim()
+        .split('+')
+        .first;
 
     expect(appVersion, declared,
         reason: 'update `appVersion` in about_screen.dart when you bump '

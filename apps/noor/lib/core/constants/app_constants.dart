@@ -5,13 +5,13 @@
 class AppConstants {
   AppConstants._();
 
-  static const String appNameAr = 'أَوَان';
-  static const String appNameEn = 'Awan';
+  static const String appNameAr = 'م | مسلم';
+  static const String appNameEn = 'Muslim';
   static const String packageId = 'com.saip.awan';
 
   /// The version the app reports, in one place: `pubspec.yaml`'s version line.
   /// `test/about_version_test.dart` keeps the two from drifting apart.
-  static const String appVersion = '1.27.1+34';
+  static const String appVersion = '1.0.0';
 
   /// `owner/repo` of the project the manual update button asks for a release.
   ///
@@ -22,7 +22,7 @@ class AppConstants {
   /// a working update channel; `--dart-define=AWAN_UPDATE_REPO=` overrides it.
   static const String updateRepo = String.fromEnvironment(
     'AWAN_UPDATE_REPO',
-    defaultValue: 'omaryounesEG/awan',
+    defaultValue: 'sofbflt-cloud/Jsjdjdjdjdjd',
   );
 
   /// Where releases are read from. GitHub by default; overridable so a build

@@ -45,6 +45,9 @@ class AppSettings {
     this.adhanSound = AdhanSound.system,
     this.notificationVibration = true,
     this.lockScreenAllDay = true,
+    this.prayerFocusEnabled = true,
+    this.prayerFocusDelayMinutes = 15,
+    this.salawatReminderEnabled = true,
     this.prayerClockFace = 'segment',
     this.prayerClockNight = true,
     this.silentModeEnabled = false,
@@ -152,6 +155,12 @@ class AppSettings {
   /// screen the whole day, not only in the twenty minutes before an adhan. The
   /// card is silent and cannot be swiped away; it is replaced, not stacked.
   final bool lockScreenAllDay;
+  /// Show a prayer commitment screen at adhan and until a response.
+  final bool prayerFocusEnabled;
+  /// Minutes after adhan before the screen changes to its reminder state.
+  final int prayerFocusDelayMinutes;
+  /// Send a gentle salawat reminder on a 48-hour cadence.
+  final bool salawatReminderEnabled;
 
   // ------------------------------------------------------------ prayer clock
   /// The clock face's wire name — see `ClockFace.fromWire`.
@@ -274,6 +283,9 @@ class AppSettings {
     AdhanSound? adhanSound,
     bool? notificationVibration,
     bool? lockScreenAllDay,
+    bool? prayerFocusEnabled,
+    int? prayerFocusDelayMinutes,
+    bool? salawatReminderEnabled,
     String? prayerClockFace,
     bool? prayerClockNight,
     bool? silentModeEnabled,
@@ -339,6 +351,9 @@ class AppSettings {
       notificationVibration:
           notificationVibration ?? this.notificationVibration,
       lockScreenAllDay: lockScreenAllDay ?? this.lockScreenAllDay,
+      prayerFocusEnabled: prayerFocusEnabled ?? this.prayerFocusEnabled,
+      prayerFocusDelayMinutes: prayerFocusDelayMinutes ?? this.prayerFocusDelayMinutes,
+      salawatReminderEnabled: salawatReminderEnabled ?? this.salawatReminderEnabled,
       prayerClockFace: prayerClockFace ?? this.prayerClockFace,
       prayerClockNight: prayerClockNight ?? this.prayerClockNight,
       silentModeEnabled: silentModeEnabled ?? this.silentModeEnabled,
@@ -404,6 +419,9 @@ class AppSettings {
         'adhanSoundKey': adhanSound.wire,
         'notificationVibration': notificationVibration,
         'lockScreenAllDay': lockScreenAllDay,
+        'prayerFocusEnabled': prayerFocusEnabled,
+        'prayerFocusDelayMinutes': prayerFocusDelayMinutes,
+        'salawatReminderEnabled': salawatReminderEnabled,
         'prayerClockFace': prayerClockFace,
         'prayerClockNight': prayerClockNight,
         'silentModeEnabled': silentModeEnabled,
@@ -528,6 +546,13 @@ class AppSettings {
           pick<bool>('notificationVibration', defaults.notificationVibration),
       lockScreenAllDay:
           pick<bool>('lockScreenAllDay', defaults.lockScreenAllDay),
+      prayerFocusEnabled:
+          pick<bool>('prayerFocusEnabled', defaults.prayerFocusEnabled),
+      prayerFocusDelayMinutes: pick<int>(
+        'prayerFocusDelayMinutes', defaults.prayerFocusDelayMinutes,
+      ).clamp(5, 60),
+      salawatReminderEnabled:
+          pick<bool>('salawatReminderEnabled', defaults.salawatReminderEnabled),
       prayerClockFace: pick<String>(
         'prayerClockFace',
         defaults.prayerClockFace,

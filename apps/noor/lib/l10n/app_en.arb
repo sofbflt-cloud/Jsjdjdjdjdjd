@@ -1,8 +1,8 @@
-﻿{
+{
   "@@locale": "en",
-  "appName": "Awan",
-  "appFullName": "Awan | Prayer Times & Quran",
-  "tagline": "Calmness for the soul",
+  "appName": "Muslim",
+  "appFullName": "Muslim",
+  "tagline": "Prayer, Qur'an and remembrance",
   "ok": "OK",
   "cancel": "Cancel",
   "save": "Save",
@@ -1278,5 +1278,30 @@
   "eidTakbirTitle": "Eid takbir",
   "eidFitr": "Eid al-Fitr",
   "eidAdha": "Eid al-Adha",
-  "eidTakbirBody": "Twenty-five minutes before sunrise"
+  "eidTakbirBody": "Twenty-five minutes before sunrise",
+  "developer": "Developer",
+  "prayerFocus": "Prayer commitment",
+  "prayerFocusHint": "The prayer screen appears at adhan and updates after your chosen delay. Select your status and confirm.",
+  "prayerFocusDelay": "Reminder after adhan",
+  "salawatReminder": "Salawat reminder",
+  "salawatReminderDesc": "A gentle notification every 48 hours to send blessings upon the Prophet ﷺ.",
+  "fullScreenPermission": "Allow full-screen prayer alerts",
+  "fullScreenPermissionDesc": "Allows Android to open the prayer screen over the lock screen at adhan, subject to Android version and your permission.",
+  "prayerFocusOnTime": "I prayed on time",
+  "prayerFocusLate": "I prayed late",
+  "prayerFocusMissed": "I missed the prayer",
+  "confirmPrayer": "Confirm",
+  "prayerTimeNow": "Time for",
+  "prayerTimePassed": "{minutes} minutes since",
+  "@prayerTimePassed": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "prayerFocusHadithTitle": "The Messenger of Allah ﷺ said",
+  "prayerFocusHadith": "The covenant between us and them is prayer; whoever abandons it has disbelieved.",
+  "prayerFocusHintLine": "This screen stays until you confirm your prayer status.",
+  "prayerFocusPinned": "Prayer focus mode is active"
 }

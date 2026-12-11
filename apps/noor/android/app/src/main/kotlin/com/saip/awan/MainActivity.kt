@@ -53,6 +53,8 @@ class MainActivity : FlutterActivity() {
 
     /** Kept so `cleanUpFlutterEngine` can close the ONNX session with the engine. */
     private var semanticEncoder: SemanticEncoder? = null
+    private var prayerFocusChannel: MethodChannel? = null
+    private var pendingPrayerPayload: String? = null
 
     companion object {
         private const val LOCATION_CHANNEL = "awan/location"
@@ -115,6 +117,20 @@ class MainActivity : FlutterActivity() {
     /** Manual updates: the channel that hands an APK to Android's installer. */
     private var apkInstaller: ApkInstaller? = null
 
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        capturePrayerPayload(intent)
+    }
+
+    private fun capturePrayerPayload(source: Intent?) {
+        val payload = source?.getStringExtra("prayerPayload") ?: return
+        if (payload.isBlank()) return
+        pendingPrayerPayload = payload
+        prayerFocusChannel?.invokeMethod("openPrayerFocus", payload)
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         semanticEncoder?.dispose()
         semanticEncoder = null
@@ -125,6 +141,66 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+
+        prayerFocusChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "muslim/prayer_focus"
+        ).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "consumePending" -> {
+                        val payload = pendingPrayerPayload
+                        pendingPrayerPayload = null
+                        result.success(payload)
+                    }
+                    "startPin" -> {
+                        try {
+                            runOnUiThread { startLockTask() }
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "stopPin" -> {
+                        try { runOnUiThread { stopLockTask() } } catch (_: Exception) {}
+                        result.success(null)
+                    }
+                    "complete" -> {
+                        try {
+                            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                                .cancel(AdhanNotification.ID)
+                        } catch (_: Exception) {}
+                        try { runOnUiThread { stopLockTask() } } catch (_: Exception) {}
+                        result.success(null)
+                    }
+                    "fullScreenAllowed" -> {
+                        val allowed = if (Build.VERSION.SDK_INT >= 34) {
+                            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                                .canUseFullScreenIntent()
+                        } else true
+                        result.success(allowed)
+                    }
+                    "openFullScreenSettings" -> {
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            try {
+                                startActivity(
+                                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                                        data = android.net.Uri.parse("package:$packageName")
+                                    }
+                                )
+                                result.success(true)
+                            } catch (_: Exception) {
+                                result.success(false)
+                            }
+                        } else result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        capturePrayerPayload(intent)
+
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LOCATION_CHANNEL)
             .setMethodCallHandler { call, result ->

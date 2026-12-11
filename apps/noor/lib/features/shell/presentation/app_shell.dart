@@ -1,12 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:awan/core/constants/app_constants.dart';
 import 'package:awan/core/l10n/l10n.dart';
 import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/core/settings/app_settings.dart';
+import 'package:awan/core/settings/settings_controller.dart';
+import 'package:awan/core/utils/clock_shift.dart';
+import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
+import 'package:awan/features/prayer_engine/presentation/screens/prayer_commitment_screen.dart';
+import 'package:awan/features/prayer_engine/presentation/services/prayer_confirmation_store.dart';
 import 'package:awan/core/theme/app_settings_provider.dart';
 import 'package:awan/features/prayer_engine/domain/repositories/prayer_repository.dart';
 import 'package:awan/features/prayer_engine/presentation/providers/prayer_providers.dart';
@@ -39,16 +45,140 @@ class _AppShellState extends ConsumerState<AppShell>
 
   /// Five prayers a day, so 25 pending notifications is a week of runway.
   static const int _minimumRunway = 25;
+  static const MethodChannel _prayerFocusChannel = MethodChannel('muslim/prayer_focus');
+  final PrayerConfirmationStore _confirmationStore = const PrayerConfirmationStore();
+  Timer? _focusPollTimer;
+  bool _focusVisible = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _prayerFocusChannel.setMethodCallHandler((MethodCall call) async {
+      if (call.method == 'openPrayerFocus' && call.arguments is String) {
+        await _openPrayerFocusFromPayload(call.arguments as String);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(nextPrayerProvider.notifier).setActive(true);
-      _topUpAdhanSchedule();
-      _armSilenceWindows();
+      unawaited(_startup());
+      _focusPollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+        unawaited(_maybeShowLatestPrayer());
+      });
     });
+  }
+
+
+  Future<void> _startup() async {
+    await _requestFirstRunPermissions();
+    await _topUpAdhanSchedule();
+    await _armSilenceWindows();
+    await _consumePendingPrayerPayload();
+    await _maybeShowLatestPrayer();
+  }
+
+  Future<void> _requestFirstRunPermissions() async {
+    if (ref.read(settingsProvider).onboardingSeen) return;
+    try {
+      await ref.read(locationActionProvider.notifier).detect();
+    } catch (_) {}
+    try {
+      await ref.read(notificationServiceProvider).requestPermissions();
+    } catch (_) {}
+    try {
+      await ref.read(settingsControllerProvider.notifier).mutate(
+        (AppSettings current) => current.copyWith(onboardingSeen: true),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _consumePendingPrayerPayload() async {
+    try {
+      final String? payload =
+          await _prayerFocusChannel.invokeMethod<String>('consumePending');
+      if (payload != null) await _openPrayerFocusFromPayload(payload);
+    } catch (_) {}
+  }
+
+  Future<void> _openPrayerFocusFromPayload(String payload) async {
+    if (!mounted || _focusVisible || !ref.read(settingsProvider).prayerFocusEnabled) {
+      return;
+    }
+    if (!payload.startsWith('prayer:')) return;
+    final String rest = payload.substring('prayer:'.length);
+    final int split = rest.indexOf(':');
+    if (split <= 0) return;
+    final String key = rest.substring(0, split);
+    final DateTime? date = DateTime.tryParse(rest.substring(split + 1));
+    if (date == null) return;
+
+    PrayerName? prayer;
+    for (final PrayerName candidate in PrayerName.obligatory) {
+      if (candidate.key == key) {
+        prayer = candidate;
+        break;
+      }
+    }
+    if (prayer == null) return;
+    try {
+      final day = await ref.read(prayerRepositoryProvider).day(date);
+      final DateTime at = day.timeOf(prayer).add(
+        Duration(minutes: resolveDstMinutes(ref.read(settingsProvider).dstMode)),
+      );
+      await _showPrayerFocus(prayer, at);
+    } catch (_) {}
+  }
+
+  Future<void> _maybeShowLatestPrayer() async {
+    if (!mounted || _focusVisible) return;
+    final AppSettings settings = ref.read(settingsProvider);
+    if (!settings.prayerFocusEnabled) return;
+    final day = ref.read(dayPrayerTimesProvider(ref.read(todayProvider))).valueOrNull;
+    if (day == null) return;
+    final DateTime now = DateTime.now();
+    final int shift = resolveDstMinutes(settings.dstMode);
+    ({PrayerName prayer, DateTime at})? candidate;
+
+    for (final PrayerName prayer in PrayerName.obligatory) {
+      final DateTime at = day.timeOf(prayer).add(Duration(minutes: shift));
+      if (at.isAfter(now) || now.difference(at) > const Duration(hours: 3)) {
+        continue;
+      }
+      if (await _confirmationStore.isConfirmed(prayer.key, at)) continue;
+      if (candidate == null || at.isAfter(candidate.at)) {
+        candidate = (prayer: prayer, at: at);
+      }
+    }
+    if (candidate != null) await _showPrayerFocus(candidate.prayer, candidate.at);
+  }
+
+  Future<void> _showPrayerFocus(PrayerName prayer, DateTime at) async {
+    if (!mounted || _focusVisible || !ref.read(settingsProvider).prayerFocusEnabled) {
+      return;
+    }
+    if (await _confirmationStore.isConfirmed(prayer.key, at)) return;
+    _focusVisible = true;
+    final int delay = ref.read(settingsProvider).prayerFocusDelayMinutes;
+    try {
+      await Navigator.of(context, rootNavigator: true).push<void>(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (BuildContext _) => PrayerCommitmentScreen(
+            prayer: prayer,
+            prayerAt: at,
+            delayMinutes: delay,
+            onConfirm: (String status) async {
+              await _confirmationStore.confirm(prayer.key, at, status);
+              try {
+                await _prayerFocusChannel.invokeMethod<void>('complete');
+              } catch (_) {}
+            },
+          ),
+        ),
+      );
+    } finally {
+      _focusVisible = false;
+    }
   }
 
   /// Auto-silent is armed from here, not only from the settings screen: alarms do
@@ -95,6 +225,12 @@ class _AppShellState extends ConsumerState<AppShell>
       final PrayerRepository repository = ref.read(prayerRepositoryProvider);
       await repository.ensureNotificationChannels();
       await repository.refreshLockScreenCard();
+      final notificationService = ref.read(notificationServiceProvider);
+      if (settings.salawatReminderEnabled) {
+        await notificationService.topUpSalawatReminders();
+      } else {
+        await notificationService.cancelSalawatReminders();
+      }
 
       if (!settings.isAdhanEnabled) return;
 
@@ -117,6 +253,8 @@ class _AppShellState extends ConsumerState<AppShell>
 
   @override
   void dispose() {
+    _focusPollTimer?.cancel();
+    _prayerFocusChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -132,6 +270,8 @@ class _AppShellState extends ConsumerState<AppShell>
       unawaited(
         ref.read(prayerRepositoryProvider).refreshLockScreenCard(),
       );
+      unawaited(_consumePendingPrayerPayload());
+      unawaited(_maybeShowLatestPrayer());
     }
   }
 

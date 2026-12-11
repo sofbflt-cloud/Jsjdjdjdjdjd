@@ -74,6 +74,7 @@ object AdhanAlarm {
                 .put("body", raw["body"] as? String ?: "")
                 .put("countdown", (raw["countdown"] as? Number)?.toLong() ?: 0L)
                 .put("channel", raw["channel"] as? String ?: AdhanNotification.FALLBACK_CHANNEL)
+                .put("payload", raw["payload"] as? String ?: "")
             stored.put(entry)
 
             try {
@@ -173,6 +174,7 @@ object AdhanAlarm {
             putExtra("body", entry.optString("body"))
             putExtra("countdown", entry.optLong("countdown"))
             putExtra("channel", entry.optString("channel"))
+            putExtra("payload", entry.optString("payload"))
         }
         return PendingIntent.getBroadcast(
             context,
@@ -191,7 +193,8 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
         val channel = intent.getStringExtra("channel")
             ?: AdhanNotification.FALLBACK_CHANNEL
         val countdown = intent.getLongExtra("countdown", 0L)
-        AdhanNotification.post(context, title, body, channel, countdown)
+        val payload = intent.getStringExtra("payload") ?: ""
+        AdhanNotification.post(context, title, body, channel, countdown, payload)
     }
 }
 
@@ -223,7 +226,8 @@ object AdhanNotification {
         title: String,
         body: String,
         channelId: String,
-        countdownTo: Long = 0L
+        countdownTo: Long = 0L,
+        payload: String = ""
     ) {
         val manager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -234,6 +238,7 @@ object AdhanNotification {
             0,
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("prayerPayload", payload)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -245,8 +250,12 @@ object AdhanNotification {
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setAutoCancel(true)
+            .setAutoCancel(!payload.startsWith("prayer:"))
+            .setOngoing(payload.startsWith("prayer:"))
             .setContentIntent(open)
+            .apply {
+                if (payload.startsWith("prayer:")) setFullScreenIntent(open, true)
+            }
             .setTimeoutAfter(TIMEOUT_MS)
             .apply {
                 if (countdownTo > 0L) {

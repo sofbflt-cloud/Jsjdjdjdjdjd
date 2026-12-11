@@ -169,6 +169,16 @@ class SettingsController extends StateNotifier<AppSettings> {
   Future<void> setLockScreenAllDay(bool value) =>
       _commit(state.copyWith(lockScreenAllDay: value));
 
+  Future<void> setPrayerFocusEnabled(bool value) =>
+      _commit(state.copyWith(prayerFocusEnabled: value));
+
+  Future<void> setPrayerFocusDelayMinutes(int value) => _commit(
+        state.copyWith(prayerFocusDelayMinutes: value.clamp(5, 60)),
+      );
+
+  Future<void> setSalawatReminderEnabled(bool value) =>
+      _commit(state.copyWith(salawatReminderEnabled: value));
+
   // -------------------------------------------------------------- silence
   Future<void> setSilentMode(bool value) =>
       _commit(state.copyWith(silentModeEnabled: value));
