@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:awan/core/constants/app_constants.dart';
 import 'package:awan/core/l10n/l10n.dart';
 import 'package:awan/core/providers/core_providers.dart';
+import 'package:awan/core/utils/labels.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 import 'package:awan/features/prayer_engine/domain/repositories/prayer_repository.dart';
 import 'package:awan/features/prayer_engine/presentation/providers/prayer_providers.dart';
@@ -14,6 +15,8 @@ class PrayerTimeAdjustmentsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
+    final dayAsync = ref.watch(dayPrayerTimesProvider(ref.watch(todayProvider)));
+    final today = dayAsync.valueOrNull;
     final bool isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
     return Scaffold(
@@ -54,10 +57,46 @@ class PrayerTimeAdjustmentsScreen extends ConsumerWidget {
             Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
-                title: Text(_label(context, prayer)),
-                subtitle: Text(
-                  _offsetLabel(settings.adjustmentFor(prayer.key), isArabic),
-                  style: Theme.of(context).textTheme.bodySmall,
+                title: Row(
+                  children: <Widget>[
+                    Expanded(child: Text(_label(context, prayer))),
+                    if (today != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          formatClock(today.timeOf(prayer), settings.localeCode),
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w900,
+                                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                              ),
+                        ),
+                      ),
+                  ],
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    if (today != null)
+                      Text(
+                        (isArabic ? 'قبل التعديل: ' : 'Before adjustment: ') +
+                        formatClock(
+                          today.timeOf(prayer).subtract(
+                            Duration(minutes: settings.adjustmentFor(prayer.key)),
+                          ),
+                          settings.localeCode,
+                        ),
+                      )
+                    else
+                      Text(isArabic ? 'جارٍ حساب وقت الصلاة...' : 'Calculating prayer time...'),
+                    Text(
+                      (isArabic ? 'بعد التعديل: ' : 'Adjusted by: ') +
+                      _offsetLabel(settings.adjustmentFor(prayer.key), isArabic),
+                    ),
+                  ],
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,

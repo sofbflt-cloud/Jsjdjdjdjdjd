@@ -413,7 +413,7 @@ class _MushafPage extends StatelessWidget {
         final double textInset = wide ? 22 : 7;
         return Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 940),
+            constraints: const BoxConstraints(maxWidth: 760),
             child: Container(
               margin: EdgeInsets.fromLTRB(side, 10, side, 22),
               decoration: BoxDecoration(
@@ -443,6 +443,22 @@ class _MushafPage extends StatelessWidget {
                         pageLabel: l10n.page,
                         juzLabel: l10n.juz,
                       ),
+                      if (refs.isNotEmpty && refs.first.ayah == 1 &&
+                          refs.first.surah != 1 && refs.first.surah != 9)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+                          child: Text(
+                            'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                            textAlign: TextAlign.center,
+                            textDirection: TextDirection.rtl,
+                            style: TextStyle(
+                              fontFamily: appearance.font.family,
+                              fontFamilyFallback: kQuranFallback,
+                              fontSize: appearance.ayahSize * 0.9,
+                              color: palette.accent,
+                            ),
+                          ),
+                        ),
                       if (isMarked) StopRibbon(appearance: appearance, label: l10n.stopMarker),
                       for (final AyahRef aref in refs)
                         AyahView(

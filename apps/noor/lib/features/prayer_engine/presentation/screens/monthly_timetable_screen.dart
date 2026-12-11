@@ -70,7 +70,9 @@ class _MonthlyTimetableScreenState
                 ),
                 const Spacer(),
                 Text(
-                  ref.watch(settingsProvider).cityAr,
+                  ui.localeCode == 'ar'
+                      ? ref.watch(settingsProvider).cityAr
+                      : ref.watch(settingsProvider).cityEn,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -99,6 +101,7 @@ class _MonthlyTimetableScreenState
   }
 }
 
+
 class _MonthTable extends StatelessWidget {
   const _MonthTable({
     required this.days,
@@ -112,94 +115,183 @@ class _MonthTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppLocalizations l10n = context.l10n;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final DateTime today = DateTime.now();
 
-    final double rowHeight = elderly ? 54 : 40;
-    final double firstColumn = elderly ? 132 : 108;
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final int columns = constraints.maxWidth >= 760 ? 3 : 2;
+        const double horizontalPadding = 16;
+        const double gap = 8;
+        final double itemWidth =
+            (constraints.maxWidth - horizontalPadding * 2 - gap * (columns - 1)) /
+                columns;
 
-    return Scrollbar(
-      child: SingleChildScrollView(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Column(
-            children: <Widget>[
-              Container(
-                color: scheme.surfaceContainerHighest.withOpacity(0.6),
-                child: Row(
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          itemCount: days.length,
+          separatorBuilder: (BuildContext context, int index) =>
+              const SizedBox(height: 10),
+          itemBuilder: (BuildContext context, int index) {
+            final DayPrayerTimes day = days[index];
+            final bool isToday = _isSameDay(day.date, today);
+
+            return Card(
+              margin: EdgeInsets.zero,
+              elevation: isToday ? 2 : 0,
+              color: isToday ? scheme.primaryContainer.withOpacity(0.36) : null,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                  color: isToday
+                      ? scheme.primary.withOpacity(0.45)
+                      : scheme.outlineVariant.withOpacity(0.65),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    _cell(context, l10n.gregorianDate,
-                        width: firstColumn,
-                        height: rowHeight,
-                        bold: true,
-                        color: scheme.primary),
-                    for (final PrayerName name in PrayerName.values)
-                      _cell(context, prayerLabel(context.l10n, name),
-                          width: elderly ? 96 : 78,
-                          height: rowHeight,
-                          bold: true,
-                          color: scheme.primary),
+                    Row(
+                      children: <Widget>[
+                        Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isToday
+                                ? scheme.primary
+                                : scheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            day.date.day.toString(),
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  color: isToday ? scheme.onPrimary : scheme.onSurface,
+                                  fontWeight: FontWeight.w900,
+                                  fontFeatures: const <FontFeature>[
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                weekdayName(day.date, localeCode),
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
+                              Text(
+                                "${day.date.day}/${day.date.month}/${day.date.year}",
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isToday)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.primary,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              localeCode == 'ar' ? 'اليوم' : 'Today',
+                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: scheme.onPrimary,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: <Widget>[
+                        for (final PrayerName prayer in PrayerName.values)
+                          SizedBox(
+                            width: itemWidth,
+                            child: _PrayerTimeTile(
+                              label: prayerLabel(context.l10n, prayer),
+                              time: formatClock(day.timeOf(prayer), localeCode),
+                              elderly: elderly,
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
-              for (final DayPrayerTimes day in days)
-                Container(
-                  color: _isSameDay(day.date, today)
-                      ? scheme.primaryContainer.withOpacity(0.45)
-                      : null,
-                  child: Row(
-                    children: <Widget>[
-                      _cell(
-                        context,
-                        '${weekdayName(day.date, localeCode)} '
-                        '${day.date.day}',
-                        width: firstColumn,
-                        height: rowHeight,
-                        bold: _isSameDay(day.date, today),
-                      ),
-                      for (final PrayerName name in PrayerName.values)
-                        _cell(
-                          context,
-                          formatClock(day.timeOf(name), localeCode),
-                          width: elderly ? 96 : 78,
-                          height: rowHeight,
-                        ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 24),
-            ],
-          ),
-        ),
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
+}
 
-  Widget _cell(
-    BuildContext context,
-    String text, {
-    required double width,
-    required double height,
-    bool bold = false,
-    Color? color,
-  }) =>
-      SizedBox(
-        width: width,
-        height: height,
-        child: Center(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.clip,
+class _PrayerTimeTile extends StatelessWidget {
+  const _PrayerTimeTile({
+    required this.label,
+    required this.time,
+    required this.elderly,
+  });
+
+  final String label;
+  final String time;
+  final bool elderly;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withOpacity(0.48),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontSize: elderly ? 13 : null,
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            time,
+            textDirection: TextDirection.ltr,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-                  color: color,
+                  fontSize: elderly ? 15 : null,
+                  fontWeight: FontWeight.w900,
+                  fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
                 ),
           ),
-        ),
-      );
+        ],
+      ),
+    );
+  }
 }

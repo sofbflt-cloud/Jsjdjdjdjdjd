@@ -154,18 +154,6 @@ class MainActivity : FlutterActivity() {
                         pendingPrayerPayload = null
                         result.success(payload)
                     }
-                    "startPin" -> {
-                        try {
-                            runOnUiThread { startLockTask() }
-                            result.success(true)
-                        } catch (_: Exception) {
-                            result.success(false)
-                        }
-                    }
-                    "stopPin" -> {
-                        try { runOnUiThread { stopLockTask() } } catch (_: Exception) {}
-                        result.success(null)
-                    }
                     "complete" -> {
                         val prayerPayload = call.argument<String>("payload") ?: ""
                         if (prayerPayload.startsWith("prayer:")) {
@@ -175,7 +163,6 @@ class MainActivity : FlutterActivity() {
                             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                                 .cancel(AdhanNotification.ID)
                         } catch (_: Exception) {}
-                        try { runOnUiThread { stopLockTask() } } catch (_: Exception) {}
                         result.success(null)
                     }
                     "overlayAllowed" -> {

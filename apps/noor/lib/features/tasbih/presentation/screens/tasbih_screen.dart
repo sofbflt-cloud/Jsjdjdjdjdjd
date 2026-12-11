@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +15,7 @@ class TasbihScreen extends StatefulWidget {
   State<TasbihScreen> createState() => _TasbihScreenState();
 }
 
-class _TasbihScreenState extends State<TasbihScreen> {
+class _TasbihScreenState extends State<TasbihScreen> with TickerProviderStateMixin {
   static const List<int> _targets = <int>[33, 33, 34, 33];
   static const List<String> _countKeys = <String>[
     'muslim.tasbih.subhan', 'muslim.tasbih.hamd',
@@ -29,6 +30,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
   final List<int> _rounds = <int>[0, 0, 0, 0];
   int _selected = 0;
   bool _loaded = false;
+  late final AnimationController _beadMotion;
 
   List<String> _labels(AppLocalizations l10n) => <String>[
         l10n.tasbihSubhan, l10n.tasbihHamd,
@@ -38,7 +40,23 @@ class _TasbihScreenState extends State<TasbihScreen> {
   @override
   void initState() {
     super.initState();
+    _beadMotion = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 360),
+    );
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _beadMotion.dispose();
+    super.dispose();
+  }
+
+  void _animateBeads() {
+    unawaited(_beadMotion.forward(from: 0).then((_) {
+      if (mounted) _beadMotion.reverse();
+    }));
   }
 
   Future<void> _load() async {
@@ -66,6 +84,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
   Future<void> _increment() async {
     if (!_loaded) return;
     HapticFeedback.selectionClick();
+    _animateBeads();
     setState(() {
       if (_counts[_selected] + 1 >= _targets[_selected]) {
         _counts[_selected] = 0;
@@ -227,8 +246,16 @@ class _TasbihScreenState extends State<TasbihScreen> {
                         SizedBox(
                           height: 172 * scale,
                           width: double.infinity,
-                          child: CustomPaint(painter: _TasbihBeadsPainter(
-                            color: green, progress: target == 0 ? 0 : _counts[_selected] / target)),
+                          child: AnimatedBuilder(
+                            animation: _beadMotion,
+                            builder: (BuildContext context, Widget? child) => CustomPaint(
+                              painter: _TasbihBeadsPainter(
+                                color: green,
+                                progress: target == 0 ? 0 : _counts[_selected] / target,
+                                phase: _beadMotion.value,
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -273,9 +300,10 @@ class _TasbihStat extends StatelessWidget {
 }
 
 class _TasbihBeadsPainter extends CustomPainter {
-  const _TasbihBeadsPainter({required this.color, required this.progress});
+  const _TasbihBeadsPainter({required this.color, required this.progress, required this.phase});
   final Color color;
   final double progress;
+  final double phase;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -291,11 +319,14 @@ class _TasbihBeadsPainter extends CustomPainter {
     canvas.drawPath(stringPath, stringPaint);
 
     for (int i = 0; i < 9; i++) {
-      final double x = unit * (i + 0.55);
+      final double angle = phase * math.pi * 2 + i * 0.58;
+      final double movement = math.sin(angle);
+      final double x = unit * (i + 0.55) + movement * unit * 0.10;
       final double normal = (i - 4).abs() / 4;
-      final double y = centreY + normal * size.height * 0.20;
+      final double y = centreY + normal * size.height * 0.20 + movement * 4.5;
+      final double beadRadius = radius * (1 + 0.045 * math.sin(angle + 0.8));
       final Offset centre = Offset(x, y);
-      final Rect rect = Rect.fromCircle(center: centre, radius: radius);
+      final Rect rect = Rect.fromCircle(center: centre, radius: beadRadius);
       final bool completed = i < (progress * 9).floor();
       final Paint bead = Paint()..shader = RadialGradient(
         center: const Alignment(-0.35, -0.42), radius: 1.15,
@@ -306,15 +337,15 @@ class _TasbihBeadsPainter extends CustomPainter {
         ],
         stops: const <double>[0, 0.23, 0.65, 1],
       ).createShader(rect);
-      canvas.drawCircle(centre, radius, bead);
-      canvas.drawCircle(centre, radius, Paint()..color = Colors.white.withOpacity(0.28)
+      canvas.drawCircle(centre, beadRadius, bead);
+      canvas.drawCircle(centre, beadRadius, Paint()..color = Colors.white.withOpacity(0.28)
         ..style = PaintingStyle.stroke..strokeWidth = 1.6);
-      canvas.drawCircle(Offset(x - radius * 0.30, y - radius * 0.34),
-        radius * 0.23, Paint()..color = Colors.white.withOpacity(0.78));
+      canvas.drawCircle(Offset(x - beadRadius * 0.30, y - beadRadius * 0.34),
+        beadRadius * 0.23, Paint()..color = Colors.white.withOpacity(0.78));
     }
   }
 
   @override
   bool shouldRepaint(covariant _TasbihBeadsPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.progress != progress;
+      oldDelegate.color != color || oldDelegate.progress != progress || oldDelegate.phase != phase;
 }

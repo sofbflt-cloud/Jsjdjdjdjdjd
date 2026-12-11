@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'package:awan/core/l10n/l10n.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
@@ -26,9 +25,6 @@ class PrayerCommitmentScreen extends StatefulWidget {
 }
 
 class _PrayerCommitmentScreenState extends State<PrayerCommitmentScreen> {
-  static const MethodChannel _focus = MethodChannel('muslim/prayer_focus');
-  static const MethodChannel _clock = MethodChannel('awan/clock');
-
   Timer? _ticker;
   String _selected = 'on_time';
   bool _saving = false;
@@ -37,21 +33,11 @@ class _PrayerCommitmentScreenState extends State<PrayerCommitmentScreen> {
   @override
   void initState() {
     super.initState();
-    _enableFocus();
+    // No kiosk mode and no forced wake lock: the user retains the normal
+    // power button, navigation and Android screen timeout controls.
     _ticker = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
-  }
-
-  Future<void> _enableFocus() async {
-    try {
-      await _clock.invokeMethod<void>('keepScreenOn', <String, Object?>{'on': true});
-    } catch (_) {}
-    try {
-      await _focus.invokeMethod<bool>('startPin');
-    } catch (_) {
-      // Android screen pinning remains controlled by the device owner/user.
-    }
   }
 
   Future<void> _finish() async {
@@ -59,9 +45,6 @@ class _PrayerCommitmentScreenState extends State<PrayerCommitmentScreen> {
     setState(() => _saving = true);
     try {
       await widget.onConfirm(_selected);
-      try {
-        await _clock.invokeMethod<void>('keepScreenOn', <String, Object?>{'on': false});
-      } catch (_) {}
       if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -71,8 +54,6 @@ class _PrayerCommitmentScreenState extends State<PrayerCommitmentScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
-    _clock.invokeMethod<void>('keepScreenOn', <String, Object?>{'on': false}).catchError((Object _) {});
-    _focus.invokeMethod<void>('stopPin').catchError((Object _) {});
     super.dispose();
   }
 
