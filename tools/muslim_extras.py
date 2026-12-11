@@ -798,6 +798,65 @@ helpers = """  Future<void> _openOverlayPermission(BuildContext context) async {
 s = once(s, helper_anchor, helpers + helper_anchor, "permission bridge helpers")
 write(p, s)
 
+# Ask for special Android permissions once on first launch, after explaining why.
+p = "lib/features/shell/presentation/app_shell.dart"
+s = read(p)
+anchor = "      await ref.read(notificationServiceProvider).requestPermissions();\n    } catch (_) {}\n"
+permission_prompts = """      try {
+        final bool overlayAllowed =
+            await _prayerFocusChannel.invokeMethod<bool>('overlayAllowed') ?? false;
+        if (!overlayAllowed && mounted) {
+          final bool? open = await showDialog<bool>(
+            context: context,
+            builder: (BuildContext dialogContext) => AlertDialog(
+              title: Text(context.l10n.displayOverApps),
+              content: Text(context.l10n.displayOverAppsDesc),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(context.l10n.cancel),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(context.l10n.openSettings),
+                ),
+              ],
+            ),
+          );
+          if (open == true) {
+            await _prayerFocusChannel.invokeMethod<void>('openOverlaySettings');
+          }
+        }
+      } catch (_) {}
+      try {
+        final bool batteryExempt =
+            await _prayerFocusChannel.invokeMethod<bool>('batteryOptimizationExempt') ?? false;
+        if (!batteryExempt && mounted) {
+          final bool? open = await showDialog<bool>(
+            context: context,
+            builder: (BuildContext dialogContext) => AlertDialog(
+              title: Text(context.l10n.batteryOptimization),
+              content: Text(context.l10n.batteryOptimizationDesc),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(context.l10n.cancel),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(context.l10n.openSettings),
+                ),
+              ],
+            ),
+          );
+          if (open == true) {
+            await _prayerFocusChannel.invokeMethod<void>('openBatteryOptimizationSettings');
+          }
+        }
+      } catch (_) {}
+"""
+s = once(s, anchor, anchor + permission_prompts, "first-run optional overlay and battery prompts")
+
 # Follow-up reminders add one extra quiet alarm for each prayer in the eight-day horizon.
 test_path = ROOT / "test/pre_prayer_reminder_test.dart"
 if test_path.exists():
