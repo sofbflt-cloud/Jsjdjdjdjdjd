@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: noor-release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   assemble-and-build:
