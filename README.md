@@ -1,19 +1,19 @@
-# NOOR | نور
+# م | مسلم | نور
 
 A Flutter Islamic application workspace assembled from pinned open-source projects.
 
 ## Android build
 
-The workflow **NOOR Android and iOS source build** downloads the pinned upstream sources, places the complete source trees in `apps/noor`, applies NOOR display branding, resolves Flutter packages, builds an APK and Android App Bundle, and publishes both to GitHub Actions artifacts and GitHub Releases.
+The workflow **م | مسلم Android and iOS source build** downloads the pinned upstream sources, places the complete source trees in `apps/muslim`, applies م | مسلم display branding, resolves Flutter packages, builds an APK and Android App Bundle, and publishes both to GitHub Actions artifacts and GitHub Releases.
 
 - [Latest CI runs](https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/actions)
 - [Releases](https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases)
 
-After the first source-assembly workflow has committed `apps/noor`, clone and build locally:
+After the first source-assembly workflow has committed `apps/muslim`, clone and build locally:
 
 ```bash
 git clone https://github.com/sofbflt-cloud/Jsjdjdjdjdjd.git
-cd Jsjdjdjdjdjd/apps/noor
+cd Jsjdjdjdjdjd/apps/muslim
 flutter pub get
 flutter analyze
 flutter test
@@ -29,7 +29,7 @@ flutter build appbundle --release
 | Qur'an Library source | [alheekmahlib/quran_library](https://github.com/alheekmahlib/quran_library) | `a292b6da4e74e6c1f7d8093b08b3c423a74d7c69` |
 | AI/RAG backend source | [iaser-ai/ansari](https://github.com/iaser-ai/ansari) | `6805cc45474fc3bcb28bddf0b7ccaf23557f17c9` |
 
-The upstream projects are retained under `apps/noor`; see their included license notices and documentation. The Quran Library and Ansari source trees are included for integration/deployment work. Their inclusion alone does not mean every API/backend service is already configured or running.
+The upstream projects are retained under `apps/muslim`; see their included license notices and documentation. The Quran Library and Ansari source trees are included for integration/deployment work. Their inclusion alone does not mean every API/backend service is already configured or running.
 
 ## Release and security notes
 
@@ -42,9 +42,9 @@ The upstream projects are retained under `apps/noor`; see their included license
 ## Repository layout
 
 ```text
-.github/workflows/noor-build.yml
+.github/workflows/muslim-build.yml
 apps/noor/                  # full Flutter source (assembled by CI)
-apps/noor/third_party/      # Quran Library source
-apps/noor/backend/          # Ansari AI/RAG backend source
+apps/muslim/third_party/      # Quran Library source
+apps/muslim/backend/          # Ansari AI/RAG backend source
 release/                    # generated CI outputs (not committed)
 ```
