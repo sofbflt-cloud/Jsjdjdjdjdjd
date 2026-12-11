@@ -8,7 +8,6 @@ on:
       - 'NOOR_SETUP.md'
       - 'tools/**'
       - 'tools/muslim_refresh.py'
-      - 'tools/muslim_experience_patch.py'
   workflow_dispatch:
 
 permissions:
