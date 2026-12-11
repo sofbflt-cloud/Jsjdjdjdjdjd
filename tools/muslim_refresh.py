@@ -1061,6 +1061,111 @@ s = once(s,
     "native payload argument")
 write(p, s)
 
+# A second native alarm at the selected delay re-opens the same screen if
+# the app was backgrounded, closed by Android, or the phone rebooted.
+p = "lib/features/prayer_engine/domain/entities/scheduled_adhan.dart"
+s = read(p)
+s = once(s,
+    "  /// Pre-adhan reminder for the same slot.\n",
+    "  /// Follow-up at the end of the prayer-focus delay.\n"
+    "  static int prayerFollowUp(int prayerIndex, int dayOffset) =>\n"
+    "      _base + 25000 + dayOffset * _daySpan + prayerIndex;\n\n"
+    "  /// Pre-adhan reminder for the same slot.\n",
+    "prayer follow-up id")
+write(p, s)
+
+p = "lib/features/prayer_engine/domain/usecases/schedule_monthly_prayers.dart"
+s = read(p)
+adhan_block = """        items.add(ScheduledAdhan(
+          id: NotificationIds.adhan(prayer.notificationIndex, offset),
+          at: at,
+          title: text.title,
+          body: text.body,
+          payload: 'prayer:' + prayer.key + ':' + date.toIso8601String(),
+          // Per prayer: quiet, a buzz, or a buzz with the tone.
+          alertMode: settings.adhanPreferences.alertModeFor(prayer.key),
+        ));
+"""
+follow_up = adhan_block + """
+        if (settings.prayerFocusEnabled) {
+          final int delay = settings.prayerFocusDelayMinutes.clamp(5, 60);
+          items.add(ScheduledAdhan(
+            id: NotificationIds.prayerFollowUp(prayer.notificationIndex, offset),
+            at: at.add(Duration(minutes: delay)),
+            title: text.title,
+            body: text.body,
+            payload: 'prayer-followup:' + prayer.key + ':' + date.toIso8601String(),
+            isReminder: true,
+            playsSound: false,
+            alertMode: AdhanAlertMode.quiet,
+          ));
+        }
+"""
+s = once(s, adhan_block, follow_up, "schedule prayer follow-up")
+write(p, s)
+
+# The follow-up gets a silent, high-importance notification channel and uses the
+# native AlarmManager path on Android.
+p = "lib/core/services/notification_service.dart"
+s = read(p)
+s = once(s,
+    "  static const int _salawatReminderBaseId = 970000;\n",
+    "  static const String kPrayerFocusChannelId = 'muslim.prayer-focus';\n"
+    "  static const int _salawatReminderBaseId = 970000;\n",
+    "prayer focus channel id")
+s = once(s,
+    "    // One channel per alert mode. A channel's sound and vibration are baked in at\n",
+    "    await android.createNotificationChannel(\n"
+    "      const AndroidNotificationChannel(\n"
+    "        kPrayerFocusChannelId,\n"
+    "        'تأكيد الصلاة',\n"
+    "        description: 'شاشة متابعة الصلاة بعد الأذان',\n"
+    "        importance: Importance.max,\n"
+    "        playSound: false,\n"
+    "        enableVibration: false,\n"
+    "      ),\n"
+    "    );\n"
+    "    // One channel per alert mode. A channel's sound and vibration are baked in at\n",
+    "prayer focus channel")
+s = once(s,
+    "      final bool reminderAudible = item.playsSound && preAdhanSound.audible;\n"
+    "      // The chosen clip *is* the channel id: a channel's sound is frozen when it\n"
+    "      // is created, so picking a different clip must mean a different channel.\n"
+    "      final String channel = item.isReminder\n"
+    "          ? preAdhanSound.reminderChannelId()\n"
+    "          : switch (item.alertMode) {\n"
+    "              AdhanAlertMode.tone => adhanSound.adhanChannelId(),\n"
+    "              AdhanAlertMode.vibrate => AdhanSound.vibrateChannelId,\n"
+    "              AdhanAlertMode.quiet => AdhanSound.quietChannelId,\n"
+    "            };\n"
+    "      final bool sounds = item.isReminder\n"
+    "          ? reminderAudible\n"
+    "          : (adhanSound.audible && item.alertMode == AdhanAlertMode.tone);\n"
+    "      final bool buzzes = item.alertMode != AdhanAlertMode.quiet;\n",
+    "      final bool reminderAudible = item.playsSound && preAdhanSound.audible;\n"
+    "      final bool prayerFollowUp = item.payload?.startsWith('prayer-followup:') ?? false;\n"
+    "      final String channel = prayerFollowUp\n"
+    "          ? kPrayerFocusChannelId\n"
+    "          : item.isReminder\n"
+    "              ? preAdhanSound.reminderChannelId()\n"
+    "              : switch (item.alertMode) {\n"
+    "                  AdhanAlertMode.tone => adhanSound.adhanChannelId(),\n"
+    "                  AdhanAlertMode.vibrate => AdhanSound.vibrateChannelId,\n"
+    "                  AdhanAlertMode.quiet => AdhanSound.quietChannelId,\n"
+    "                };\n"
+    "      final bool sounds = prayerFollowUp\n"
+    "          ? false\n"
+    "          : item.isReminder\n"
+    "              ? reminderAudible\n"
+    "              : (adhanSound.audible && item.alertMode == AdhanAlertMode.tone);\n"
+    "      final bool buzzes = !prayerFollowUp && item.alertMode != AdhanAlertMode.quiet;\n",
+    "follow-up silent alarm mode")
+s = once(s,
+    "      if (Platform.isAndroid && !item.isReminder) {\n",
+    "      if (Platform.isAndroid && (!item.isReminder || prayerFollowUp)) {\n",
+    "native prayer follow-up branch")
+write(p, s)
+
 # Attach the prayer payload to Android alarms, and open the Flutter activity full-screen
 # when Android permits alarm apps to do so.
 p = "android/app/src/main/kotlin/com/saip/awan/AdhanAlarm.kt"
