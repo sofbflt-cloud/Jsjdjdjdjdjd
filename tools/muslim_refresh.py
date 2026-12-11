@@ -1343,4 +1343,147 @@ draw_mark(ROOT / "img/icon_legacy.png", 1024, False)
 draw_mark(ROOT / "img/adaptive_foreground.png", 1024, True)
 draw_mark(ROOT / "img/logo_mark.png", 1024, True)
 draw_mark(ROOT / "assets/images/muslim_mark.png", 512, False)
+# Cancel the matching delayed alarm as soon as the user confirms the prayer.
+p = "android/app/src/main/kotlin/com/saip/awan/AdhanAlarm.kt"
+s = read(p)
+cancel_method = """
+    fun cancelFollowUpForPrayer(context: Context, adhanPayload: String) {
+        val parts = adhanPayload.split(":")
+        if (parts.size < 2) return
+        val prefix = "prayer-followup:" + parts[1] + ":"
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val plan = readPlan(context)
+        val kept = JSONArray()
+        for (i in 0 until plan.length()) {
+            val entry = plan.optJSONObject(i) ?: continue
+            if (entry.optString("payload").startsWith(prefix)) {
+                manager.cancel(pendingIntent(context, entry.optInt("id", 0), entry))
+            } else {
+                kept.put(entry)
+            }
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PLAN, kept.toString())
+            .apply()
+    }
+
+"""
+s = once(s,
+    "    /**\n     * Alarms do not survive a reboot.",
+    cancel_method + "    /**\n     * Alarms do not survive a reboot.",
+    "cancel follow-up alarm method")
+s = once(s,
+    '                    "countdown" to entry.optLong("countdown"),\n',
+    '                    "countdown" to entry.optLong("countdown"),\n'
+    '                    "payload" to entry.optString("payload"),\n',
+    "rearm follow-up payload")
+s = s.replace('.setAutoCancel(!payload.startsWith("prayer:"))',
+    '.setAutoCancel(!(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:")))')
+s = s.replace('.setOngoing(payload.startsWith("prayer:"))',
+    '.setOngoing(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:"))')
+s = s.replace('if (payload.startsWith("prayer:")) setFullScreenIntent(open, true)',
+    'if (payload.startsWith("prayer:") || payload.startsWith("prayer-followup:")) setFullScreenIntent(open, true)')
+write(p, s)
+
+# Route both native alarm payload shapes to the same confirmation screen.
+p = "lib/features/shell/presentation/app_shell.dart"
+s = read(p)
+s = once(s,
+    "    if (!payload.startsWith('prayer:')) return;\n"
+    "    final String rest = payload.substring('prayer:'.length);\n",
+    "    final String prefix = payload.startsWith('prayer-followup:')\n"
+    "        ? 'prayer-followup:'\n"
+    "        : 'prayer:';\n"
+    "    if (!payload.startsWith(prefix)) return;\n"
+    "    final String rest = payload.substring(prefix.length);\n",
+    "route delayed prayer payload")
+s = once(s,
+    "              try {\n"
+    "                await _prayerFocusChannel.invokeMethod<void>('complete');\n"
+    "              } catch (_) {}\n",
+    "              try {\n"
+    "                await _prayerFocusChannel.invokeMethod<void>('complete', <String, Object?>{\n"
+    "                  'payload': 'prayer:' + prayer.key + ':' + at.toIso8601String(),\n"
+    "                });\n"
+    "              } catch (_) {}\n",
+    "cancel delayed alarm on response")
+# Ask for Android's protected permissions only after explaining the reason; both may be skipped.
+s = once(s,
+    "    try {\n"
+    "      await ref.read(notificationServiceProvider).requestPermissions();\n"
+    "    } catch (_) {}\n"
+    "    try {\n"
+    "      await ref.read(settingsControllerProvider.notifier).mutate(\n",
+    "    try {\n"
+    "      await ref.read(notificationServiceProvider).requestPermissions();\n"
+    "    } catch (_) {}\n"
+    "    try {\n"
+    "      final bool allowed = await _prayerFocusChannel.invokeMethod<bool>('fullScreenAllowed') ?? true;\n"
+    "      if (!allowed && mounted) {\n"
+    "        final bool? open = await showDialog<bool>(\n"
+    "          context: context,\n"
+    "          builder: (BuildContext dialogContext) => AlertDialog(\n"
+    "            title: Text(context.l10n.fullScreenPermission),\n"
+    "            content: Text(context.l10n.fullScreenPermissionDesc),\n"
+    "            actions: <Widget>[\n"
+    "              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),\n"
+    "              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.l10n.openSettings)),\n"
+    "            ],\n"
+    "          ),\n"
+    "        );\n"
+    "        if (open == true) await _prayerFocusChannel.invokeMethod<void>('openFullScreenSettings');\n"
+    "      }\n"
+    "    } catch (_) {}\n"
+    "    try {\n"
+    "      final audio = ref.read(audioManagerServiceProvider);\n"
+    "      if (!await audio.hasPolicyAccess() && mounted) {\n"
+    "        final bool? open = await showDialog<bool>(\n"
+    "          context: context,\n"
+    "          builder: (BuildContext dialogContext) => AlertDialog(\n"
+    "            title: Text(context.l10n.autoSilent),\n"
+    "            content: Text(context.l10n.silentNeedsPolicy),\n"
+    "            actions: <Widget>[\n"
+    "              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),\n"
+    "              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.l10n.openSettings)),\n"
+    "            ],\n"
+    "          ),\n"
+    "        );\n"
+    "        if (open == true) await audio.openPolicySettings();\n"
+    "      }\n"
+    "    } catch (_) {}\n"
+    "    try {\n"
+    "      await ref.read(settingsControllerProvider.notifier).mutate(\n",
+    "first-run permission explanations")
+write(p, s)
+
+# The app shell performs the native completion call with the matching prayer key.
+# Keep the screen-side cleanup limited to the wakelock and pinning APIs.
+p = "lib/features/prayer_engine/presentation/screens/prayer_commitment_screen.dart"
+s = read(p)
+s = s.replace(
+    "      try {\n"
+    "        await _focus.invokeMethod<void>('complete');\n"
+    "      } catch (_) {}\n",
+    ""
+)
+write(p, s)
+
+# Cancel only this prayer's queued follow-up when the shell reports a response.
+p = "android/app/src/main/kotlin/com/saip/awan/MainActivity.kt"
+s = read(p)
+s = once(s,
+    '                    "complete" -> {\n'
+    '                        try {\n'
+    '                            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)\n',
+    '                    "complete" -> {\n'
+    '                        val prayerPayload = call.argument<String>("payload") ?: ""\n'
+    '                        if (prayerPayload.startsWith("prayer:")) {\n'
+    '                            AdhanAlarm.cancelFollowUpForPrayer(applicationContext, prayerPayload)\n'
+    '                        }\n'
+    '                        try {\n'
+    '                            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)\n',
+    "native clear follow-up on completion")
+write(p, s)
+
 print("Muslim app refresh applied.")
