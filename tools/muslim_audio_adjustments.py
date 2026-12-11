@@ -3,6 +3,7 @@
 from __future__ import annotations
 import base64
 import json
+import os
 import re
 import sys
 from io import BytesIO
@@ -31,18 +32,43 @@ def once(text: str, old: str, new: str, label: str) -> str:
 # splash and About. The only graphic is the letter; no wordmark or ornament.
 encoded = (REPO / "tools/assets/muslim_meem_icon.png.b64").read_text().strip()
 icon_bytes = base64.b64decode(encoded, validate=True)
-icon = Image.open(BytesIO(icon_bytes)).convert("RGBA").resize(
-    (1024, 1024), Image.Resampling.LANCZOS
+source_icon = Image.open(BytesIO(icon_bytes)).convert("RGBA")
+source_icon.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+
+# Android adaptive icons use a 108 dp canvas but only the central 72 dp is
+# guaranteed to remain visible after launcher masking. Keep the actual mark
+# inside 66% of the 1024 px canvas to avoid clipping on circle/squircle masks.
+adaptive_foreground = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+adaptive_mark = source_icon.copy()
+adaptive_mark.thumbnail((670, 670), Image.Resampling.LANCZOS)
+adaptive_foreground.alpha_composite(
+    adaptive_mark,
+    ((1024 - adaptive_mark.width) // 2, (1024 - adaptive_mark.height) // 2),
 )
-for rel in (
-    "img/icon_legacy.png",
-    "img/adaptive_foreground.png",
-    "img/logo_mark.png",
-    "assets/images/muslim_mark.png",
-):
+
+# Legacy launcher icons are opaque square PNGs with an inset mark. This keeps
+# the same visual identity on pre-adaptive launchers and avoids edge clipping.
+legacy_icon = Image.new("RGBA", (1024, 1024), (9, 39, 31, 255))
+legacy_mark = source_icon.copy()
+legacy_mark.thumbnail((820, 820), Image.Resampling.LANCZOS)
+legacy_icon.alpha_composite(
+    legacy_mark,
+    ((1024 - legacy_mark.width) // 2, (1024 - legacy_mark.height) // 2),
+)
+
+icon_outputs = {
+    "img/icon_legacy.png": legacy_icon,
+    "img/adaptive_foreground.png": adaptive_foreground,
+    "img/logo_mark.png": adaptive_foreground,
+    "assets/images/muslim_mark.png": adaptive_foreground,
+}
+for rel, image in icon_outputs.items():
     path = ROOT / rel
     path.parent.mkdir(parents=True, exist_ok=True)
-    icon.save(path, format="PNG", optimize=True)
+    image.save(path, format="PNG", optimize=True)
+    with Image.open(path) as check:
+        if check.size != (1024, 1024):
+            raise RuntimeError(f"Icon must be 1024x1024: {rel} is {check.size}")
 
 constants = read("lib/core/constants/app_constants.dart")
 constants = once(
@@ -66,7 +92,15 @@ for rel, locale in (("lib/l10n/app_ar.arb", "ar"), ("lib/l10n/app_en.arb", "en")
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 pubspec = read("pubspec.yaml")
-pubspec = re.sub(r"(?m)^version:\s*1\.0\.0\+\d+\s*$", "version: 1.0.0+3", pubspec, count=1)
+build_number = re.sub(r"\D", "", os.environ.get("GITHUB_RUN_NUMBER", "")) or "3"
+pubspec, version_replacements = re.subn(
+    r"(?m)^version:\s*1\.0\.0\+\d+\s*$",
+    f"version: 1.0.0+{build_number}",
+    pubspec,
+    count=1,
+)
+if version_replacements != 1:
+    raise RuntimeError("Expected exactly one 1.0.0+N version entry in pubspec.yaml")
 pubspec = pubspec.replace('adaptive_icon_background: "#F5F2EB"', 'adaptive_icon_background: "#FFFFFF"')
 pubspec = pubspec.replace('color: "#F5F2EB"', 'color: "#FFFFFF"')
 pubspec = pubspec.replace('color_dark: "#000000"', 'color_dark: "#FFFFFF"')
