@@ -660,4 +660,101 @@ class AboutScreen extends StatelessWidget {
 }
 """)
 
+# Ask for the two user-requested special Android permissions during first-run onboarding.
+# Both checks are read-only; opening a system permission screen only happens after
+# the user explicitly confirms the explanatory dialog.
+p = "lib/features/shell/presentation/app_shell.dart"
+shell = read(p)
+helper = """  Future<void> _offerOptionalAndroidAccess({
+    required String checkMethod,
+    required String requestMethod,
+    required String titleAr,
+    required String detailAr,
+    required String titleEn,
+    required String detailEn,
+  }) async {
+    try {
+      final bool granted =
+          await _prayerFocusChannel.invokeMethod<bool>(checkMethod) ?? false;
+      if (granted || !mounted) return;
+      final bool ar = Localizations.localeOf(context).languageCode == 'ar';
+      final bool? open = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext dialogContext) => AlertDialog(
+          title: Text(ar ? titleAr : titleEn),
+          content: Text(ar ? detailAr : detailEn),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(ar ? 'لاحقاً' : 'Not now'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(ar ? 'فتح إعدادات النظام' : 'Open system settings'),
+            ),
+          ],
+        ),
+      );
+      if (open == true) {
+        await _prayerFocusChannel.invokeMethod<void>(requestMethod);
+      }
+    } catch (_) {
+      // Permission pages differ by Android vendor; settings buttons remain available.
+    }
+  }
+
+"""
+if "Future<void> _offerOptionalAndroidAccess" not in shell:
+    anchor = "  Future<void> _requestFirstRunPermissions() async {\n"
+    shell = once(shell, anchor, helper + anchor, "first-run optional permission helper")
+
+callAnchor = """    try {
+      final audio = ref.read(audioManagerServiceProvider);
+"""
+callBlock = """    await _offerOptionalAndroidAccess(
+      checkMethod: 'overlayPermissionGranted',
+      requestMethod: 'requestOverlayPermission',
+      titleAr: 'الظهور فوق التطبيقات',
+      detailAr: 'إذن اختياري لإظهار عناصر م | مسلم العائمة فوق التطبيقات الأخرى. لا يمنح التطبيق صلاحية تجاوز قفل الجهاز، ويمكنك رفضه ومتابعة استخدام القرآن والسبحة.',
+      titleEn: 'Display over other apps',
+      detailEn: 'Optional access for Muslim floating elements above other apps. You can decline and continue using the Qur’an and tasbih.',
+    );
+    await _offerOptionalAndroidAccess(
+      checkMethod: 'batteryOptimizationExempt',
+      requestMethod: 'requestBatteryOptimizationExemption',
+      titleAr: 'استثناء تحسين البطارية',
+      detailAr: 'يساعد هذا الإذن بعض أجهزة Android على تقليل تأخير الأذان والتذكيرات. سيطلب النظام موافقتك صراحةً، ويمكنك اختيار «لاحقاً».',
+      titleEn: 'Battery optimisation exemption',
+      detailEn: 'This can reduce adhan and reminder delays on some Android devices. Android asks you to approve it, and you can choose Not now.',
+    );
+    try {
+      final audio = ref.read(audioManagerServiceProvider);
+"""
+if not shell.includes(callAnchor):
+    raise RuntimeError("Could not find first-run audio permission anchor")
+shell = once(shell, callAnchor, callBlock, "first-run permission prompts")
+write(p, shell)
+
+# The 8-day planner now intentionally has 40 regular adhans plus 40 prayer-focus
+# follow-ups. The pre-adhan switch controls only the separate 'reminder:' items.
+p = "test/pre_prayer_reminder_test.dart"
+test = read(p)
+test = once(
+    test,
+    "      expect(off.length, 40);",
+    "      expect(off.length, 80, reason: '40 adhans + 40 prayer-focus follow-ups');",
+    "eight-day planner count",
+)
+test = once(
+    test,
+    "      expect(off.where((ScheduledAdhan i) => i.isReminder), isEmpty);",
+    "      expect(\n"
+    "        off.where((ScheduledAdhan i) => i.payload?.startsWith('reminder:') ?? false),\n"
+    "        isEmpty,\n"
+    "        reason: 'the pre-adhan switch is off; focus follow-ups are separate',\n"
+    "      );",
+    "pre-adhan disabled assertion",
+)
+write(p, test)
+
 print("Muslim experience features applied.")
