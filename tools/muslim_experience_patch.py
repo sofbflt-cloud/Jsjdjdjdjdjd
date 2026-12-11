@@ -730,7 +730,7 @@ callBlock = """    await _offerOptionalAndroidAccess(
     try {
       final audio = ref.read(audioManagerServiceProvider);
 """
-if not shell.includes(callAnchor):
+if not callAnchor in shell:
     raise RuntimeError("Could not find first-run audio permission anchor")
 shell = once(shell, callAnchor, callBlock, "first-run permission prompts")
 write(p, shell)
