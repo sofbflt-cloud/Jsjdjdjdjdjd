@@ -231,7 +231,7 @@ void main() {
       final List<ScheduledAdhan> off = await planFor(
         const AppSettings(notificationsEnabled: true),
       );
-      expect(off.length, 40);
+      expect(off.length, 80, reason: '40 adhans plus 40 prayer-focus follow-ups');
       expect(off.where((ScheduledAdhan i) => i.isReminder), isEmpty);
     });
 

@@ -1296,5 +1296,21 @@
   "prayerFocusHadithTitle": "قال رسول الله ﷺ",
   "prayerFocusHadith": "العهد الذي بيننا وبينهم الصلاة، فمن تركها فقد كفر",
   "prayerFocusHintLine": "ستبقى هذه الشاشة حتى تؤكد حالتك في الصلاة.",
-  "prayerFocusPinned": "وضع التركيز للصلاة مفعّل"
+  "prayerFocusPinned": "وضع التركيز للصلاة مفعّل",
+  "privacyPolicy": "سياسة الخصوصية",
+  "termsOfService": "شروط الاستخدام",
+  "developerEmail": "معرّف البريد",
+  "overlayPermission": "الظهور فوق التطبيقات",
+  "overlayPermissionHint": "إتاحة عرض تنبيه الصلاة فوق التطبيقات الأخرى بعد موافقتك.",
+  "batteryExemption": "استثناء تحسين البطارية",
+  "batteryExemptionHint": "افتح إعدادات تحسين البطارية واختر م | مسلم للسماح بالتنبيهات المجدولة. قد يزيد ذلك استهلاك البطارية.",
+  "permissionEnabled": "الإذن مفعّل",
+  "permissionNotEnabled": "الإذن غير مفعّل",
+  "tasbihSubhan": "سبحان الله",
+  "tasbihHamd": "الحمد لله",
+  "tasbihTahlil": "لا إله إلا الله",
+  "tasbihTakbir": "الله أكبر",
+  "tasbihTapHint": "انقر في أي مكان للتسبيح",
+  "tasbihTargetLabel": "الهدف",
+  "tasbihCompletedRounds": "الدورات المكتملة"
 }

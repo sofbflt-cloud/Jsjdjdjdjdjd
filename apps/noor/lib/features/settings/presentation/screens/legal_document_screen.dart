@@ -6,81 +6,86 @@ class LegalDocumentScreen extends StatelessWidget {
   const LegalDocumentScreen({super.key, required this.kind});
   final LegalDocumentKind kind;
 
-  static const List<(String, String)> _privacyAr = <(String, String)>[
-    ('1. البيانات والموقع', 'قد يستخدم التطبيق موقعك بعد موافقتك لحساب مواقيت الصلاة واتجاه القبلة والخدمات القريبة. ويُستخدم الموقع في الخلفية فقط عند تشغيل ميزة اختيارية تعتمد على قربك من مسجد، إذا كانت متاحة ومفعّلة. يمكنك رفض الإذن واستخدام موقع يدوي أو افتراضي.'),
-    ('2. ما يُحفظ على الجهاز', 'تُحفظ إعدادات اللغة والمظهر والسبحة وعلامات القراءة وحالات تأكيد الصلاة محلياً في بيانات التطبيق. قد تُحذف هذه البيانات عند مسح بيانات التطبيق أو إزالته.'),
-    ('3. الأذان والإشعارات', 'تُجدول تنبيهات الأذان والتذكير بالصلاة على النبي عبر نظام الإشعارات في الجهاز. يعتمد وصولها على أذونات النظام وإعدادات الإشعارات والبطارية والشركة المصنّعة.'),
-    ('4. الميكروفون', 'تطلب ميزة التحقق من التلاوة إذن الميكروفون عند استخدامها. يُعالج الصوت كتدفق مباشر أثناء الجلسة، ولا تحفظ هذه الميزة الصوت في ملف تسجيل داخل التطبيق.'),
-    ('5. الإنترنت والخدمات الخارجية', 'تعمل وظائف كثيرة دون اتصال. عند استخدام البحث عن المساجد أو الخرائط أو المحتوى أو الخدمات المتصلة، تُرسل الطلبات اللازمة إلى مزود الخدمة المعني وتخضع معالجة الطلب لسياسة ذلك المزود.'),
-    ('6. الأذونات', 'يمكنك تغيير أذونات الموقع والإشعارات والميكروفون والظهور فوق التطبيقات والبطارية من إعدادات Android. الأذونات الاختيارية ليست لازمة لقراءة القرآن أو استخدام السبحة.'),
-    ('7. التواصل والتحديثات', 'لأسئلة الخصوصية تواصل عبر Telegram @mouhamed_ma. معرّف البريد المقدم هو mouhamed.support؛ يلزم نطاق بريد كامل لتفعيل الإرسال إليه. قد تتحدث هذه السياسة عند تغير وظائف التطبيق.'),
-  ];
-
-  static const List<(String, String)> _termsAr = <(String, String)>[
-    ('1. قبول الشروط', 'باستخدام م | مسلم فإنك توافق على هذه الشروط. إذا لم توافق، فتوقف عن استخدام الوظائف ذات الصلة.'),
-    ('2. مواقيت الصلاة', 'تُحسب المواقيت بناءً على الموقع وطريقة الحساب والمذهب والتعديلات المختارة. قد تختلف عن تقويم المسجد أو الجهة الرسمية؛ تحقق من التوقيت المحلي المعتمد، خصوصاً الفجر والمغرب.'),
-    ('3. المحتوى الديني', 'القرآن والأذكار والأحاديث والمراجع متاحة للقراءة والتعلم. التطبيق ليس جهة إفتاء ولا بديلاً عن أهل العلم. تحقق من مصادر الحديث والتفسير، ولا تعتمد على إجابة آلية لإصدار حكم شرعي دون مراجعة مصدر موثوق.'),
-    ('4. التنبيهات والأذونات', 'قد يؤخر Android الإشعارات أو يمنع فتح الشاشة بسبب إعدادات البطارية أو الشركة المصنعة. لا يضمن التطبيق وصول كل تنبيه في كل الظروف، ولا ينبغي أن يكون بديلاً عن تقويم المسجد أو التنبيه الشخصي.'),
-    ('5. الاستخدام المقبول', 'تتعهد باستخدام التطبيق بشكل نظامي، وعدم محاولة تعطيل أمن الجهاز أو الوصول غير المصرح به إلى الخدمات أو إعادة توزيع محتوى محمي دون إذن.'),
-    ('6. الخدمات والملكية', 'قد تعتمد بعض الميزات على خرائط أو مزودي محتوى خارجيين وتخضع لشروطهم. تبقى حقوق النصوص والصوتيات والخطوط والمكتبات الخارجية لأصحابها وتراخيصها.'),
-    ('7. حدود المسؤولية', 'يُقدّم التطبيق كما هو. لا نضمن خلوه من الانقطاع أو اختلاف الحسابات أو أخطاء الأجهزة. تقع على المستخدم مسؤولية مراجعة إعدادات الموقع وطريقة الحساب والمصادر المحلية.'),
-    ('8. التحديث والتواصل', 'قد تتغير هذه الشروط مع تطور التطبيق. للاستفسار تواصل عبر Telegram @mouhamed_ma. معرّف البريد المقدم mouhamed.support يحتاج نطاقاً كاملاً قبل استخدامه كبريد.'),
-  ];
-
-  static const List<(String, String)> _privacyEn = <(String, String)>[
-    ('1. Location and data', 'With your permission, the app may use your location to calculate prayer times, show the Qibla direction and provide nearby services. Background location is only relevant to an optional mosque-aware silence feature when enabled.'),
-    ('2. On-device storage', 'Preferences, tasbih counts, reading markers and prayer confirmations are stored locally in app data. Clearing app data or uninstalling the app may remove them.'),
-    ('3. Notifications', 'Adhan alerts and salawat reminders are scheduled through the operating system. Delivery depends on permissions, notification settings, battery management and manufacturer restrictions.'),
-    ('4. Microphone', 'The recitation checker uses the microphone while that feature is active. Audio is processed as a live stream and is not saved as a recording file by that feature.'),
-    ('5. Online services', 'Many features work offline. Online mosque search, maps, content and update requests are sent to the relevant providers and may be governed by their privacy policies.'),
-    ('6. Permissions and contact', 'You can change permissions in Android settings. Optional permissions are not required to read the Qur’an or use the tasbih. Privacy contact: Telegram @mouhamed_ma. The supplied email identifier mouhamed.support needs a full domain to be a usable email address.'),
-  ];
-
-  static const List<(String, String)> _termsEn = <(String, String)>[
-    ('1. Acceptance', 'By using Muslim, you agree to these terms. If you do not agree, stop using the relevant features.'),
-    ('2. Prayer times', 'Times are calculated using location, calculation method, madhhab and adjustments. They may differ from local mosque timetables. Verify local timings, especially Fajr and Maghrib.'),
-    ('3. Religious content', 'The Qur’an, adhkar, hadith and references are provided for reading and learning. The app is not a fatwa authority and does not replace qualified scholars. Verify sources before relying on religious rulings or automated answers.'),
-    ('4. Notifications', 'Android battery or manufacturer settings may delay notifications or prevent a screen from opening. Delivery is not guaranteed in all circumstances.'),
-    ('5. Use and third parties', 'Use the app lawfully. Some features rely on third-party maps or content providers and are subject to their terms and licences. Third-party content remains the property of its respective owners.'),
-    ('6. Disclaimer and contact', 'The app is provided as is. Prayer calculations and device behaviour may vary. Verify local settings and trusted timetables. Contact Telegram @mouhamed_ma. The supplied email identifier mouhamed.support needs a full domain.'),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final bool ar = Localizations.localeOf(context).languageCode == 'ar';
+    final bool isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final bool privacy = kind == LegalDocumentKind.privacy;
-    final List<(String, String)> sections = ar
-        ? (privacy ? _privacyAr : _termsAr)
-        : (privacy ? _privacyEn : _termsEn);
+    final String title = isArabic
+        ? (privacy ? 'سياسة الخصوصية' : 'شروط الاستخدام')
+        : (privacy ? 'Privacy policy' : 'Terms of service');
+    final List<MapEntry<String, String>> sections = privacy
+        ? (isArabic ? _privacyAr : _privacyEn)
+        : (isArabic ? _termsAr : _termsEn);
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(ar
-            ? (privacy ? 'سياسة الخصوصية' : 'شروط الاستخدام')
-            : (privacy ? 'Privacy policy' : 'Terms of service')),
-      ),
+      appBar: AppBar(title: Text(title)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 36),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
         children: <Widget>[
-          Text(ar ? 'م | مسلم — الإصدار 1.0.0' : 'Muslim — Version 1.0.0',
-              style: Theme.of(context).textTheme.labelLarge),
-          const SizedBox(height: 6),
-          Text(ar ? 'آخر مراجعة: 11 ديسمبر 2026' : 'Last reviewed: 11 December 2026',
-              style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 18),
-          for (final section in sections)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Text(section.$1, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+          Text(isArabic ? 'آخر تحديث: 11 ديسمبر 2026' : 'Last updated: 11 December 2026',
+            style: Theme.of(context).textTheme.labelMedium),
+          const SizedBox(height: 12),
+          for (final MapEntry<String, String> section in sections)
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+                  Text(section.key, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
                   const SizedBox(height: 8),
-                  SelectableText(section.$2, style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.7)),
-                ],
+                  SelectableText(section.value,
+                    textAlign: isArabic ? TextAlign.right : TextAlign.left,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.7)),
+                ]),
               ),
             ),
         ],
       ),
     );
   }
+
+  static const List<MapEntry<String, String>> _privacyAr = <MapEntry<String, String>>[
+    MapEntry('1. البيانات التي يستخدمها التطبيق', 'يستخدم التطبيق بيانات الموقع عند منح الإذن لحساب مواقيت الصلاة وتحديد الاتجاه، وقد يستخدم الموقع عند تفعيل ميزات مرتبطة بالمساجد أو الصمت قرب المسجد. لا يحتاج حساب مواقيت الصلاة الأساسي إلى إنشاء حساب مستخدم.'),
+    MapEntry('2. التخزين على الجهاز', 'تُحفظ إعدادات التطبيق، واختيارات التنبيهات، وعدّادات السبحة، وحالات تأكيد الصلاة في مساحة التخزين المحلية للتطبيق. قد تُحفظ بعض المواد التي تختار تنزيلها أو فتحها مؤقتاً لتسهيل الاستخدام دون اتصال.'),
+    MapEntry('3. الموقع والصلاحيات', 'يطلب التطبيق الموقع عند استخدام الوظائف التي تحتاجه. صلاحية الموقع في الخلفية لا تُستخدم إلا عند تفعيل ميزة الصمت المرتبطة بالموقع. صلاحيات الإشعارات والظهور فوق التطبيقات وعدم تحسين البطارية اختيارية ويقرر المستخدم منحها من إعدادات Android.'),
+    MapEntry('4. الإشعارات', 'تُجدول مواقيت الأذان والتذكيرات على الجهاز. يتلقى نظام التشغيل أوقات التنبيه ومحتواه لعرض الإشعارات. يمكنك تعطيل الإشعارات أو تغيير أنواعها من إعدادات التطبيق والنظام.'),
+    MapEntry('5. الاتصال والخدمات الخارجية', 'قد يتصل التطبيق بالإنترنت عند اختيار البحث عن المساجد أو فتح روابط خارجية أو استخدام خدمة اختيارية تعتمد على الشبكة. عند تفعيل مساعد ذكاء اصطناعي وربطه بخدمة خارجية، تُرسل الرسالة التي تختار إرسالها إلى الخدمة لمعالجتها، وتخضع حينها لسياسة مزود الخدمة. لا ترسل معلومات حساسة في المحادثات.'),
+    MapEntry('6. مشاركة البيانات', 'لا يبيع التطبيق بياناتك. لا يرسل التطبيق موقعك إلى خدمة اختيارية إلا عندما تستخدم الوظيفة التي تحتاج تلك الخدمة. قد تعالج الخدمات الخارجية البيانات وفق سياساتها الخاصة، وهي مستقلة عن هذه السياسة.'),
+    MapEntry('7. الاحتفاظ والحذف', 'يمكن حذف البيانات المحلية بإزالة التطبيق وبياناته من الجهاز. أما البيانات التي ترسلها إلى خدمة خارجية فتخضع لسياسة الاحتفاظ والحذف لدى تلك الخدمة.'),
+    MapEntry('8. الأمان', 'حافظ على تحديث نظام التشغيل ولا تشارك معلومات شخصية أو حساسة داخل الخدمات الخارجية.'),
+    MapEntry('9. التواصل', 'للاستفسارات المتعلقة بالخصوصية: تيليجرام @mouhamed_ma. معرّف البريد المقدم للمطوّر هو mouhamed.support، ولم يُحدّد نطاق البريد بعد.'),
+  ];
+  static const List<MapEntry<String, String>> _privacyEn = <MapEntry<String, String>>[
+    MapEntry('1. Data used by the app', 'The app uses location when permission is granted to calculate prayer times and direction. Location may also be used for optional mosque-related or mosque-proximity silence features. Basic prayer-time calculation does not require an account.'),
+    MapEntry('2. Local storage', 'App preferences, alert choices, tasbih counters and prayer confirmations are stored in the app local storage. Some content you choose to download or open may be cached for offline use.'),
+    MapEntry('3. Location and permissions', 'Location is requested for features that need it. Background location is used only when the mosque-proximity silence feature is enabled. Notifications, display-over-other-apps and battery settings are optional and remain under user control.'),
+    MapEntry('4. Notifications', 'Prayer alerts and reminders are scheduled on the device. The operating system receives the scheduled time and notification content to display the alert. You can disable or change notifications in app and system settings.'),
+    MapEntry('5. Network and third-party services', 'The app may connect to the internet when you search for mosques, open external links or use an optional network service. If an AI assistant is enabled and connected to an external provider, messages you choose to submit are sent to that provider for processing and are subject to its privacy policy. Do not submit sensitive information.'),
+    MapEntry('6. Sharing', 'The app does not sell your data. Location is sent to an optional service only when you use a feature that needs that service. Third-party services process data under their own policies.'),
+    MapEntry('7. Retention and deletion', 'Local app data can be removed by uninstalling the app and its data. Data sent to an external service is subject to that service retention and deletion rules.'),
+    MapEntry('8. Security', 'Keep your operating system up to date and do not submit sensitive personal information to external services.'),
+    MapEntry('9. Contact', 'Privacy questions: Telegram @mouhamed_ma. The developer supplied the email handle mouhamed.support without an email domain.'),
+  ];
+  static const List<MapEntry<String, String>> _termsAr = <MapEntry<String, String>>[
+    MapEntry('1. قبول الشروط', 'باستخدامك تطبيق م | مسلم فإنك توافق على هذه الشروط. إذا لم توافق عليها، فتوقف عن استخدام التطبيق.'),
+    MapEntry('2. مواقيت الصلاة', 'المواقيت المحسوبة تقديرية وتعتمد على الموقع وطريقة الحساب وإعدادات التوقيت. قد تختلف عن تقويم المسجد أو الجهة الرسمية في منطقتك؛ راجع المصدر المحلي المعتمد، خصوصاً للفجر والمغرب.'),
+    MapEntry('3. المحتوى الديني', 'المصحف والأذكار والأحاديث والمعلومات المعروضة أدوات مساعدة للقراءة والتذكّر. لا يمثل التطبيق جهة إفتاء، ولا تُعد مخرجات أي مساعد آلي فتوى شرعية أو بديلاً عن أهل العلم. تحقّق من النصوص والأحكام من مصادر موثوقة.'),
+    MapEntry('4. التنبيهات والصلاحيات', 'تعمل التنبيهات بحسب إعدادات الجهاز وإذن الإشعارات والقيود التي يفرضها النظام والشركة المصنّعة. لا يضمن التطبيق ظهور كل تنبيه في اللحظة المحددة إذا منع النظام عمله أو عطّل المستخدم الإذن.'),
+    MapEntry('5. الاستخدام المقبول', 'تتعهد باستخدام التطبيق استخداماً مشروعاً، وعدم محاولة تعطيل أمن الجهاز أو إساءة استخدام الروابط والخدمات الخارجية أو تحميل محتوى لا تملك حق استخدامه.'),
+    MapEntry('6. حقوق المحتوى', 'قد تتبع التلاوات والترجمات والكتب والخدمات الخارجية شروط تراخيص وحقوق مستقلة. يجب احترام شروط أصحاب الحقوق وعدم إعادة نشر المحتوى بما يخالفها.'),
+    MapEntry('7. الخدمات الخارجية', 'قد يحتوي التطبيق على روابط أو خدمات من أطراف أخرى. استخدامك لها يخضع لشروط وسياسات تلك الأطراف، ولا يتحكم المطوّر في توافرها أو تغيّرها.'),
+    MapEntry('8. التحديثات والمسؤولية', 'يُقدّم التطبيق كما هو، وقد تتغير بعض الوظائف أو تتوقف بسبب تحديثات النظام أو الخدمات الخارجية. استخدمه كأداة مساعدة ولا تعتمد عليه وحده في المسائل التي تتطلب تحققاً شرعياً أو محلياً.'),
+    MapEntry('9. التواصل', 'للدعم والملاحظات: تيليجرام @mouhamed_ma. معرّف البريد المقدم هو mouhamed.support، ويحتاج إلى نطاق بريد كامل قبل استخدامه كعنوان مراسلة.'),
+  ];
+  static const List<MapEntry<String, String>> _termsEn = <MapEntry<String, String>>[
+    MapEntry('1. Acceptance', 'By using Muslim, you agree to these terms. Stop using the app if you do not agree.'),
+    MapEntry('2. Prayer times', 'Calculated times are estimates based on your location, calculation method and time settings. They may differ from a local mosque or official timetable. Verify locally, especially for Fajr and Maghrib.'),
+    MapEntry('3. Religious content', 'Qur’an, adhkar, hadith and other material are tools for reading and remembrance. The app is not a fatwa authority. AI-generated output is not a religious ruling and is not a substitute for qualified scholars or trusted sources.'),
+    MapEntry('4. Alerts and permissions', 'Alerts depend on device settings, notification permission, operating-system restrictions and manufacturer-specific power management. Delivery at an exact moment cannot be guaranteed when the system blocks an alert or permission is disabled.'),
+    MapEntry('5. Acceptable use', 'Use the app lawfully. Do not interfere with device security, misuse external services or redistribute material without the required rights.'),
+    MapEntry('6. Content rights', 'Recitations, translations, books and third-party services may be governed by separate licences and rights. Respect the terms of the relevant rights holders.'),
+    MapEntry('7. External services', 'The app may link to third-party services. Their own terms and privacy policies apply, and the developer does not control their availability or changes.'),
+    MapEntry('8. Updates and liability', 'The app is provided as is. Features may change or become unavailable due to operating-system or third-party changes. Treat the app as an aid, not as the sole authority for religious or local decisions.'),
+    MapEntry('9. Contact', 'Support: Telegram @mouhamed_ma. The supplied email handle is mouhamed.support; a complete email domain is still required.'),
+  ];
 }

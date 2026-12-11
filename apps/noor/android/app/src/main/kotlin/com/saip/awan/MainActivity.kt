@@ -25,7 +25,6 @@ import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.os.Bundle
@@ -179,52 +178,6 @@ class MainActivity : FlutterActivity() {
                         try { runOnUiThread { stopLockTask() } } catch (_: Exception) {}
                         result.success(null)
                     }
-                    "overlayPermissionGranted" -> {
-                        result.success(Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-                            Settings.canDrawOverlays(this))
-                    }
-                    "requestOverlayPermission" -> {
-                        try {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-                                !Settings.canDrawOverlays(this)) {
-                                startActivity(Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    android.net.Uri.parse("package:$packageName")
-                                ))
-                            }
-                            result.success(true)
-                        } catch (_: Exception) { result.success(false) }
-                    }
-                    "batteryOptimizationExempt" -> {
-                        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-                        result.success(Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-                            power.isIgnoringBatteryOptimizations(packageName))
-                    }
-                    "requestBatteryOptimizationExemption" -> {
-                        try {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-                                if (!power.isIgnoringBatteryOptimizations(packageName)) {
-                                    startActivity(Intent(
-                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                        android.net.Uri.parse("package:$packageName")
-                                    ))
-                                }
-                            }
-                            result.success(true)
-                        } catch (_: Exception) { result.success(false) }
-                    }
-                    "dndAccessGranted" -> {
-                        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                        result.success(Build.VERSION.SDK_INT < 23 ||
-                            manager.isNotificationPolicyAccessGranted)
-                    }
-                    "requestDndAccess" -> {
-                        try {
-                            startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-                            result.success(true)
-                        } catch (_: Exception) { result.success(false) }
-                    }
                     "fullScreenAllowed" -> {
                         val allowed = if (Build.VERSION.SDK_INT >= 34) {
                             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
@@ -245,6 +198,38 @@ class MainActivity : FlutterActivity() {
                                 result.success(false)
                             }
                         } else result.success(true)
+                    }
+                    "overlayAllowed" -> {
+                        result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))
+                    }
+                    "openOverlaySettings" -> {
+                        try {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    android.net.Uri.parse("package:$packageName")
+                                )
+                            )
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "batteryOptimizationExempt" -> {
+                        val exempt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+                                .isIgnoringBatteryOptimizations(packageName)
+                        } else true
+                        result.success(exempt)
+                    }
+                    "openBatteryOptimizationSettings" -> {
+                        try {
+                            // Open Android's general allow-list UI; do not send a direct exemption request.
+                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
                     }
                     else -> result.notImplemented()
                 }

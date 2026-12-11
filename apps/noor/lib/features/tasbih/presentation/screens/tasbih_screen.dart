@@ -1,298 +1,320 @@
-import 'dart:math' as math;
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:awan/core/l10n/l10n.dart';
+import 'package:awan/l10n/app_localizations.dart';
+
 class TasbihScreen extends StatefulWidget {
   const TasbihScreen({super.key});
+
   @override
   State<TasbihScreen> createState() => _TasbihScreenState();
 }
 
-class _Dhikr {
-  const _Dhikr(this.ar, this.en, this.goal);
-  final String ar;
-  final String en;
-  final int goal;
-}
-
 class _TasbihScreenState extends State<TasbihScreen> {
-  static const List<_Dhikr> _items = <_Dhikr>[
-    _Dhikr('سُبْحَانَ اللَّه', 'Subhan Allah', 33),
-    _Dhikr('الْحَمْدُ لِلَّه', 'Alhamdulillah', 33),
-    _Dhikr('لَا إِلَٰهَ إِلَّا اللَّه', 'La ilaha illa Allah', 34),
-    _Dhikr('اللَّهُ أَكْبَر', 'Allahu Akbar', 33),
+  static const List<int> _targets = <int>[33, 33, 34, 33];
+  static const List<String> _countKeys = <String>[
+    'muslim.tasbih.subhan', 'muslim.tasbih.hamd',
+    'muslim.tasbih.tahlil', 'muslim.tasbih.takbir',
   ];
-  final List<int> _count = <int>[0, 0, 0, 0];
-  final List<int> _rounds = <int>[0, 0, 0, 0];
-  int _active = 0;
-  bool _ready = false;
+  static const List<String> _roundKeys = <String>[
+    'muslim.tasbih.rounds.subhan', 'muslim.tasbih.rounds.hamd',
+    'muslim.tasbih.rounds.tahlil', 'muslim.tasbih.rounds.takbir',
+  ];
 
-  int get _target => _items[_active].goal;
+  final List<int> _counts = <int>[0, 0, 0, 0];
+  final List<int> _rounds = <int>[0, 0, 0, 0];
+  int _selected = 0;
+  bool _loaded = false;
+
+  List<String> _labels(AppLocalizations l10n) => <String>[
+        l10n.tasbihSubhan, l10n.tasbihHamd,
+        l10n.tasbihTahlil, l10n.tasbihTakbir,
+      ];
 
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
-    final SharedPreferences p = await SharedPreferences.getInstance();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      for (int i = 0; i < _items.length; i++) {
-        _count[i] = p.getInt('muslim.tasbih.count.$i') ?? 0;
-        _rounds[i] = p.getInt('muslim.tasbih.rounds.$i') ?? 0;
+      for (int i = 0; i < 4; i++) {
+        _counts[i] = (prefs.getInt(_countKeys[i]) ?? 0).clamp(0, _targets[i] - 1).toInt();
+        _rounds[i] = prefs.getInt(_roundKeys[i]) ?? 0;
       }
-      _active = (p.getInt('muslim.tasbih.active') ?? 0).clamp(0, _items.length - 1);
-      _ready = true;
+      _selected = (prefs.getInt('muslim.tasbih.selected') ?? 0).clamp(0, 3).toInt();
+      _loaded = true;
     });
   }
 
   Future<void> _save() async {
-    final SharedPreferences p = await SharedPreferences.getInstance();
-    await p.setInt('muslim.tasbih.active', _active);
-    for (int i = 0; i < _items.length; i++) {
-      await p.setInt('muslim.tasbih.count.$i', _count[i]);
-      await p.setInt('muslim.tasbih.rounds.$i', _rounds[i]);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    for (int i = 0; i < 4; i++) {
+      await prefs.setInt(_countKeys[i], _counts[i]);
+      await prefs.setInt(_roundKeys[i], _rounds[i]);
     }
+    await prefs.setInt('muslim.tasbih.selected', _selected);
   }
 
-  Future<void> _tap() async {
-    if (!_ready) return;
+  Future<void> _increment() async {
+    if (!_loaded) return;
     HapticFeedback.selectionClick();
     setState(() {
-      if (_count[_active] + 1 >= _target) {
-        _count[_active] = 0;
-        _rounds[_active]++;
+      if (_counts[_selected] + 1 >= _targets[_selected]) {
+        _counts[_selected] = 0;
+        _rounds[_selected]++;
         HapticFeedback.mediumImpact();
       } else {
-        _count[_active]++;
+        _counts[_selected]++;
       }
     });
     await _save();
   }
 
-  Future<void> _choose(int index) async {
-    setState(() => _active = index);
+  Future<void> _select(int index) async {
+    setState(() => _selected = index);
     await _save();
   }
 
-  Future<void> _reset() async {
+  Future<void> _resetSelected() async {
     setState(() {
-      _count[_active] = 0;
-      _rounds[_active] = 0;
+      _counts[_selected] = 0;
+      _rounds[_selected] = 0;
     });
-    HapticFeedback.heavyImpact();
+    HapticFeedback.mediumImpact();
     await _save();
+  }
+
+  Future<void> _resetAll() async {
+    setState(() {
+      for (int i = 0; i < 4; i++) {
+        _counts[i] = 0;
+        _rounds[i] = 0;
+      }
+    });
+    await _save();
+  }
+
+  String _arabicNumber(int value) {
+    const String western = '0123456789';
+    const String arabic = '٠١٢٣٤٥٦٧٨٩';
+    return value.toString().split('').map((String c) {
+      final int i = western.indexOf(c);
+      return i < 0 ? c : arabic[i];
+    }).join();
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool ar = Localizations.localeOf(context).languageCode == 'ar';
-    final Color green = Theme.of(context).colorScheme.primary;
-    final Color muted = Theme.of(context).colorScheme.onSurface.withOpacity(0.56);
-    final double width = MediaQuery.sizeOf(context).width;
+    final AppLocalizations l10n = context.l10n;
+    final ThemeData theme = Theme.of(context);
+    const Color green = Color(0xFF0C7257);
+    const Color paper = Color(0xFFF7F5EF);
+    final List<String> labels = _labels(l10n);
+    final int target = _targets[_selected];
+    final int totalRounds = _rounds.fold<int>(0, (int a, int b) => a + b);
+
     return Scaffold(
+      backgroundColor: theme.brightness == Brightness.dark
+          ? theme.scaffoldBackgroundColor : paper,
       appBar: AppBar(
-        title: Text(ar ? 'السبحة' : 'Tasbih'),
+        title: Text(l10n.tasbih),
         actions: <Widget>[
-          IconButton(
-            tooltip: ar ? 'تصفير الذكر الحالي' : 'Reset current dhikr',
-            onPressed: _reset,
+          PopupMenuButton<String>(
+            tooltip: l10n.tasbihReset,
+            onSelected: (String value) => value == 'all' ? _resetAll() : _resetSelected(),
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(value: 'selected', child: Text(l10n.tasbihReset)),
+              const PopupMenuItem<String>(value: 'all', child: Text('تصفير الكل')),
+            ],
             icon: const Icon(Icons.restart_alt),
           ),
         ],
       ),
       body: SafeArea(
-        child: !_ready
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                children: <Widget>[
-                  SizedBox(
-                    height: 116,
-                    child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _items.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 9),
-                      itemBuilder: (BuildContext context, int index) {
-                        final bool selected = index == _active;
-                        final _Dhikr item = _items[index];
-                        return SizedBox(
-                          width: math.max(132.0, width * 0.205),
-                          child: Material(
-                            color: selected ? green : Theme.of(context).colorScheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(22),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(22),
-                              onTap: () => _choose(index),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: <Widget>[
-                                    Text(
-                                      ar ? item.ar : item.en,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 2,
-                                      style: TextStyle(
-                                        color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface,
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      ar ? 'الهدف ${item.goal}' : 'Goal ${item.goal}',
-                                      style: TextStyle(color: selected ? Colors.white70 : muted, fontWeight: FontWeight.w700, fontSize: 12),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double scale = (constraints.maxWidth / 390).clamp(0.78, 1.25).toDouble();
+            return Column(
+              children: <Widget>[
+                SizedBox(
+                  height: 96 * scale,
+                  child: ListView.separated(
+                    reverse: true,
+                    padding: EdgeInsets.symmetric(horizontal: 14 * scale, vertical: 8),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: 4,
+                    separatorBuilder: (_, __) => SizedBox(width: 8 * scale),
+                    itemBuilder: (BuildContext context, int index) {
+                      final bool active = _selected == index;
+                      return GestureDetector(
+                        onTap: () => _select(index),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: 116 * scale,
+                          padding: EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: active ? green : theme.colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(20 * scale),
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _tap,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: <Widget>[
-                          Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 22),
-                            width: double.infinity,
-                            constraints: const BoxConstraints(minHeight: 150, maxHeight: 205),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(30),
-                              border: Border.all(color: green.withOpacity(0.22), width: 1.4),
-                            ),
-                            child: Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(18),
-                                child: Text(
-                                  _items[_active].ar,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: width < 380 ? 27 : 34,
-                                    height: 1.45,
-                                    fontWeight: FontWeight.w900,
-                                    color: Theme.of(context).colorScheme.onSurface,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Column(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: <Widget>[
-                              Text(
-                                '${_count[_active]}',
-                                style: TextStyle(
-                                  fontSize: width < 380 ? 76 : 92,
-                                  height: 1,
-                                  fontWeight: FontWeight.w900,
-                                  color: green,
-                                  fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              Text(
-                                ar ? 'الهدف: ${_target}' : 'Target: ${_target}',
-                                style: TextStyle(color: muted, fontSize: 18, fontWeight: FontWeight.w800),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                ar ? 'الجولات المكتملة: ${_rounds[_active]}' : 'Completed rounds: ${_rounds[_active]}',
-                                style: TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w700),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                ar ? 'انقر في أي مكان للتسبيح' : 'Tap anywhere to count',
-                                style: TextStyle(color: green, fontSize: 15, fontWeight: FontWeight.w800),
-                              ),
+                              Text(labels[index], maxLines: 2, textAlign: TextAlign.center,
+                                style: TextStyle(color: active ? Colors.white : theme.colorScheme.onSurface,
+                                  fontSize: 13 * scale, fontWeight: FontWeight.w900)),
+                              const SizedBox(height: 6),
+                              Text(_arabicNumber(_targets[index]) + ' مرة',
+                                style: TextStyle(color: active ? Colors.white70 : theme.colorScheme.onSurfaceVariant,
+                                  fontSize: 11 * scale, fontWeight: FontWeight.w700)),
                             ],
                           ),
-                          SizedBox(
-                            height: 120,
-                            width: double.infinity,
-                            child: CustomPaint(painter: _TasbihBeadsPainter(color: green)),
-                          ),
-                        ],
-                      ),
-                    ),
+                        ),
+                      );
+                    },
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
-                    child: Row(
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _increment,
+                    child: Column(
                       children: <Widget>[
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _reset,
-                            icon: const Icon(Icons.restart_alt),
-                            label: Text(ar ? 'تصفير' : 'Reset'),
+                        const Spacer(flex: 2),
+                        Container(
+                          margin: EdgeInsets.symmetric(horizontal: 18 * scale),
+                          width: double.infinity,
+                          constraints: BoxConstraints(minHeight: 132 * scale),
+                          padding: EdgeInsets.symmetric(horizontal: 18 * scale, vertical: 28 * scale),
+                          decoration: BoxDecoration(
+                            color: theme.brightness == Brightness.dark ? theme.colorScheme.surface : const Color(0xFFF8F7F2),
+                            border: Border.all(color: green.withOpacity(0.22), width: 1.3),
+                            borderRadius: BorderRadius.circular(28 * scale),
+                          ),
+                          alignment: Alignment.center,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            child: Text(labels[_selected], key: ValueKey<int>(_selected),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 29 * scale, height: 1.5,
+                                fontWeight: FontWeight.w900, color: theme.colorScheme.onSurface)),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: _tap,
-                            icon: const Icon(Icons.touch_app),
-                            label: Text(ar ? 'سبّح' : 'Count'),
-                          ),
+                        SizedBox(height: 24 * scale),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 120),
+                          child: Text(_arabicNumber(_counts[_selected]),
+                            key: ValueKey<String>(_selected.toString() + ':' + _counts[_selected].toString()),
+                            style: TextStyle(fontSize: 88 * scale, height: 1, color: green,
+                              fontWeight: FontWeight.w900,
+                              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()])),
+                        ),
+                        SizedBox(height: 10 * scale),
+                        Text(l10n.tasbihTargetLabel + ': ' + _arabicNumber(target),
+                          style: TextStyle(fontSize: 18 * scale,
+                            color: theme.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w800)),
+                        SizedBox(height: 10 * scale),
+                        Text(l10n.tasbihTapHint,
+                          style: TextStyle(fontSize: 15 * scale, color: green, fontWeight: FontWeight.w800)),
+                        const Spacer(flex: 2),
+                        SizedBox(
+                          height: 172 * scale,
+                          width: double.infinity,
+                          child: CustomPaint(painter: _TasbihBeadsPainter(
+                            color: green, progress: target == 0 ? 0 : _counts[_selected] / target)),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(18 * scale, 0, 18 * scale, 16 * scale),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(child: _TasbihStat(label: l10n.tasbihCount,
+                        value: _arabicNumber(_rounds[_selected] * target + _counts[_selected]))),
+                      SizedBox(width: 10 * scale),
+                      Expanded(child: _TasbihStat(label: l10n.tasbihCompletedRounds,
+                        value: _arabicNumber(totalRounds))),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 }
 
+class _TasbihStat extends StatelessWidget {
+  const _TasbihStat({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(borderRadius: BorderRadius.circular(15),
+      color: Theme.of(context).colorScheme.surfaceContainerHighest),
+    child: Row(children: <Widget>[
+      Expanded(child: Text(label, style: Theme.of(context).textTheme.labelMedium)),
+      Text(value, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+    ]),
+  );
+}
+
 class _TasbihBeadsPainter extends CustomPainter {
-  const _TasbihBeadsPainter({required this.color});
+  const _TasbihBeadsPainter({required this.color, required this.progress});
   final Color color;
+  final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double bead = (size.width / 17).clamp(22.0, 35.0).toDouble();
-    final double y0 = size.height * 0.50;
-    for (int i = 0; i < 11; i++) {
-      final double t = i / 10;
-      final double x = bead + t * (size.width - 2 * bead);
-      final double y = y0 + (1 - (t - 0.5).abs() * 2) * 29;
-      final Rect bounds = Rect.fromCircle(center: Offset(x, y), radius: bead * 0.78);
-      final Paint fill = Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.34, -0.42),
-          radius: 0.95,
-          colors: <Color>[
-            color.withOpacity(0.20),
-            color.withOpacity(0.84),
-            Color.lerp(color, Colors.black, 0.36)!,
-          ],
-          stops: const <double>[0, 0.34, 1],
-        ).createShader(bounds);
-      canvas.drawCircle(Offset(x, y), bead * 0.78, fill);
-      canvas.drawCircle(
-        Offset(x, y),
-        bead * 0.78,
-        Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = Colors.white.withOpacity(0.45),
-      );
-      canvas.drawCircle(
-        Offset(x - bead * 0.22, y - bead * 0.25),
-        bead * 0.16,
-        Paint()..color = Colors.white.withOpacity(0.78),
-      );
+    final double unit = size.width / 10;
+    final double radius = (unit * 0.43).clamp(15.0, 34.0).toDouble();
+    final double centreY = size.height * 0.43;
+    final Paint stringPaint = Paint()..color = color.withOpacity(0.42)
+      ..strokeWidth = 3..style = PaintingStyle.stroke;
+    final Path stringPath = Path()
+      ..moveTo(0, size.height * 0.20)
+      ..cubicTo(size.width * 0.24, size.height * 0.95,
+          size.width * 0.76, size.height * 0.95, size.width, size.height * 0.20);
+    canvas.drawPath(stringPath, stringPaint);
+
+    for (int i = 0; i < 9; i++) {
+      final double x = unit * (i + 0.55);
+      final double normal = (i - 4).abs() / 4;
+      final double y = centreY + normal * size.height * 0.20;
+      final Offset centre = Offset(x, y);
+      final Rect rect = Rect.fromCircle(center: centre, radius: radius);
+      final bool completed = i < (progress * 9).floor();
+      final Paint bead = Paint()..shader = RadialGradient(
+        center: const Alignment(-0.35, -0.42), radius: 1.15,
+        colors: <Color>[
+          Color.lerp(color, Colors.white, completed ? 0.72 : 0.62)!,
+          Color.lerp(color, Colors.white, 0.12)!, color,
+          Color.lerp(color, Colors.black, 0.45)!,
+        ],
+        stops: const <double>[0, 0.23, 0.65, 1],
+      ).createShader(rect);
+      canvas.drawCircle(centre, radius, bead);
+      canvas.drawCircle(centre, radius, Paint()..color = Colors.white.withOpacity(0.28)
+        ..style = PaintingStyle.stroke..strokeWidth = 1.6);
+      canvas.drawCircle(Offset(x - radius * 0.30, y - radius * 0.34),
+        radius * 0.23, Paint()..color = Colors.white.withOpacity(0.78));
     }
   }
 
   @override
-  bool shouldRepaint(covariant _TasbihBeadsPainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(covariant _TasbihBeadsPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.progress != progress;
 }

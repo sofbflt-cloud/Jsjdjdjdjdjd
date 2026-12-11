@@ -1303,5 +1303,21 @@
   "prayerFocusHadithTitle": "The Messenger of Allah ﷺ said",
   "prayerFocusHadith": "The covenant between us and them is prayer; whoever abandons it has disbelieved.",
   "prayerFocusHintLine": "This screen stays until you confirm your prayer status.",
-  "prayerFocusPinned": "Prayer focus mode is active"
+  "prayerFocusPinned": "Prayer focus mode is active",
+  "privacyPolicy": "Privacy policy",
+  "termsOfService": "Terms of service",
+  "developerEmail": "Email handle",
+  "overlayPermission": "Display over other apps",
+  "overlayPermissionHint": "Allow prayer reminders to appear over other apps after you grant permission.",
+  "batteryExemption": "Battery optimization exemption",
+  "batteryExemptionHint": "Open battery settings and select Muslim to allow scheduled alerts. This may increase battery use.",
+  "permissionEnabled": "Permission enabled",
+  "permissionNotEnabled": "Permission not enabled",
+  "tasbihSubhan": "Subhan Allah",
+  "tasbihHamd": "Alhamdulillah",
+  "tasbihTahlil": "La ilaha illa Allah",
+  "tasbihTakbir": "Allahu Akbar",
+  "tasbihTapHint": "Tap anywhere to count",
+  "tasbihTargetLabel": "Target",
+  "tasbihCompletedRounds": "Completed rounds"
 }
