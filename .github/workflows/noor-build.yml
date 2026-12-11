@@ -1,10 +1,5 @@
 name: Muslim Android release build
 
-# Serialize CI builds so the stable sideload key is generated and cached once.
-concurrency:
-  group: muslim-android-release
-  cancel-in-progress: false
-
 on:
   push:
     branches: [main]
@@ -19,8 +14,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: noor-release-${{ github.ref }}
-  cancel-in-progress: true
+  group: muslim-android-release
+  cancel-in-progress: false
 
 jobs:
   assemble-and-build:
