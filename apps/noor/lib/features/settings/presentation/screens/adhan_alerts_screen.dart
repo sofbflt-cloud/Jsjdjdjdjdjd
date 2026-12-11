@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -90,24 +89,6 @@ class AdhanAlertsScreen extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => _openOverlayPermission(context),
-            icon: const Icon(Icons.picture_in_picture_alt_outlined),
-            label: Text(l10n.overlayPermission),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(l10n.overlayPermissionHint, style: Theme.of(context).textTheme.bodySmall),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => _openBatterySettings(context),
-            icon: const Icon(Icons.battery_saver_outlined),
-            label: Text(l10n.batteryExemption),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(l10n.batteryExemptionHint, style: Theme.of(context).textTheme.bodySmall),
-          ),
           const SizedBox(height: 12),
           for (final PrayerName prayer in PrayerName.obligatory)
             _PrayerAlertCard(
@@ -123,6 +104,8 @@ class AdhanAlertsScreen extends ConsumerWidget {
                   _setWindow(context, ref, prayer, start, minutes),
               onSilentMaster: (bool value) => _setSilentMaster(context, ref, value),
             ),
+          SizedBox(height: 14.h),
+          _AdhanTestCard(sound: settings.adhanSound),
           SizedBox(height: 14.h),
           _SoundPicker(
             title: l10n.adhanSoundTitle,
@@ -152,53 +135,6 @@ class AdhanAlertsScreen extends ConsumerWidget {
     );
   }
 
-  static const MethodChannel _focusChannel = MethodChannel('muslim/prayer_focus');
-
-  Future<void> _openOverlayPermission(BuildContext context) async {
-    try {
-      final bool allowed = await _focusChannel.invokeMethod<bool>('overlayAllowed') ?? false;
-      if (allowed) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.l10n.permissionEnabled)),
-          );
-        }
-        return;
-      }
-      await _focusChannel.invokeMethod<void>('openOverlaySettings');
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.permissionNotEnabled)),
-        );
-      }
-    }
-  }
-
-  Future<void> _openBatterySettings(BuildContext context) async {
-    try {
-      final bool exempt =
-          await _focusChannel.invokeMethod<bool>('batteryOptimizationExempt') ?? false;
-      if (exempt) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.l10n.permissionEnabled)),
-          );
-        }
-        return;
-      }
-      await _focusChannel.invokeMethod<void>('openBatteryOptimizationSettings');
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.permissionNotEnabled)),
-        );
-      }
-    }
-  }
-
-  /// A new clip only takes effect on the next plan, so the schedule is re-armed
-  /// right away — the reader hears the change at the next adhan, not tomorrow.
   Future<void> _setAdhanSound(
     BuildContext context,
     WidgetRef ref,
@@ -545,6 +481,177 @@ class _SoundPickerState extends ConsumerState<_SoundPicker> {
                       ),
                 onTap: () => widget.onSelected(sound),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class _AdhanTestCard extends ConsumerStatefulWidget {
+  const _AdhanTestCard({required this.sound});
+  final AdhanSound sound;
+
+  @override
+  ConsumerState<_AdhanTestCard> createState() => _AdhanTestCardState();
+}
+
+class _AdhanTestCardState extends ConsumerState<_AdhanTestCard> {
+  bool _playing = false;
+
+  @override
+  void dispose() {
+    if (_playing) ref.read(soundPreviewServiceProvider).stop();
+    super.dispose();
+  }
+
+  Future<void> _playSound() async {
+    final SoundPreviewService service = ref.read(soundPreviewServiceProvider);
+    try {
+      if (_playing) {
+        await service.stop();
+        if (mounted) setState(() => _playing = false);
+      } else {
+        await service.play(widget.sound);
+        if (mounted) setState(() => _playing = true);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _playing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذّر تشغيل معاينة الأذان.')),
+        );
+      }
+    }
+  }
+
+  void _showScreenPreview() {
+    final bool ar = Localizations.localeOf(context).languageCode == 'ar';
+    final String time = TimeOfDay.now().format(context);
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF10251F),
+        title: Text(
+          ar ? 'معاينة شاشة الأذان' : 'Adhan screen preview',
+          style: const TextStyle(color: Colors.white),
+          textAlign: TextAlign.center,
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(Icons.mosque_outlined, size: 58, color: Color(0xFFD8B66A)),
+            const SizedBox(height: 14),
+            Text(
+              ar ? 'حان الآن وقت صلاة العصر' : 'It is time for Asr prayer',
+              style: const TextStyle(
+                color: Color(0xFFD8B66A),
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              time,
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(color: Colors.white, fontSize: 32),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              ar
+                  ? 'حيّ على الصلاة، حيّ على الفلاح'
+                  : 'Come to prayer. Come to success.',
+              style: const TextStyle(color: Color(0xFFE7E0CF), height: 1.7),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              ar
+                  ? 'هذه معاينة شكلية ولا تضبط منبهاً حقيقياً.'
+                  : 'Visual preview only; no alarm is scheduled.',
+              style: const TextStyle(color: Color(0xFFB5C4BA), fontSize: 11),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () async {
+              await ref.read(soundPreviewServiceProvider).stop();
+            },
+            child: Text(ar ? 'إيقاف الصوت' : 'Stop sound'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              await ref.read(soundPreviewServiceProvider).play(widget.sound);
+            },
+            icon: const Icon(Icons.volume_up),
+            label: Text(ar ? 'تشغيل الأذان' : 'Play adhan'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool ar = Localizations.localeOf(context).languageCode == 'ar';
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(Icons.campaign_outlined),
+                const SizedBox(width: 9),
+                Text(
+                  ar ? 'اختبار الأذان' : 'Adhan test',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              ar
+                  ? 'عاين شاشة الأذان واستمع إلى الصوت المختار قبل حفظ الإعدادات.'
+                  : 'Preview the adhan screen and listen to the selected sound.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                FilledButton.icon(
+                  onPressed: _showScreenPreview,
+                  icon: const Icon(Icons.phone_android),
+                  label: Text(ar ? 'اختبار شاشة الأذان' : 'Test adhan screen'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _playSound,
+                  icon: Icon(_playing ? Icons.stop : Icons.volume_up),
+                  label: Text(
+                    _playing
+                        ? (ar ? 'إيقاف الصوت' : 'Stop sound')
+                        : (ar ? 'اختبار صوت الأذان' : 'Test adhan sound'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              ar
+                  ? 'المعاينة لا تختبر إذن ملء الشاشة في Android ولا تنشئ تنبيهاً مجدولاً.'
+                  : 'This does not test Android full-screen access or schedule an alert.',
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
           ],
         ),
       ),

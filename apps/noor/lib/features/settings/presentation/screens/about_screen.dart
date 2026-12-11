@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:awan/core/constants/app_constants.dart';
@@ -10,13 +9,6 @@ import 'package:awan/l10n/app_localizations.dart';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
-  Future<void> _copyEmailHandle(BuildContext context) async {
-    await Clipboard.setData(const ClipboardData(text: 'mouhamed.support'));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تم نسخ معرّف البريد: mouhamed.support')),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,22 +83,18 @@ class AboutScreen extends StatelessWidget {
             child: Column(
               children: <Widget>[
                 ListTile(
-                  leading: const Icon(Icons.send_outlined),
-                  title: const Text('محمد'),
+                  leading: const Icon(Icons.support_agent_outlined),
+                  title: Text(
+                    Localizations.localeOf(context).languageCode == 'ar'
+                        ? 'الدعم والتواصل'
+                        : 'Support and contact',
+                  ),
                   subtitle: const Text('@mouhamed_ma', textDirection: TextDirection.ltr),
                   trailing: const Icon(Icons.open_in_new),
                   onTap: () => launchUrl(
                     Uri.parse('https://t.me/mouhamed_ma'),
                     mode: LaunchMode.externalApplication,
                   ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.mail_outline),
-                  title: Text(l10n.developerEmail),
-                  subtitle: const Text('mouhamed.support', textDirection: TextDirection.ltr),
-                  trailing: const Icon(Icons.copy_outlined),
-                  onTap: () => _copyEmailHandle(context),
                 ),
               ],
             ),

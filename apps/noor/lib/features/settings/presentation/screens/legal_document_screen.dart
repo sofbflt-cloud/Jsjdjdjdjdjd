@@ -47,24 +47,24 @@ class LegalDocumentScreen extends StatelessWidget {
   static const List<MapEntry<String, String>> _privacyAr = <MapEntry<String, String>>[
     MapEntry('1. البيانات التي يستخدمها التطبيق', 'يستخدم التطبيق بيانات الموقع عند منح الإذن لحساب مواقيت الصلاة وتحديد الاتجاه، وقد يستخدم الموقع عند تفعيل ميزات مرتبطة بالمساجد أو الصمت قرب المسجد. لا يحتاج حساب مواقيت الصلاة الأساسي إلى إنشاء حساب مستخدم.'),
     MapEntry('2. التخزين على الجهاز', 'تُحفظ إعدادات التطبيق، واختيارات التنبيهات، وعدّادات السبحة، وحالات تأكيد الصلاة في مساحة التخزين المحلية للتطبيق. قد تُحفظ بعض المواد التي تختار تنزيلها أو فتحها مؤقتاً لتسهيل الاستخدام دون اتصال.'),
-    MapEntry('3. الموقع والصلاحيات', 'يطلب التطبيق الموقع عند استخدام الوظائف التي تحتاجه. صلاحية الموقع في الخلفية لا تُستخدم إلا عند تفعيل ميزة الصمت المرتبطة بالموقع. صلاحيات الإشعارات والظهور فوق التطبيقات وعدم تحسين البطارية اختيارية ويقرر المستخدم منحها من إعدادات Android.'),
+    MapEntry('3. الموقع والصلاحيات', 'يطلب التطبيق الموقع عند استخدام الوظائف التي تحتاجه. يمكن إدخال المدينة يدوياً، ولا يطلب إصدار التوزيع العام إذن الموقع في الخلفية. صلاحيات الإشعارات والظهور فوق التطبيقات وعدم تحسين البطارية اختيارية ويقرر المستخدم منحها من إعدادات Android.'),
     MapEntry('4. الإشعارات', 'تُجدول مواقيت الأذان والتذكيرات على الجهاز. يتلقى نظام التشغيل أوقات التنبيه ومحتواه لعرض الإشعارات. يمكنك تعطيل الإشعارات أو تغيير أنواعها من إعدادات التطبيق والنظام.'),
     MapEntry('5. الاتصال والخدمات الخارجية', 'قد يتصل التطبيق بالإنترنت عند اختيار البحث عن المساجد أو فتح روابط خارجية أو استخدام خدمة اختيارية تعتمد على الشبكة. عند تفعيل مساعد ذكاء اصطناعي وربطه بخدمة خارجية، تُرسل الرسالة التي تختار إرسالها إلى الخدمة لمعالجتها، وتخضع حينها لسياسة مزود الخدمة. لا ترسل معلومات حساسة في المحادثات.'),
     MapEntry('6. مشاركة البيانات', 'لا يبيع التطبيق بياناتك. لا يرسل التطبيق موقعك إلى خدمة اختيارية إلا عندما تستخدم الوظيفة التي تحتاج تلك الخدمة. قد تعالج الخدمات الخارجية البيانات وفق سياساتها الخاصة، وهي مستقلة عن هذه السياسة.'),
     MapEntry('7. الاحتفاظ والحذف', 'يمكن حذف البيانات المحلية بإزالة التطبيق وبياناته من الجهاز. أما البيانات التي ترسلها إلى خدمة خارجية فتخضع لسياسة الاحتفاظ والحذف لدى تلك الخدمة.'),
     MapEntry('8. الأمان', 'حافظ على تحديث نظام التشغيل ولا تشارك معلومات شخصية أو حساسة داخل الخدمات الخارجية.'),
-    MapEntry('9. التواصل', 'للاستفسارات المتعلقة بالخصوصية: تيليجرام @mouhamed_ma. معرّف البريد المقدم للمطوّر هو mouhamed.support، ولم يُحدّد نطاق البريد بعد.'),
+    MapEntry('9. التواصل', 'للاستفسارات المتعلقة بالخصوصية: تيليجرام @mouhamed_ma. للتواصل: Telegram @mouhamed_ma.'),
   ];
   static const List<MapEntry<String, String>> _privacyEn = <MapEntry<String, String>>[
     MapEntry('1. Data used by the app', 'The app uses location when permission is granted to calculate prayer times and direction. Location may also be used for optional mosque-related or mosque-proximity silence features. Basic prayer-time calculation does not require an account.'),
     MapEntry('2. Local storage', 'App preferences, alert choices, tasbih counters and prayer confirmations are stored in the app local storage. Some content you choose to download or open may be cached for offline use.'),
-    MapEntry('3. Location and permissions', 'Location is requested for features that need it. Background location is used only when the mosque-proximity silence feature is enabled. Notifications, display-over-other-apps and battery settings are optional and remain under user control.'),
+    MapEntry('3. Location and permissions', 'Location is requested for features that need it. The public distribution build does not request background location. Notifications, display-over-other-apps and battery settings are optional and remain under user control.'),
     MapEntry('4. Notifications', 'Prayer alerts and reminders are scheduled on the device. The operating system receives the scheduled time and notification content to display the alert. You can disable or change notifications in app and system settings.'),
     MapEntry('5. Network and third-party services', 'The app may connect to the internet when you search for mosques, open external links or use an optional network service. If an AI assistant is enabled and connected to an external provider, messages you choose to submit are sent to that provider for processing and are subject to its privacy policy. Do not submit sensitive information.'),
     MapEntry('6. Sharing', 'The app does not sell your data. Location is sent to an optional service only when you use a feature that needs that service. Third-party services process data under their own policies.'),
     MapEntry('7. Retention and deletion', 'Local app data can be removed by uninstalling the app and its data. Data sent to an external service is subject to that service retention and deletion rules.'),
     MapEntry('8. Security', 'Keep your operating system up to date and do not submit sensitive personal information to external services.'),
-    MapEntry('9. Contact', 'Privacy questions: Telegram @mouhamed_ma. The developer supplied the email handle mouhamed.support without an email domain.'),
+    MapEntry('9. Contact', 'Privacy questions: Telegram @mouhamed_ma. Contact: Telegram @mouhamed_ma.'),
   ];
   static const List<MapEntry<String, String>> _termsAr = <MapEntry<String, String>>[
     MapEntry('1. قبول الشروط', 'باستخدامك تطبيق م | مسلم فإنك توافق على هذه الشروط. إذا لم توافق عليها، فتوقف عن استخدام التطبيق.'),
@@ -75,7 +75,7 @@ class LegalDocumentScreen extends StatelessWidget {
     MapEntry('6. حقوق المحتوى', 'قد تتبع التلاوات والترجمات والكتب والخدمات الخارجية شروط تراخيص وحقوق مستقلة. يجب احترام شروط أصحاب الحقوق وعدم إعادة نشر المحتوى بما يخالفها.'),
     MapEntry('7. الخدمات الخارجية', 'قد يحتوي التطبيق على روابط أو خدمات من أطراف أخرى. استخدامك لها يخضع لشروط وسياسات تلك الأطراف، ولا يتحكم المطوّر في توافرها أو تغيّرها.'),
     MapEntry('8. التحديثات والمسؤولية', 'يُقدّم التطبيق كما هو، وقد تتغير بعض الوظائف أو تتوقف بسبب تحديثات النظام أو الخدمات الخارجية. استخدمه كأداة مساعدة ولا تعتمد عليه وحده في المسائل التي تتطلب تحققاً شرعياً أو محلياً.'),
-    MapEntry('9. التواصل', 'للدعم والملاحظات: تيليجرام @mouhamed_ma. معرّف البريد المقدم هو mouhamed.support، ويحتاج إلى نطاق بريد كامل قبل استخدامه كعنوان مراسلة.'),
+    MapEntry('9. التواصل', 'للدعم والملاحظات: تيليجرام @mouhamed_ma. للتواصل: Telegram @mouhamed_ma.'),
   ];
   static const List<MapEntry<String, String>> _termsEn = <MapEntry<String, String>>[
     MapEntry('1. Acceptance', 'By using Muslim, you agree to these terms. Stop using the app if you do not agree.'),
@@ -86,6 +86,6 @@ class LegalDocumentScreen extends StatelessWidget {
     MapEntry('6. Content rights', 'Recitations, translations, books and third-party services may be governed by separate licences and rights. Respect the terms of the relevant rights holders.'),
     MapEntry('7. External services', 'The app may link to third-party services. Their own terms and privacy policies apply, and the developer does not control their availability or changes.'),
     MapEntry('8. Updates and liability', 'The app is provided as is. Features may change or become unavailable due to operating-system or third-party changes. Treat the app as an aid, not as the sole authority for religious or local decisions.'),
-    MapEntry('9. Contact', 'Support: Telegram @mouhamed_ma. The supplied email handle is mouhamed.support; a complete email domain is still required.'),
+    MapEntry('9. Contact', 'Support: Telegram @mouhamed_ma. Contact: Telegram @mouhamed_ma.'),
   ];
 }

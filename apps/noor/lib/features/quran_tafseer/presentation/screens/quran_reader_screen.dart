@@ -206,11 +206,132 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
           ),
         ],
       ),
-      body: _mode == QuranReaderMode.pages
-          ? _buildPagesMode(
-              text, index, appearance, marker, numbering, similarIds)
-          : _buildSurahMode(
-              text, index, appearance, marker, numbering, similarIds),
+      body: Column(
+        children: <Widget>[
+          Builder(
+            builder: (BuildContext context) {
+              final AyahRef? ref = _mode == QuranReaderMode.pages
+                  ? index.firstRefOfPage(_currentPage)
+                  : AyahRef(_currentSurah, _currentAyah);
+              final int surahId = ref?.surah ?? _currentSurah;
+              final Surah surah = text.surah(surahId);
+              final double progress = _mode == QuranReaderMode.pages
+                  ? (_currentPage / index.pageCount).clamp(0.0, 1.0).toDouble()
+                  : (_currentAyah / surah.ayahCount).clamp(0.0, 1.0).toDouble();
+              final String line = _mode == QuranReaderMode.pages
+                  ? l10n.page + ' ' + arabicDigits(_currentPage) + ' / ' +
+                      arabicDigits(index.pageCount)
+                  : l10n.ayahWord + ' ' + arabicDigits(_currentAyah) + ' / ' +
+                      arabicDigits(surah.ayahCount);
+              return Container(
+                margin: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+                padding: const EdgeInsets.fromLTRB(12, 7, 12, 9),
+                decoration: BoxDecoration(
+                  color: appearance.palette.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: appearance.palette.divider),
+                ),
+                child: Column(
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Icon(Icons.menu_book_rounded, color: appearance.palette.accent),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                surah.nameAr,
+                                style: TextStyle(
+                                  fontFamily: appearance.font.family,
+                                  fontFamilyFallback: kQuranFallback,
+                                  color: appearance.palette.text,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                line,
+                                style: TextStyle(
+                                  color: appearance.palette.dim,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: Localizations.localeOf(context).languageCode == 'ar'
+                              ? 'السابق'
+                              : 'Previous',
+                          onPressed: () {
+                            if (_mode == QuranReaderMode.pages) {
+                              if (_currentPage > 1) {
+                                _pageController?.previousPage(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOut,
+                                );
+                              }
+                            } else if (_currentSurah > 1) {
+                              _scrollController?.jumpTo(0);
+                              setState(() {
+                                _currentSurah--;
+                                _currentAyah = 1;
+                              });
+                            }
+                          },
+                          icon: Icon(Icons.chevron_left, color: appearance.palette.accent),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: Localizations.localeOf(context).languageCode == 'ar'
+                              ? 'التالي'
+                              : 'Next',
+                          onPressed: () {
+                            if (_mode == QuranReaderMode.pages) {
+                              if (_currentPage < index.pageCount) {
+                                _pageController?.nextPage(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOut,
+                                );
+                              }
+                            } else if (_currentSurah < 114) {
+                              _scrollController?.jumpTo(0);
+                              setState(() {
+                                _currentSurah++;
+                                _currentAyah = 1;
+                              });
+                            }
+                          },
+                          icon: Icon(Icons.chevron_right, color: appearance.palette.accent),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 4,
+                        color: appearance.palette.accent,
+                        backgroundColor: appearance.palette.divider,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          Expanded(
+            child: _mode == QuranReaderMode.pages
+                ? _buildPagesMode(
+                    text, index, appearance, marker, numbering, similarIds)
+                : _buildSurahMode(
+                    text, index, appearance, marker, numbering, similarIds),
+          ),
+        ],
+      ),
     );
   }
 
@@ -418,8 +539,8 @@ class _MushafPage extends StatelessWidget {
               margin: EdgeInsets.fromLTRB(side, 10, side, 22),
               decoration: BoxDecoration(
                 color: palette.surface,
-                border: Border.all(color: palette.divider, width: 1.2),
-                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: palette.accent.withOpacity(0.40), width: 1.5),
+                borderRadius: BorderRadius.circular(24),
                 boxShadow: <BoxShadow>[
                   BoxShadow(
                     color: palette.text.withOpacity(0.06),
@@ -443,6 +564,21 @@ class _MushafPage extends StatelessWidget {
                         pageLabel: l10n.page,
                         juzLabel: l10n.juz,
                       ),
+                      const SizedBox(height: 10),
+                      Center(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: <Widget>[
+                            Container(width: 34, height: 1, color: palette.divider),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 9),
+                              child: Icon(Icons.auto_awesome, size: 15, color: palette.accent),
+                            ),
+                            Container(width: 34, height: 1, color: palette.divider),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       if (refs.isNotEmpty && refs.first.ayah == 1 &&
                           refs.first.surah != 1 && refs.first.surah != 9)
                         Padding(
