@@ -446,12 +446,24 @@ gradle = once(
     gradle,
     "    buildTypes {",
     """    signingConfigs {
+        // Stable cached sideload key: never depend on an ephemeral runner debug key.
         if (System.getenv("ANDROID_UPLOAD_KEYSTORE_PATH")) {
             release {
                 storeFile file(System.getenv("ANDROID_UPLOAD_KEYSTORE_PATH"))
                 storePassword System.getenv("ANDROID_UPLOAD_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_UPLOAD_KEY_ALIAS")
                 keyPassword System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        } else {
+            sideload {
+                storeFile file(System.getenv("ANDROID_SIDELOAD_KEYSTORE_PATH"))
+                storePassword System.getenv("ANDROID_SIDELOAD_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_SIDELOAD_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_SIDELOAD_KEY_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }
@@ -464,7 +476,7 @@ gradle = once(
     "            signingConfig = signingConfigs.debug",
     """            signingConfig = System.getenv("ANDROID_UPLOAD_KEYSTORE_PATH")
                 ? signingConfigs.release
-                : signingConfigs.debug""",
+                : signingConfigs.sideload""",
     "choose Play or CI sideload signing",
 )
 write(gradle_path, gradle)
