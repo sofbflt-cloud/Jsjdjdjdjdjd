@@ -1,5 +1,10 @@
 name: Muslim Android release build
 
+# Serialize CI builds so the stable sideload key is generated and cached once.
+concurrency:
+  group: muslim-android-release
+  cancel-in-progress: false
+
 on:
   push:
     branches: [main]
@@ -233,27 +238,33 @@ jobs:
       # Reuse one sideload signing identity across CI runs. Without this cache,
       # Android creates a new debug keystore on every ephemeral runner and the
       # next APK cannot update the previous installation.
-      - name: Restore persistent Android sideload signing key
+      - name: Restore stable Muslim sideload signing key
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: muslim-android-sideload-keystore-v1
+          path: ~/.android/muslim-sideload.keystore
+          key: muslim-android-sideload-keystore-v2
 
-      - name: Ensure Android sideload signing key exists
+      - name: Ensure stable Muslim sideload signing key exists
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.android"
-          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+          KEYSTORE="$HOME/.android/muslim-sideload.keystore"
+          if [ ! -s "$KEYSTORE" ]; then
             keytool -genkeypair -v -noprompt \
-              -keystore "$HOME/.android/debug.keystore" \
+              -keystore "$KEYSTORE" \
               -storepass android \
-              -alias androiddebugkey \
+              -alias muslim-sideload \
               -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+              -dname "CN=M Muslim Sideload,O=Muslim,C=US"
           fi
-          test -s "$HOME/.android/debug.keystore"
+          test -s "$KEYSTORE"
+          echo "ANDROID_SIDELOAD_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "ANDROID_SIDELOAD_KEYSTORE_PASSWORD=android" >> "$GITHUB_ENV"
+          echo "ANDROID_SIDELOAD_KEY_ALIAS=muslim-sideload" >> "$GITHUB_ENV"
+          echo "ANDROID_SIDELOAD_KEY_PASSWORD=android" >> "$GITHUB_ENV"
+          keytool -list -v -keystore "$KEYSTORE" -storepass android -alias muslim-sideload | grep -E 'Owner:|SHA256:'
 
       - name: Configure optional Google Play upload signing key
         shell: bash
@@ -335,9 +346,15 @@ jobs:
           test -s "$APK"
 
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature-report.txt"
+          grep -Fq "Verified using v1 scheme (JAR signing): true" "$RUNNER_TEMP/apk-signature-report.txt"
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/apk-signature-report.txt"
+          CERT_SHA256="$(sed -nE 's/.*certificate SHA-256 digest: ([[:xdigit:]]+).*/\\1/p' "$RUNNER_TEMP/apk-signature-report.txt" | head -n 1)"
+          test -n "$CERT_SHA256"
+          echo "APK_SIGNING_CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
           "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
           "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "targetSdkVersion:'36'"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "sdkVersion:'23'"
 
           python3 - <<'PY'
           from pathlib import Path
@@ -378,6 +395,10 @@ jobs:
           Flutter channel: stable
           Version: 1.1.0+${GITHUB_RUN_NUMBER}
           Signing: ${SIGNING_MODE}
+          Signing certificate SHA-256: ${APK_SIGNING_CERT_SHA256}
+          APK signature schemes: V1 + V2
+          Minimum Android API: 23
+          Target Android API: 36
           Build: release mode
           EOF
 
