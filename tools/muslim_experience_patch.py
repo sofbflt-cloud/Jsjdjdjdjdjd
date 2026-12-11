@@ -417,7 +417,7 @@ class _TasbihBeadsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double bead = (size.width / 17).clamp(22.0, 35.0);
+    final double bead = (size.width / 17).clamp(22.0, 35.0).toDouble();
     final double y0 = size.height * 0.50;
     for (int i = 0; i < 11; i++) {
       final double t = i / 10;
