@@ -624,9 +624,9 @@ s = read(p)
 if 'android.permission.USE_FULL_SCREEN_INTENT' not in s:
     s = once(
         s,
-        '    <application\\n',
-        '    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />\\n'
-        '    <application\\n',
+        '    <application\n',
+        '    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />\n'
+        '    <application\n',
         "full screen intent manifest",
     )
 if 'android.permission.SYSTEM_ALERT_WINDOW' not in s:
@@ -642,19 +642,19 @@ if 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' not in s:
     s = once(
         s,
         '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
-        '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\\n'
-        '    <!-- User-approved exemption request for reliable scheduled prayer alerts. -->\\n'
+        '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
+        '    <!-- User-approved exemption request for reliable scheduled prayer alerts. -->\n'
         '    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />',
         "battery optimization request permission",
     )
 s = re.sub(r'android:label="[^"]+"', 'android:label="م | مسلم"', s, count=1)
-activity_anchor = '        <activity\\n            android:name=".MainActivity"\\n'
+activity_anchor = '        <activity\n            android:name=".MainActivity"\n'
 if 'android:showWhenLocked="true"' not in s:
     s = once(
         s,
         activity_anchor,
-        activity_anchor + '            android:showWhenLocked="true"\\n'
-        '            android:turnScreenOn="true"\\n',
+        activity_anchor + '            android:showWhenLocked="true"\n'
+        '            android:turnScreenOn="true"\n',
         "show adhan screen over lock screen",
     )
 write(p, s)
