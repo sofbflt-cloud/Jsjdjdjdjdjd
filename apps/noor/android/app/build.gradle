@@ -40,12 +40,24 @@ android {
     }
 
     signingConfigs {
+        // Stable cached sideload key: never depend on an ephemeral runner debug key.
         if (System.getenv("ANDROID_UPLOAD_KEYSTORE_PATH")) {
             release {
                 storeFile file(System.getenv("ANDROID_UPLOAD_KEYSTORE_PATH"))
                 storePassword System.getenv("ANDROID_UPLOAD_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_UPLOAD_KEY_ALIAS")
                 keyPassword System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        } else {
+            sideload {
+                storeFile file(System.getenv("ANDROID_SIDELOAD_KEYSTORE_PATH"))
+                storePassword System.getenv("ANDROID_SIDELOAD_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_SIDELOAD_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_SIDELOAD_KEY_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }
@@ -56,7 +68,7 @@ android {
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = System.getenv("ANDROID_UPLOAD_KEYSTORE_PATH")
                 ? signingConfigs.release
-                : signingConfigs.debug
+                : signingConfigs.sideload
             // Shrinking is what made flutter_local_notifications' Gson cache fail
             // with "Missing type parameter"; the keep rules below plus this flag
             // keep the plugin's reflection intact (see proguard-rules.pro).
