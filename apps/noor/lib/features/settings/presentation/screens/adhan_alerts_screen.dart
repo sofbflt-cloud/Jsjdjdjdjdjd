@@ -25,6 +25,19 @@ import 'package:awan/l10n/app_localizations.dart';
 /// when the ringer goes quiet around it. Everything here re-arms the schedule on
 /// save, so a change is real rather than a stored wish.
 class AdhanAlertsScreen extends ConsumerWidget {
+  static const MethodChannel _specialAccess = MethodChannel('muslim/prayer_focus');
+
+  Future<void> _openSpecialAccess(BuildContext context, String method) async {
+    try {
+      await _specialAccess.invokeMethod<bool>(method);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر فتح إعداد النظام على هذا الجهاز.')),
+        );
+      }
+    }
+  }
   const AdhanAlertsScreen({super.key});
 
   @override
@@ -96,6 +109,43 @@ class AdhanAlertsScreen extends ConsumerWidget {
             label: Text(l10n.fullScreenPermission),
           ),
           const SizedBox(height: 12),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: <Widget>[
+                ListTile(
+                  leading: const Icon(Icons.layers_outlined),
+                  title: const Text('الظهور فوق التطبيقات'),
+                  subtitle: const Text('إذن اختياري لنوافذ التطبيق العائمة. تنبيه الأذان بملء الشاشة لا يعتمد عليه.'),
+                  trailing: TextButton(
+                    onPressed: () => _openSpecialAccess(context, 'requestOverlayPermission'),
+                    child: const Text('فتح الإعداد'),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.battery_saver_outlined),
+                  title: const Text('استثناء تحسين البطارية'),
+                  subtitle: const Text('اختياري لتحسين موثوقية التنبيهات على بعض الأجهزة. سيطلب Android موافقتك، وقد تتطلب Google Play مبرراً لهذه الصلاحية.'),
+                  trailing: TextButton(
+                    onPressed: () => _openSpecialAccess(context, 'requestBatteryOptimizationExemption'),
+                    child: const Text('طلب الاستثناء'),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.do_not_disturb_on_outlined),
+                  title: const Text('السماح بإدارة عدم الإزعاج'),
+                  subtitle: const Text('مطلوب فقط عند تشغيل الكتم التلقائي حول الصلاة.'),
+                  trailing: TextButton(
+                    onPressed: () => _openSpecialAccess(context, 'requestDndAccess'),
+                    child: const Text('فتح الإعداد'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           for (final PrayerName prayer in PrayerName.obligatory)
             _PrayerAlertCard(
               prayer: prayer,

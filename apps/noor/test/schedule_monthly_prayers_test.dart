@@ -74,8 +74,8 @@ void main() {
         adhanText: _text,
       );
 
-      expect(armed, 150, reason: '5 prayers × 30 days');
-      expect(scheduler.items.length, 150);
+      expect(armed, 300, reason: '5 adhans + 5 focus follow-ups × 30 days');
+      expect(scheduler.items.length, 300);
       expect(scheduler.cancelCalls, 0, reason: 'a fresh plan replaces, not cancels');
       expect(scheduler.channelName, 'Adhan');
       // The default setting is the phone's own alarm tone, and it is audible.
@@ -83,11 +83,13 @@ void main() {
       expect(scheduler.vibrate, isTrue);
 
       // Deterministic ids: a later run can cancel exactly this set.
-      expect(scheduler.items.map((ScheduledAdhan i) => i.id).toSet().length, 150);
+      expect(scheduler.items.map((ScheduledAdhan i) => i.id).toSet().length, 300);
 
       // Five per calendar day, for 30 distinct days.
       final Map<String, int> perDay = <String, int>{};
-      for (final ScheduledAdhan item in scheduler.items) {
+      for (final ScheduledAdhan item in scheduler.items.where(
+        (ScheduledAdhan item) => !(item.payload?.startsWith('prayer-followup:') ?? false),
+      )) {
         perDay.update(_day(item.at), (int v) => v + 1, ifAbsent: () => 1);
       }
       expect(perDay.length, 30);
@@ -137,7 +139,7 @@ void main() {
 
       expect(
         armed,
-        150 + fridays,
+        300 + fridays,
         reason: '150 adhans + one Jumu\'ah warning a week',
       );
       final List<ScheduledAdhan> reminders = scheduler.items
@@ -192,7 +194,7 @@ void main() {
         adhanText: _text,
       );
 
-      expect(armed, 120, reason: '4 prayers × 30 days');
+      expect(armed, 240, reason: '4 adhans + 4 focus follow-ups × 30 days');
       expect(
         scheduler.items.any((ScheduledAdhan i) => i.title == 'fajr'),
         isFalse,

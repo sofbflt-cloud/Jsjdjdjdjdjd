@@ -111,7 +111,8 @@ object AdhanAlarm {
     fun cancelFollowUpForPrayer(context: Context, adhanPayload: String) {
         val parts = adhanPayload.split(":")
         if (parts.size < 2) return
-        val prefix = "prayer-followup:" + parts[1] + ":"
+        val datePrefix = parts[2].take(10)
+        val prefix = "prayer-followup:" + parts[1] + ":" + datePrefix
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val plan = readPlan(context)
         val kept = JSONArray()

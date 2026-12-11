@@ -125,7 +125,7 @@ class ScheduleMonthlyPrayers {
             title: text.title,
             body: text.body,
             payload: 'prayer-followup:' + prayer.key + ':' + date.toIso8601String(),
-            isReminder: true,
+            isReminder: false,
             playsSound: false,
             alertMode: AdhanAlertMode.quiet,
           ));
