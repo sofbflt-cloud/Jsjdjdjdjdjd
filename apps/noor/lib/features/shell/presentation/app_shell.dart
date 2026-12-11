@@ -92,8 +92,8 @@ class _AppShellState extends ConsumerState<AppShell>
           final bool? open = await showDialog<bool>(
             context: context,
             builder: (BuildContext dialogContext) => AlertDialog(
-              title: Text(context.l10n.displayOverApps),
-              content: Text(context.l10n.displayOverAppsDesc),
+              title: Text(context.l10n.overlayPermission),
+              content: Text(context.l10n.overlayPermissionHint),
               actions: <Widget>[
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext, false),
@@ -118,8 +118,8 @@ class _AppShellState extends ConsumerState<AppShell>
           final bool? open = await showDialog<bool>(
             context: context,
             builder: (BuildContext dialogContext) => AlertDialog(
-              title: Text(context.l10n.batteryOptimization),
-              content: Text(context.l10n.batteryOptimizationDesc),
+              title: Text(context.l10n.batteryExemption),
+              content: Text(context.l10n.batteryExemptionHint),
               actions: <Widget>[
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext, false),
