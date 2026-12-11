@@ -767,16 +767,30 @@ tasbih = once(
     "    super.initState();\n"
     "    _beadMotion = AnimationController(\n"
     "      vsync: this,\n"
-    "      duration: const Duration(milliseconds: 1800),\n"
-    "    )..repeat();\n"
+    "      duration: const Duration(milliseconds: 360),\n"
+    "    );\n"
     "    unawaited(_load());\n"
     "  }\n\n"
     "  @override\n"
     "  void dispose() {\n"
     "    _beadMotion.dispose();\n"
     "    super.dispose();\n"
+    "  }\n\n"
+    "  void _animateBeads() {\n"
+    "    unawaited(_beadMotion.forward(from: 0).then((_) {\n"
+    "      if (mounted) _beadMotion.reverse();\n"
+    "    }));\n"
     "  }\n",
     "tasbih animation lifecycle",
+)
+tasbih = once(
+    tasbih,
+    "    HapticFeedback.selectionClick();\n"
+    "    setState(() {",
+    "    HapticFeedback.selectionClick();\n"
+    "    _animateBeads();\n"
+    "    setState(() {",
+    "animate beads on every tap",
 )
 tasbih = once(
     tasbih,
@@ -1177,7 +1191,7 @@ write(quran_path, quran)
 assert "startLockTask()" not in read(native_path)
 assert "stopLockTask()" not in read(native_path)
 assert "startPin" not in read(focus_path)
-assert "_beadMotion.repeat()" in read(tasbih_path)
+assert "_animateBeads();" in read(tasbih_path)
 assert "phase: _beadMotion.value" in read(tasbih_path)
 assert "formatClock(today.timeOf(prayer)" in read(adjust_path)
 assert "class _PrayerTimeTile" in read(month_path)
