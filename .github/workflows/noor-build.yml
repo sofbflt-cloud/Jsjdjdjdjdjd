@@ -153,6 +153,10 @@ jobs:
           git add apps/noor
           if ! git diff --cached --quiet; then
             git commit -m "Add complete NOOR Flutter app and bundled source projects"
+            # README or other repo metadata may have landed while the large source
+            # archives were downloading. Rebase this generated commit before push.
+            git fetch origin main
+            git rebase origin/main
             git push origin "HEAD:main"
           fi
 
