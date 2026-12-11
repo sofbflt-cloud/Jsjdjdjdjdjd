@@ -562,7 +562,7 @@ class AboutScreen extends StatelessWidget {
               children: <Widget>[
                 ListTile(
                   leading: const Icon(Icons.send_outlined),
-                  title: Text(l10n.developer),
+                  title: const Text('محمد'),
                   subtitle: const Text('@mouhamed_ma', textDirection: TextDirection.ltr),
                   trailing: const Icon(Icons.open_in_new),
                   onTap: () => launchUrl(
