@@ -638,6 +638,15 @@ if 'android.permission.SYSTEM_ALERT_WINDOW' not in s:
         '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
         "overlay permission manifest",
     )
+if 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' not in s:
+    s = once(
+        s,
+        '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+        '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\\n'
+        '    <!-- User-approved exemption request for reliable scheduled prayer alerts. -->\\n'
+        '    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />',
+        "battery optimization request permission",
+    )
 s = re.sub(r'android:label="[^"]+"', 'android:label="م | مسلم"', s, count=1)
 activity_anchor = '        <activity\\n            android:name=".MainActivity"\\n'
 if 'android:showWhenLocked="true"' not in s:
@@ -689,7 +698,7 @@ branches = """                    "overlayAllowed" -> {
                     }
                     "openBatteryOptimizationSettings" -> {
                         try {
-                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {\n                                data = android.net.Uri.parse("package:$packageName")\n                            })
                             result.success(true)
                         } catch (_: Exception) {
                             result.success(false)
