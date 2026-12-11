@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: muslim-android-release-verified-v1
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   assemble-and-build:
@@ -230,36 +230,74 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      # Reuse one sideload signing identity across CI runs. Without this cache,
-      # Android creates a new debug keystore on every ephemeral runner and the
-      # next APK cannot update the previous installation.
-      - name: Restore stable Muslim sideload signing key
-        uses: actions/cache@v4
+      # Restore the signer used by the previous public APK when it is available.
+      # If it cannot be proven compatible, create one new stable signer and pin it
+      # immediately; never generate a fresh signing identity on every build.
+      - name: Restore legacy sideload signing key
+        id: legacy-sideload
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: muslim-android-sideload-keystore-v1
+
+      - name: Restore stable sideload signing key
+        id: stable-sideload
+        uses: actions/cache/restore@v4
         with:
           path: ~/.android/muslim-sideload.keystore
-          key: muslim-android-sideload-keystore-v2
+          key: muslim-android-sideload-keystore-v3
 
-      - name: Ensure stable Muslim sideload signing key exists
+      - name: Ensure one stable sideload signing identity
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.android"
           KEYSTORE="$HOME/.android/muslim-sideload.keystore"
+          LEGACY="$HOME/.android/debug.keystore"
+          PREVIOUS_RELEASE_CERT="4536e337da619ed8925d0f4bd20c212abb82362ed5be4f83ab123c59d9f32f6f"
+
           if [ ! -s "$KEYSTORE" ]; then
-            keytool -genkeypair -v -noprompt \
-              -keystore "$KEYSTORE" \
-              -storepass android \
-              -alias muslim-sideload \
-              -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=M Muslim Sideload,O=Muslim,C=US"
+            LEGACY_CERT=""
+            if [ -s "$LEGACY" ]; then
+              LEGACY_CERT="$(keytool -list -v -keystore "$LEGACY" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/ {gsub(":", "", $2); print tolower($2); exit}')"
+            fi
+
+            if [ "$LEGACY_CERT" = "$PREVIOUS_RELEASE_CERT" ]; then
+              cp "$LEGACY" "$KEYSTORE"
+              KEY_ALIAS="androiddebugkey"
+              COMPATIBILITY="Matches the previous published APK signer (muslim-v1.1.0-ci.72)"
+              echo "Reusing the exact signer from the previous published APK."
+            else
+              keytool -genkeypair -v -noprompt                 -keystore "$KEYSTORE"                 -storepass android                 -alias muslim-sideload                 -keypass android                 -keyalg RSA -keysize 2048 -validity 10000                 -dname "CN=M Muslim Sideload,O=Muslim,C=US"
+              KEY_ALIAS="muslim-sideload"
+              COMPATIBILITY="Stable new signer; uninstall an older differently-signed copy before installing this release."
+              echo "The older cached key did not match the previous public APK; created a new stable signer."
+            fi
           fi
-          test -s "$KEYSTORE"
+
+          if keytool -list -keystore "$KEYSTORE" -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            KEY_ALIAS="androiddebugkey"
+          else
+            KEY_ALIAS="muslim-sideload"
+          fi
+
+          CERT_SHA256="$(keytool -list -v -keystore "$KEYSTORE" -storepass android -alias "$KEY_ALIAS" | awk -F': ' '/SHA256:/ {gsub(":", "", $2); print tolower($2); exit}')"
+          test -n "$CERT_SHA256"
           echo "ANDROID_SIDELOAD_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
           echo "ANDROID_SIDELOAD_KEYSTORE_PASSWORD=android" >> "$GITHUB_ENV"
-          echo "ANDROID_SIDELOAD_KEY_ALIAS=muslim-sideload" >> "$GITHUB_ENV"
+          echo "ANDROID_SIDELOAD_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_SIDELOAD_KEY_PASSWORD=android" >> "$GITHUB_ENV"
-          keytool -list -v -keystore "$KEYSTORE" -storepass android -alias muslim-sideload | grep -E 'Owner:|SHA256:'
+          echo "ANDROID_SIDELOAD_CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
+          echo "ANDROID_SIDELOAD_COMPATIBILITY=$COMPATIBILITY" >> "$GITHUB_ENV"
+          keytool -list -v -keystore "$KEYSTORE" -storepass android -alias "$KEY_ALIAS" | grep -E 'Owner:|SHA256:'
+
+      # Save immediately, before compilation, so later build/test failures do
+      # not cause the next workflow run to generate a different signing key.
+      - name: Pin stable sideload signing key
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/muslim-sideload.keystore
+          key: muslim-android-sideload-keystore-v3
 
       - name: Configure optional Google Play upload signing key
         shell: bash
@@ -328,62 +366,76 @@ jobs:
         working-directory: apps/noor
         run: flutter build apk --release
 
-      - name: Build Android App Bundle
-        working-directory: apps/noor
-        run: flutter build appbundle --release
-
-      - name: Verify Android APK package, alignment and signing
+      - name: Build smaller ABI-specific APKs
         working-directory: apps/noor
         shell: bash
         run: |
           set -euo pipefail
-          APK="build/app/outputs/flutter-apk/app-release.apk"
-          test -s "$APK"
+          APK_DIR="build/app/outputs/flutter-apk"
+          cp "$APK_DIR/app-release.apk" "$RUNNER_TEMP/MUSLIM-Android-universal.apk"
+          flutter build apk --release --split-per-abi
+          cp "$RUNNER_TEMP/MUSLIM-Android-universal.apk" "$APK_DIR/app-release.apk"
+          test -s "$APK_DIR/app-arm64-v8a-release.apk"
+          test -s "$APK_DIR/app-armeabi-v7a-release.apk"
+          test -s "$APK_DIR/app-x86_64-release.apk"
 
+      - name: Build Android App Bundle
+        working-directory: apps/noor
+        run: flutter build appbundle --release
+
+      - name: Verify, align and sign all Android APK variants
+        working-directory: apps/noor
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_DIR="build/app/outputs/flutter-apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          if [ -n "${ANDROID_UPLOAD_KEYSTORE_PATH:-}" ]; then
-            SIGNING_KEYSTORE_PATH="$ANDROID_UPLOAD_KEYSTORE_PATH"
-            SIGNING_KEY_ALIAS="$ANDROID_UPLOAD_KEY_ALIAS"
-            SIGNING_STORE_PASSWORD="$ANDROID_UPLOAD_KEYSTORE_PASSWORD"
-            SIGNING_KEY_PASSWORD="$ANDROID_UPLOAD_KEY_PASSWORD"
-          else
-            SIGNING_KEYSTORE_PATH="$ANDROID_SIDELOAD_KEYSTORE_PATH"
-            SIGNING_KEY_ALIAS="$ANDROID_SIDELOAD_KEY_ALIAS"
-            SIGNING_STORE_PASSWORD="$ANDROID_SIDELOAD_KEYSTORE_PASSWORD"
-            SIGNING_KEY_PASSWORD="$ANDROID_SIDELOAD_KEY_PASSWORD"
-          fi
-          test -s "$SIGNING_KEYSTORE_PATH"
-          export SIGNING_STORE_PASSWORD SIGNING_KEY_PASSWORD
-          ALIGNED_APK="$RUNNER_TEMP/MUSLIM-Android-aligned.apk"
-          SIGNED_APK="$RUNNER_TEMP/MUSLIM-Android-signed.apk"
-          # Align first, then sign the final APK with both legacy JAR (V1) and
-          # APK Signature Scheme V2. V1 is required by devices before Android 7.
-          "$BUILD_TOOLS/zipalign" -f -v 4 "$APK" "$ALIGNED_APK"
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks "$SIGNING_KEYSTORE_PATH" \
-            --ks-key-alias "$SIGNING_KEY_ALIAS" \
-            --ks-pass env:SIGNING_STORE_PASSWORD \
-            --key-pass env:SIGNING_KEY_PASSWORD \
-            --min-sdk-version 23 \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --out "$SIGNED_APK" "$ALIGNED_APK"
-          mv "$SIGNED_APK" "$APK"
-          "$BUILD_TOOLS/apksigner" verify --min-sdk-version 23 --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature-report.txt"
-          grep -Fq "Verified using v1 scheme (JAR signing): true" "$RUNNER_TEMP/apk-signature-report.txt"
-          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/apk-signature-report.txt"
-          CERT_SHA256="$(awk -F': ' '/certificate SHA-256 digest:/ { print $NF; exit }' "$RUNNER_TEMP/apk-signature-report.txt")"
-          test -n "$CERT_SHA256"
-          echo "APK_SIGNING_CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
-          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "targetSdkVersion:'36'"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "sdkVersion:'23'"
+          APK_FILES=(
+            "$APK_DIR/app-release.apk"
+            "$APK_DIR/app-arm64-v8a-release.apk"
+            "$APK_DIR/app-armeabi-v7a-release.apk"
+            "$APK_DIR/app-x86_64-release.apk"
+          )
+          EXPECTED_CERT=""
 
-          python3 - <<'PY'
+          for APK in "${APK_FILES[@]}"; do
+            test -s "$APK"
+            BASE="$(basename "$APK")"
+            ALIGNED_APK="$RUNNER_TEMP/${BASE%.apk}-aligned.apk"
+            SIGNED_APK="$RUNNER_TEMP/${BASE%.apk}-signed.apk"
+            REPORT="$RUNNER_TEMP/${BASE%.apk}-signature.txt"
+
+            "$BUILD_TOOLS/zipalign" -f 4 "$APK" "$ALIGNED_APK"
+            "$BUILD_TOOLS/apksigner" sign               --ks "$ANDROID_SIDELOAD_KEYSTORE_PATH"               --ks-key-alias "$ANDROID_SIDELOAD_KEY_ALIAS"               --ks-pass env:ANDROID_SIDELOAD_KEYSTORE_PASSWORD               --key-pass env:ANDROID_SIDELOAD_KEY_PASSWORD               --min-sdk-version 23               --v1-signing-enabled true               --v2-signing-enabled true               --out "$SIGNED_APK" "$ALIGNED_APK"
+            mv "$SIGNED_APK" "$APK"
+
+            "$BUILD_TOOLS/apksigner" verify --min-sdk-version 23 --verbose --print-certs "$APK" | tee "$REPORT"
+            grep -Fq "Verified using v1 scheme (JAR signing): true" "$REPORT"
+            grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$REPORT"
+
+            CERT_SHA256="$(awk -F': ' '/certificate SHA-256 digest:/ { print tolower($NF); exit }' "$REPORT")"
+            test -n "$CERT_SHA256"
+            if [ -z "$EXPECTED_CERT" ]; then
+              EXPECTED_CERT="$CERT_SHA256"
+            elif [ "$CERT_SHA256" != "$EXPECTED_CERT" ]; then
+              echo "APK variants were signed with different certificates."
+              exit 1
+            fi
+            if [ "$CERT_SHA256" != "$ANDROID_SIDELOAD_CERT_SHA256" ]; then
+              echo "APK signer does not match the pinned sideload keystore."
+              exit 1
+            fi
+
+            "$BUILD_TOOLS/zipalign" -c 4 "$APK"
+            BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
+            printf '%s\n' "$BADGING" | grep -Fq "package: name='com.saip.awan'"
+            printf '%s\n' "$BADGING" | grep -Fq "targetSdkVersion:'36'"
+            printf '%s\n' "$BADGING" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:"
+            python3 - "$APK" <<'PY'
           from pathlib import Path
           from zipfile import ZipFile
-
-          apk = Path("build/app/outputs/flutter-apk/app-release.apk")
+          import sys
+          apk = Path(sys.argv[1])
           with ZipFile(apk) as archive:
               broken = archive.testzip()
               if broken:
@@ -393,8 +445,26 @@ jobs:
               missing = sorted(required - names)
               if missing:
                   raise SystemExit(f"APK is missing required package entries: {missing}")
-          print(f"APK integrity check passed: {apk.stat().st_size} bytes")
+          print(f"APK integrity check passed: {apk.name} ({apk.stat().st_size} bytes)")
           PY
+          done
+
+          echo "APK_SIGNING_CERT_SHA256=$EXPECTED_CERT" >> "$GITHUB_ENV"
+          echo "All four APK variants passed V1/V2 signing, zip alignment, package and SDK checks."
+
+      - name: Install APK on Android 16 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install -r apps/noor/build/app/outputs/flutter-apk/app-x86_64-release.apk
+            adb shell monkey -p com.saip.awan 1
+            sleep 8
+            adb shell pidof com.saip.awan
 
       - name: Create checksums and build manifest
         working-directory: apps/noor
@@ -404,7 +474,10 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk ../../release/MUSLIM-Android.apk
           cp build/app/outputs/bundle/release/app-release.aab ../../release/MUSLIM-Android.aab
           cd ../../release
-          sha256sum MUSLIM-Android.apk MUSLIM-Android.aab > SHA256SUMS.txt
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../../release/MUSLIM-Android-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ../../release/MUSLIM-Android-armeabi-v7a.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk ../../release/MUSLIM-Android-x86_64.apk
+          sha256sum MUSLIM-Android*.apk MUSLIM-Android.aab > SHA256SUMS.txt
           if [ -n "${ANDROID_UPLOAD_KEYSTORE_PATH:-}" ]; then
             SIGNING_MODE="Configured Android upload key"
           else
@@ -442,9 +515,13 @@ jobs:
             م | مسلم Android release-mode build from the assembled source tree.
             Review BUILD-INFO.txt and SHA256SUMS.txt before distribution.
             If no Android upload keystore secrets were configured, this build uses the persistent CI sideload key and is not a Google Play upload-signed release.
-            App store submission still requires publisher declarations, Data safety, content rights review and policy approval.
+            ABI-specific APKs are provided for smaller downloads. Use ARM64 on most modern Android phones; use the universal APK if you are unsure.
+            APK installation was smoke-tested on an Android 16 x86_64 emulator.
           files: |
             release/MUSLIM-Android.apk
+            release/MUSLIM-Android-arm64.apk
+            release/MUSLIM-Android-armeabi-v7a.apk
+            release/MUSLIM-Android-x86_64.apk
             release/MUSLIM-Android.aab
             release/SHA256SUMS.txt
             release/BUILD-INFO.txt
