@@ -341,7 +341,35 @@ jobs:
           test -s "$APK"
 
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature-report.txt"
+          if [ -n "${ANDROID_UPLOAD_KEYSTORE_PATH:-}" ]; then
+            SIGNING_KEYSTORE_PATH="$ANDROID_UPLOAD_KEYSTORE_PATH"
+            SIGNING_KEY_ALIAS="$ANDROID_UPLOAD_KEY_ALIAS"
+            SIGNING_STORE_PASSWORD="$ANDROID_UPLOAD_KEYSTORE_PASSWORD"
+            SIGNING_KEY_PASSWORD="$ANDROID_UPLOAD_KEY_PASSWORD"
+          else
+            SIGNING_KEYSTORE_PATH="$ANDROID_SIDELOAD_KEYSTORE_PATH"
+            SIGNING_KEY_ALIAS="$ANDROID_SIDELOAD_KEY_ALIAS"
+            SIGNING_STORE_PASSWORD="$ANDROID_SIDELOAD_KEYSTORE_PASSWORD"
+            SIGNING_KEY_PASSWORD="$ANDROID_SIDELOAD_KEY_PASSWORD"
+          fi
+          test -s "$SIGNING_KEYSTORE_PATH"
+          export SIGNING_STORE_PASSWORD SIGNING_KEY_PASSWORD
+          ALIGNED_APK="$RUNNER_TEMP/MUSLIM-Android-aligned.apk"
+          SIGNED_APK="$RUNNER_TEMP/MUSLIM-Android-signed.apk"
+          # Align first, then sign the final APK with both legacy JAR (V1) and
+          # APK Signature Scheme V2. V1 is required by devices before Android 7.
+          "$BUILD_TOOLS/zipalign" -f -v 4 "$APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$SIGNING_KEYSTORE_PATH" \
+            --ks-key-alias "$SIGNING_KEY_ALIAS" \
+            --ks-pass env:SIGNING_STORE_PASSWORD \
+            --key-pass env:SIGNING_KEY_PASSWORD \
+            --min-sdk-version 23 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --out "$SIGNED_APK" "$ALIGNED_APK"
+          mv "$SIGNED_APK" "$APK"
+          "$BUILD_TOOLS/apksigner" verify --min-sdk-version 23 --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature-report.txt"
           grep -Fq "Verified using v1 scheme (JAR signing): true" "$RUNNER_TEMP/apk-signature-report.txt"
           grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/apk-signature-report.txt"
           CERT_SHA256="$(awk -F': ' '/certificate SHA-256 digest:/ { print $NF; exit }' "$RUNNER_TEMP/apk-signature-report.txt")"
