@@ -108,6 +108,12 @@ sound = sound[:from_wire_start] + """  static AdhanSound fromWire(String? wire) 
     return AdhanSound.adhanOne;
   }
 """ + sound[from_wire_end:]
+sound = sound.replace(
+    "  /// A stored value back to a choice. An unknown or missing value is the system\n"
+    "  /// tone, so a hand-edited preference cannot leave an alert mute.",
+    "  /// A stored value back to a choice. Missing or unknown values migrate to\n"
+    "  /// bundled Adhan 1 so the prayer alert always has an in-app recitation.",
+)
 write("lib/features/prayer_engine/domain/entities/adhan_sound.dart", sound)
 
 app_settings = read("lib/core/settings/app_settings.dart")
@@ -123,19 +129,33 @@ app_settings = once(
     "this.lockScreenAllDay = false,",
     "disable all-day lock-screen card by default",
 )
+# Every prayer alert is migrated to one of the two bundled full recitations.
+# Preserve Adhan 2; old system, mute, short-beep and missing values become Adhan 1.
 app_settings = once(
     app_settings,
     "adhanSound: adhanWire is String\n"
     "          ? AdhanSound.fromWire(adhanWire)\n"
     "          : (pick<bool>('notificationSound', true)\n"
-    "              ? AdhanSound.system\n"
-    "              : AdhanSound.silent),",
-    "adhanSound: adhanWire is String\n"
-    "          ? AdhanSound.fromWire(adhanWire)\n"
-    "          : (pick<bool>('notificationSound', true)\n"
     "              ? AdhanSound.adhanOne\n"
     "              : AdhanSound.silent),",
-    "legacy sound preference migration",
+    "adhanSound: adhanWire == AdhanSound.adhanTwo.wire\n"
+    "          ? AdhanSound.adhanTwo\n"
+    "          : AdhanSound.adhanOne,",
+    "migrate every old adhan choice to a full bundled adhan",
+)
+app_settings = once(
+    app_settings,
+    "preAdhanSound: preAdhanWire is String\n"
+    "          ? AdhanSound.fromWire(preAdhanWire)\n"
+    "          : (pick<bool>('preAdhanSound', false)\n"
+    "              ? AdhanSound.system\n"
+    "              : AdhanSound.silent),",
+    "preAdhanSound: preAdhanWire is String\n"
+    "          ? (preAdhanWire == 'system' ? AdhanSound.tanbihOne : AdhanSound.fromWire(preAdhanWire))\n"
+    "          : (pick<bool>('preAdhanSound', false)\n"
+    "              ? AdhanSound.tanbihOne\n"
+    "              : AdhanSound.silent),",
+    "migrate old system pre-alert to a short bundled reminder",
 )
 app_settings = once(
     app_settings,
@@ -252,6 +272,42 @@ if lock_helper_start >= 0:
         raise RuntimeError("Could not find next helper after lock-screen setter")
     alerts = alerts[:lock_helper_start] + alerts[lock_helper_end:]
 write("lib/features/settings/presentation/screens/adhan_alerts_screen.dart", alerts)
+
+sound_tests = read("test/adhan_sound_test.dart")
+sound_tests = once(
+    sound_tests,
+    """    test('every choice round trips through its stored value', () {
+      for (final AdhanSound sound in AdhanSound.values) {
+        expect(AdhanSound.fromWire(sound.wire), sound);
+      }
+    });""",
+    """    test('bundled choices round trip, while the old system value migrates', () {
+      for (final AdhanSound sound in AdhanSound.values) {
+        if (sound == AdhanSound.system) continue;
+        expect(AdhanSound.fromWire(sound.wire), sound);
+      }
+      expect(AdhanSound.fromWire('system'), AdhanSound.adhanOne);
+    });""",
+    "update legacy system sound round-trip test",
+)
+sound_tests = once(
+    sound_tests,
+    """    test('an unknown or missing value means the system tone, never silence', () {
+      // A hand-edited preference or a value from a newer build must not leave the
+      // adhan mute without the reader asking for that.
+      expect(AdhanSound.fromWire(null), AdhanSound.system);
+      expect(AdhanSound.fromWire(''), AdhanSound.system);
+      expect(AdhanSound.fromWire('beep'), AdhanSound.system);
+    });""",
+    """    test('a missing or unknown value migrates to bundled Adhan 1', () {
+      expect(AdhanSound.fromWire(null), AdhanSound.adhanOne);
+      expect(AdhanSound.fromWire(''), AdhanSound.adhanOne);
+      expect(AdhanSound.fromWire('beep'), AdhanSound.adhanOne);
+      expect(AdhanSound.fromWire('system'), AdhanSound.adhanOne);
+    });""",
+    "update missing sound migration test",
+)
+write("test/adhan_sound_test.dart", sound_tests)
 
 # Remove the full-screen intent from the native notification builder. The normal
 # notification content intent remains and only opens the app after a user tap.
