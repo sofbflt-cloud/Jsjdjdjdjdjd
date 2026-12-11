@@ -85,12 +85,16 @@ jobs:
 
           # The Flutter/Kotlin toolchain used by this runner needs AGP 8.5.2+.
           # AGP 8.6.1 supports compileSdk 35 and requires Gradle 8.7.
-          sed -i 's/id "com.android.application" version "8.1.0"/id "com.android.application" version "8.6.1"/' android/settings.gradle
-          sed -i 's/id "org.jetbrains.kotlin.android" version "1.8.22"/id "org.jetbrains.kotlin.android" version "2.4.0"/' android/settings.gradle
-          sed -i 's/gradle-8.3-all.zip/gradle-8.7-all.zip/' android/gradle/wrapper/gradle-wrapper.properties
-          grep -q 'com.android.application" version "8.6.1"' android/settings.gradle
-          grep -q 'org.jetbrains.kotlin.android" version "2.4.0"' android/settings.gradle
-          grep -q 'gradle-8.7-all.zip' android/gradle/wrapper/gradle-wrapper.properties
+          sed -i 's/id "com.android.application" version "8.1.0"/id "com.android.application" version "9.1.1"/' android/settings.gradle
+          sed -i 's/id "org.jetbrains.kotlin.android" version "1.8.22"/id "org.jetbrains.kotlin.android" version "2.4.10"/' android/settings.gradle
+          sed -i 's/gradle-8.3-all.zip/gradle-9.3.1-all.zip/' android/gradle/wrapper/gradle-wrapper.properties
+          # Flutter 3.50 / AGP 9 compatibility: retain legacy KGP and Android DSL
+          # until the upstream Awan plugins are migrated.
+          grep -q '^android.builtInKotlin=false$' android/gradle.properties || echo 'android.builtInKotlin=false' >> android/gradle.properties
+          grep -q '^android.newDsl=false$' android/gradle.properties || echo 'android.newDsl=false' >> android/gradle.properties
+          grep -q 'com.android.application" version "9.1.1"' android/settings.gradle
+          grep -q 'org.jetbrains.kotlin.android" version "2.4.10"' android/settings.gradle
+          grep -q 'gradle-9.3.1-all.zip' android/gradle/wrapper/gradle-wrapper.properties
 
           python3 - <<'PY'
           from pathlib import Path
