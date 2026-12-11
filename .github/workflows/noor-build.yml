@@ -214,6 +214,31 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      # Reuse one sideload signing identity across CI runs. Without this cache,
+      # Android creates a new debug keystore on every ephemeral runner and the
+      # next APK cannot update the previous installation.
+      - name: Restore persistent Android sideload signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: muslim-android-sideload-keystore-v1
+
+      - name: Ensure Android sideload signing key exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \\
+              -keystore "$HOME/.android/debug.keystore" \\
+              -storepass android \\
+              -alias androiddebugkey \\
+              -keypass android \\
+              -keyalg RSA -keysize 2048 -validity 10000 \\
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          test -s "$HOME/.android/debug.keystore"
+
       - name: Set up Flutter stable
         uses: subosito/flutter-action@v2
         with:
@@ -247,6 +272,35 @@ jobs:
       - name: Build Android App Bundle
         working-directory: apps/noor
         run: flutter build appbundle --release
+
+      - name: Verify Android APK package, alignment and signing
+        working-directory: apps/noor
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          apk = Path("build/app/outputs/flutter-apk/app-release.apk")
+          with ZipFile(apk) as archive:
+              broken = archive.testzip()
+              if broken:
+                  raise SystemExit(f"Corrupt APK entry: {broken}")
+              names = set(archive.namelist())
+              required = {"AndroidManifest.xml", "classes.dex", "resources.arsc"}
+              missing = sorted(required - names)
+              if missing:
+                  raise SystemExit(f"APK is missing required package entries: {missing}")
+          print(f"APK integrity check passed: {apk.stat().st_size} bytes")
+          PY
 
       - name: Create checksums and build manifest
         working-directory: apps/noor
