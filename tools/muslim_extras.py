@@ -621,6 +621,14 @@ write("TERMS.md", """# شروط الاستخدام — م | مسلم
 
 p = "android/app/src/main/AndroidManifest.xml"
 s = read(p)
+if 'android.permission.USE_FULL_SCREEN_INTENT' not in s:
+    s = once(
+        s,
+        '    <application\\n',
+        '    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />\\n'
+        '    <application\\n',
+        "full screen intent manifest",
+    )
 if 'android.permission.SYSTEM_ALERT_WINDOW' not in s:
     s = once(
         s,
@@ -631,6 +639,15 @@ if 'android.permission.SYSTEM_ALERT_WINDOW' not in s:
         "overlay permission manifest",
     )
 s = re.sub(r'android:label="[^"]+"', 'android:label="م | مسلم"', s, count=1)
+activity_anchor = '        <activity\\n            android:name=".MainActivity"\\n'
+if 'android:showWhenLocked="true"' not in s:
+    s = once(
+        s,
+        activity_anchor,
+        activity_anchor + '            android:showWhenLocked="true"\\n'
+        '            android:turnScreenOn="true"\\n',
+        "show adhan screen over lock screen",
+    )
 write(p, s)
 
 p = "ios/Runner/Info.plist"
@@ -766,6 +783,20 @@ helpers = """  Future<void> _openOverlayPermission(BuildContext context) async {
 s = once(s, helper_anchor, helpers + helper_anchor, "permission bridge helpers")
 write(p, s)
 
+# Follow-up reminders add one extra quiet alarm for each prayer in the eight-day horizon.
+test_path = ROOT / "test/pre_prayer_reminder_test.dart"
+if test_path.exists():
+    test_text = test_path.read_text(encoding="utf-8-sig")
+    if "expect(off.length, 40);" in test_text:
+        test_text = test_text.replace(
+            "expect(off.length, 40);",
+            "expect(off.length, 80, reason: '40 adhans plus 40 prayer-focus follow-ups');",
+            1,
+        )
+    test_path.write_text(test_text, encoding="utf-8")
+
+assert 'USE_FULL_SCREEN_INTENT' in read("android/app/src/main/AndroidManifest.xml")
+assert 'android:showWhenLocked="true"' in read("android/app/src/main/AndroidManifest.xml")
 assert 'SYSTEM_ALERT_WINDOW' in read("android/app/src/main/AndroidManifest.xml")
 assert 'ACTION_MANAGE_OVERLAY_PERMISSION' in read("android/app/src/main/kotlin/com/saip/awan/MainActivity.kt")
 assert 'ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS' in read("android/app/src/main/kotlin/com/saip/awan/MainActivity.kt")
