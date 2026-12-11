@@ -225,11 +225,8 @@ class MainActivity : FlutterActivity() {
                     "openBatteryOptimizationSettings" -> {
                         try {
                             // Open Android's general allow-list UI; do not send a direct exemption request.
-                            startActivity(
-                                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                    data = android.net.Uri.parse("package:$packageName")
-                                }
-                            )
+                            // Let the user choose Muslim from the system battery allow-list.
+                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                             result.success(true)
                         } catch (_: Exception) {
                             result.success(false)
