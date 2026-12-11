@@ -1081,7 +1081,7 @@ adhan_block = """        items.add(ScheduledAdhan(
           at: at,
           title: text.title,
           body: text.body,
-          payload: 'prayer:' + prayer.key + ':' + date.toIso8601String(),
+          payload: 'prayer:${prayer.key}:${date.toIso8601String()}',
           // Per prayer: quiet, a buzz, or a buzz with the tone.
           alertMode: settings.adhanPreferences.alertModeFor(prayer.key),
         ));
