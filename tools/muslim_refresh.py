@@ -1095,7 +1095,7 @@ follow_up = adhan_block + """
             title: text.title,
             body: text.body,
             payload: 'prayer-followup:' + prayer.key + ':' + date.toIso8601String(),
-            isReminder: true,
+            isReminder: false,
             playsSound: false,
             alertMode: AdhanAlertMode.quiet,
           ));
@@ -1350,7 +1350,8 @@ cancel_method = """
     fun cancelFollowUpForPrayer(context: Context, adhanPayload: String) {
         val parts = adhanPayload.split(":")
         if (parts.size < 2) return
-        val prefix = "prayer-followup:" + parts[1] + ":"
+        val datePrefix = parts[2].take(10)
+        val prefix = "prayer-followup:" + parts[1] + ":" + datePrefix
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val plan = readPlan(context)
         val kept = JSONArray()
@@ -1484,6 +1485,39 @@ s = once(s,
     '                        try {\n'
     '                            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)\n',
     "native clear follow-up on completion")
+write(p, s)
+
+# Keep scheduling tests explicit about the new second event while preserving the
+# original invariant: five actual prayer alarms per day, plus five follow-ups.
+p = "test/schedule_monthly_prayers_test.dart"
+s = read(p)
+s = s.replace(
+    "expect(armed, 150, reason: '5 prayers × 30 days');",
+    "expect(armed, 300, reason: '5 adhans + 5 focus follow-ups × 30 days');",
+)
+s = s.replace("expect(scheduler.items.length, 150);", "expect(scheduler.items.length, 300);")
+s = s.replace(
+    "expect(scheduler.items.map((ScheduledAdhan i) => i.id).toSet().length, 150);",
+    "expect(scheduler.items.map((ScheduledAdhan i) => i.id).toSet().length, 300);",
+)
+s = s.replace(
+    "      for (final ScheduledAdhan item in scheduler.items) {\n"
+    "        perDay.update(_day(item.at), (int v) => v + 1, ifAbsent: () => 1);\n"
+    "      }",
+    "      for (final ScheduledAdhan item in scheduler.items.where(\n"
+    "        (ScheduledAdhan item) => !(item.payload?.startsWith('prayer-followup:') ?? false),\n"
+    "      )) {\n"
+    "        perDay.update(_day(item.at), (int v) => v + 1, ifAbsent: () => 1);\n"
+    "      }",
+)
+s = s.replace(
+    "        150 + fridays,",
+    "        300 + fridays,",
+)
+s = s.replace(
+    "expect(armed, 120, reason: '4 prayers × 30 days');",
+    "expect(armed, 240, reason: '4 adhans + 4 focus follow-ups × 30 days');",
+)
 write(p, s)
 
 print("Muslim app refresh applied.")
