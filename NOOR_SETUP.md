@@ -1,16 +1,22 @@
-# NOOR build setup
+# إعداد وبناء م | مسلم
 
-The Android assembly workflow rebases generated source commits on the latest main before publishing the complete app tree. See README.md for pinned projects and release prerequisites.
+مصدر التطبيق الكامل يُجمع داخل `apps/noor` بواسطة GitHub Actions من مشاريع upstream مثبتة على commits معروفة. راجع [README.md](README.md) و[عملية الإصدار](docs/RELEASE_PROCESS.md).
 
+## بناء Android عبر CI
 
-The latest CI applies the tasbih, privacy/terms, developer contacts, special Android permission prompts, and prayer-focus scheduling updates. Overlay and battery permissions remain optional and user-controlled in Android system settings.
+1. ادفع تحديثاً إلى `main` ضمن مسارات `.github/workflows/noor-build.yml` أو `tools/**`.
+2. افتح تبويب Actions وراجع مراحل التجميع وتحليل Flutter والاختبارات وبناء APK/AAB.
+3. نزّل الملفات من GitHub Release بعد نجاح فحص توقيع APK ومحاذاته وسلامة الحزمة.
+4. راجع `BUILD-INFO.txt` و`SHA256SUMS.txt` قبل توزيع الملف.
 
-CI script corrected: optional first-run overlay and battery dialogs now use Python syntax.
+## التوقيع
 
-First-run onboarding now explains and offers the optional overlay and battery optimization permissions. Users may decline and change them later in adhan settings.
+من دون أسرار Google Play upload key يستخدم CI مفتاح sideload محفوظاً لأغراض الاختبار والتثبيت المباشر. هذا ليس توقيع نشر متجر.
 
-First-run permission prompt labels reuse the existing Arabic and English Android settings translations.
+لإعداد مفتاح رفع خاص، راجع متغيرات الأسرار في [قائمة Google Play](docs/PLAY_STORE_RELEASE_CHECKLIST.md). لا ترفع ملف keystore أو كلمات مروره إلى Git.
 
-About screen displays developer name محمد and Telegram @mouhamed_ma.
+## الأذونات
 
-Android overlay uses the Activity application context; the first-run DND prompt uses the existing localized silentMode label. Battery exemption opens Android's app-specific user approval intent.
+تُطلب الأذونات التي تحتاجها وظيفة يختارها المستخدم فقط. يستخدم إصدار التوزيع العام إذن `SCHEDULE_EXACT_ALARM` عند توفر موافقة المستخدم، ولا يطلب صلاحيات تثبيت APK أو الموقع في الخلفية أو الظهور فوق التطبيقات ضمن Manifest العام.
+
+رفض أي إذن يجب أن يؤدي إلى تدهور وظيفي واضح، لا إلى انهيار التطبيق.
