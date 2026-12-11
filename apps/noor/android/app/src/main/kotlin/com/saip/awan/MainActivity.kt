@@ -200,7 +200,7 @@ class MainActivity : FlutterActivity() {
                         } else result.success(true)
                     }
                     "overlayAllowed" -> {
-                        result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity))
+                        result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity.applicationContext))
                     }
                     "openOverlaySettings" -> {
                         try {
@@ -225,7 +225,11 @@ class MainActivity : FlutterActivity() {
                     "openBatteryOptimizationSettings" -> {
                         try {
                             // Open Android's general allow-list UI; do not send a direct exemption request.
-                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            startActivity(
+                                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    data = android.net.Uri.parse("package:$packageName")
+                                }
+                            )
                             result.success(true)
                         } catch (_: Exception) {
                             result.success(false)
