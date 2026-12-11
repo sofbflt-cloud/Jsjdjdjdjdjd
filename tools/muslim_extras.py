@@ -628,16 +628,16 @@ def ensure_permission(permission: str, comment: str = "") -> None:
         return
     marker = '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
     if marker in s:
-        addition = marker + "\\n"
+        addition = marker + "\n"
         if comment:
-            addition += "    <!-- " + comment + " -->\\n"
+            addition += "    <!-- " + comment + " -->\n"
         addition += '    <uses-permission android:name="' + permission + '" />'
         s = s.replace(marker, addition, 1)
     else:
         pos = s.find("<application")
         if pos < 0:
             raise RuntimeError("Android manifest application node not found")
-        line = '    <uses-permission android:name="' + permission + '" />\\n'
+        line = '    <uses-permission android:name="' + permission + '" />\n'
         s = s[:pos] + line + s[pos:]
 
 ensure_permission(
@@ -657,8 +657,8 @@ s = re.sub(r'android:label="[^"]+"', 'android:label="م | مسلم"', s, count=1
 if 'android:showWhenLocked="true"' not in s:
     s = s.replace(
         'android:name=".MainActivity"',
-        'android:name=".MainActivity"\\n'
-        '            android:showWhenLocked="true"\\n'
+        'android:name=".MainActivity"\n'
+        '            android:showWhenLocked="true"\n'
         '            android:turnScreenOn="true"',
         1,
     )
