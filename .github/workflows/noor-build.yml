@@ -189,6 +189,8 @@ jobs:
 
       - name: Apply full Muslim adhan, notification-only lock screen, icon and prayer offsets
         run: python3 tools/muslim_audio_adjustments.py apps/noor
+      - name: Apply public release, adhan test and Quran reader improvements
+        run: python3 tools/muslim_public_release.py apps/noor
 
 
       - name: Commit the complete source tree to main
@@ -239,6 +241,24 @@ jobs:
           fi
           test -s "$HOME/.android/debug.keystore"
 
+      - name: Configure optional Google Play upload signing key
+        if: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' }}
+        shell: bash
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/android-upload-keystore.jks"
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          echo "ANDROID_UPLOAD_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "ANDROID_UPLOAD_KEYSTORE_PASSWORD=$ANDROID_UPLOAD_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_UPLOAD_KEY_ALIAS=$ANDROID_UPLOAD_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_UPLOAD_KEY_PASSWORD=$ANDROID_UPLOAD_KEY_PASSWORD" >> "$GITHUB_ENV"
+
       - name: Set up Flutter stable
         uses: subosito/flutter-action@v2
         with:
@@ -258,7 +278,7 @@ jobs:
       - name: Analyze Dart source
         working-directory: apps/noor
         run: flutter analyze
-        continue-on-error: true
+        # A public release must not ship with unresolved Dart analyzer errors.
 
       - name: Run Flutter tests
         working-directory: apps/noor
@@ -311,13 +331,20 @@ jobs:
           cp build/app/outputs/bundle/release/app-release.aab ../../release/MUSLIM-Android.aab
           cd ../../release
           sha256sum MUSLIM-Android.apk MUSLIM-Android.aab > SHA256SUMS.txt
+          if [ -n "${ANDROID_UPLOAD_KEYSTORE_PATH:-}" ]; then
+            SIGNING_MODE="Configured Android upload key"
+          else
+            SIGNING_MODE="CI sideload key; not a Google Play upload signature"
+          fi
           cat > BUILD-INFO.txt <<EOF
           Application: م | مسلم
           Repository: sofbflt-cloud/Jsjdjdjdjdjd
           Source branch: main
           Source commit: ${GITHUB_SHA}
           Flutter channel: stable
-          Build: release mode (CI signing configuration)
+          Version: 1.1.0+${GITHUB_RUN_NUMBER}
+          Signing: ${SIGNING_MODE}
+          Build: release mode
           EOF
 
       - name: Upload Android packages
@@ -331,12 +358,13 @@ jobs:
       - name: Publish GitHub Release packages
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: muslim-v1.0.0-ci.${{ github.run_number }}
+          tag_name: muslim-v1.1.0-ci.${{ github.run_number }}
           name: م | مسلم Android build ${{ github.run_number }}
           body: |
             م | مسلم Android release-mode build from the assembled source tree.
             Review BUILD-INFO.txt and SHA256SUMS.txt before distribution.
-            A Google Play upload key and API/backend credentials are not included.
+            If no Android upload keystore secrets were configured, this build uses the persistent CI sideload key and is not a Google Play upload-signed release.
+            App store submission still requires publisher declarations, Data safety, content rights review and policy approval.
           files: |
             release/MUSLIM-Android.apk
             release/MUSLIM-Android.aab
