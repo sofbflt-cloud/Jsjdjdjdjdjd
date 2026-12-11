@@ -675,4 +675,87 @@ body{margin:0;background:#faf9f5;color:#21322a;font:17px/1.9 system-ui,sans-seri
 <h2>Accounts and contact</h2><p>The current release does not require accounts or payment details. We do not sell personal data. New SDKs or services must be disclosed before release. Contact: <a href="https://t.me/mouhamed_ma">Telegram @mouhamed_ma</a>. Add publisher legal identity and durable contact details before publication.</p></section></main></body></html>""")
 write("docs/terms/index.html", """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>شروط الاستخدام | م | مسلم</title><style>body{margin:0;background:#faf9f5;color:#21322a;font:17px/1.9 system-ui,sans-serif}main{max-width:850px;margin:40px auto;padding:28px;background:#fff;border:1px solid #e4e8e2;border-radius:22px}h1,a{color:#17664e}</style></head><body><main><h1>شروط الاستخدام — م | مسلم</h1><p>آخر تحديث: 11 ديسمبر 2026</p><ol><li>باستخدام التطبيق فإنك توافق على هذه الشروط.</li><li>مواقيت الصلاة تقديرية وتعتمد على الموقع وطريقة الحساب؛ راجع المسجد أو الجهة المحلية المعتمدة.</li><li>المصحف والأذكار والأحاديث أدوات للقراءة والتذكّر وليست فتوى أو بديلاً عن أهل العلم.</li><li>وصول الإشعارات يعتمد على أذونات Android وإعدادات الطاقة والشركة المصنّعة.</li><li>احترم تراخيص النصوص والتلاوات والترجمات والكتب والخدمات الخارجية.</li><li>الروابط والخدمات الخارجية تخضع لشروط مقدميها.</li><li>يُقدّم التطبيق كما هو وقد تتغير وظائفه بسبب تحديثات النظام والخدمات الخارجية.</li></ol><p>الدعم: <a href="https://t.me/mouhamed_ma">Telegram @mouhamed_ma</a>.</p></main></body></html>""")
 
+
+# Prominent disclosure before Android calendar permission is requested.
+calendar_screen_path = "lib/features/smart_calendar/presentation/screens/smart_calendar_screen.dart"
+calendar_screen = read(calendar_screen_path)
+permission_start = calendar_screen.index("class _PermissionCardState")
+permission_end = calendar_screen.index("class _ConfigCard", permission_start)
+permission_widget = calendar_screen[permission_start:permission_end]
+permission_widget = once(
+    permission_widget,
+    """            const SizedBox(height: 12),
+            FilledButton.tonal(""",
+    """            const SizedBox(height: 10),
+            Text(
+              Localizations.localeOf(context).languageCode == 'ar'
+                  ? 'عند السماح، يقرأ التطبيق عناوين وأوقات وأوصاف أحداث التقويم في الفترة المعروضة لاكتشاف التعارضات. ويمكنه إضافة أو تحديث كتل الصلاة التي تنشئها هنا. لا يحتاج التطبيق إلى التقويم لمواقيت الصلاة الأساسية. يستخدم التطبيق تقويم Android، وقد يزامن حساب التقويم المرتبط الأحداث وفق إعداداته. يمكنك رفض الإذن ومواصلة استخدام بقية التطبيق.'
+                  : 'When allowed, the app reads calendar event titles, times and descriptions in the displayed range to detect conflicts. It can add or update prayer blocks you create here. Calendar access is not needed for basic prayer times. Android Calendar or your linked calendar account may sync these entries according to its own settings. You may decline and keep using the rest of the app.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.55,
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.tonal(""",
+    "add prominent smart-calendar permission disclosure",
+)
+calendar_screen = (
+    calendar_screen[:permission_start]
+    + permission_widget
+    + calendar_screen[permission_end:]
+)
+write(calendar_screen_path, calendar_screen)
+
+# Include calendar access in the in-app privacy document (Arabic and English).
+legal_path = "lib/features/settings/presentation/screens/legal_document_screen.dart"
+legal = read(legal_path)
+arabic_first = "    MapEntry('1. البيانات التي يستخدمها التطبيق', 'يستخدم التطبيق بيانات الموقع عند منح الإذن لحساب مواقيت الصلاة وتحديد الاتجاه، وقد يستخدم الموقع عند تفعيل ميزات مرتبطة بالمساجد أو الصمت قرب المسجد. لا يحتاج حساب مواقيت الصلاة الأساسي إلى إنشاء حساب مستخدم.'),"
+arabic_calendar = "    MapEntry('التقويم الذكي', 'عند منح إذن التقويم، يقرأ التطبيق عناوين وأوقات وأوصاف الأحداث في الفترة التي يعرضها لاكتشاف التعارضات. ويمكنه إضافة أو تحديث كتل الصلاة التي ينشئها المستخدم في التقويم. لا يحتاج حساب مواقيت الصلاة الأساسي إلى إذن التقويم. تتم القراءة والكتابة عبر موفر تقويم Android، وقد يزامن مزود حسابك هذه الأحداث وفق إعداداته. يمكنك رفض الإذن والاستمرار باستخدام بقية التطبيق.'),"
+legal = once(legal, arabic_first, arabic_first + "\n" + arabic_calendar, "add Arabic in-app calendar privacy disclosure")
+english_first = "    MapEntry('1. Data used by the app', 'The app uses location when permission is granted to calculate prayer times and direction. Location may also be used for optional mosque-related or mosque-proximity silence features. Basic prayer-time calculation does not require an account.'),"
+english_calendar = "    MapEntry('Smart calendar', 'When you grant calendar permission, the app reads event titles, times and descriptions in the displayed date range to detect conflicts. It can add or update prayer blocks created by the user. Basic prayer-time calculation does not need calendar access. Reading and writing use the Android Calendar provider; your connected calendar account may sync entries according to its settings. You can decline permission and continue using the rest of the app.'),"
+legal = once(legal, english_first, english_first + "\n" + english_calendar, "add English in-app calendar privacy disclosure")
+
+legal = legal.replace(
+    "صلاحيات الإشعارات والظهور فوق التطبيقات وعدم تحسين البطارية اختيارية ويقرر المستخدم منحها من إعدادات Android.",
+    "لا يطلب إصدار التوزيع العام صلاحية الظهور فوق التطبيقات أو استثناء تحسين البطارية. تخضع الإشعارات والتنبيهات الدقيقة للأذونات والإعدادات التي يتحكم بها المستخدم في Android.",
+)
+legal = legal.replace(
+    "Notifications, display-over-other-apps and battery settings are optional and remain under user control.",
+    "The public distribution build does not request display-over-other-apps or battery-exemption access. Notifications and exact alarms remain subject to Android permissions and user-controlled system settings.",
+)
+write(legal_path, legal)
+
+# Update the standalone policy packaged with the app.
+privacy_markdown = read("PRIVACY.md")
+privacy_markdown = once(
+    privacy_markdown,
+    "## الصوت والميكروفون",
+    """## التقويم الذكي
+عند منح إذن التقويم، يقرأ التطبيق عناوين وأوقات وأوصاف أحداث التقويم في الفترة المعروضة لاكتشاف التعارضات. ويمكنه إضافة أو تحديث كتل الصلاة التي ينشئها المستخدم في التقويم. لا يحتاج حساب مواقيت الصلاة الأساسي إلى إذن التقويم. تتم المعالجة عبر موفر تقويم Android؛ وقد يزامن مزود حسابك الأحداث وفق إعداداته. يمكنك رفض الإذن والاستمرار باستخدام بقية التطبيق.
+
+## الصوت والميكروفون""",
+    "add calendar disclosure to packaged Markdown policy",
+)
+write("PRIVACY.md", privacy_markdown)
+
+# Update the bilingual HTML policy shipped in the app.
+nested_privacy_html = read("docs/privacy/index.html")
+nested_privacy_html = once(
+    nested_privacy_html,
+    "<h2>الصوت والميكروفون</h2>",
+    """<h2>التقويم الذكي</h2><p>عند منح إذن التقويم، يقرأ التطبيق عناوين وأوقات وأوصاف الأحداث في الفترة المعروضة لاكتشاف التعارضات. ويمكنه إضافة أو تحديث كتل الصلاة التي ينشئها المستخدم. لا يحتاج حساب مواقيت الصلاة الأساسي إلى إذن التقويم. تتم المعالجة عبر موفر تقويم Android، وقد يزامن مزود حسابك الأحداث وفق إعداداته. يمكنك رفض الإذن والاستمرار باستخدام بقية التطبيق.</p>
+<h2>الصوت والميكروفون</h2>""",
+    "add Arabic calendar section to packaged HTML policy",
+)
+nested_privacy_html = once(
+    nested_privacy_html,
+    "<h2>Microphone</h2>",
+    """<h2>Smart calendar</h2><p>When calendar permission is granted, the app reads event titles, times and descriptions in the displayed date range to detect conflicts. It can add or update prayer blocks created by the user. Basic prayer-time calculation does not require calendar access. Access uses the Android Calendar provider; your connected calendar account may sync entries according to its settings. You may decline permission and continue using the rest of the app.</p>
+<h2>Microphone</h2>""",
+    "add English calendar section to packaged HTML policy",
+)
+write("docs/privacy/index.html", nested_privacy_html)
+
 print("Applied public-distribution hardening, adhan test UI, Quran redesign and policy pages.")
