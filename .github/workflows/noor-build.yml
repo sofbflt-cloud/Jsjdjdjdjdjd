@@ -7,6 +7,7 @@ on:
       - '.github/workflows/noor-build.yml'
       - 'NOOR_SETUP.md'
       - 'tools/muslim_refresh.py'
+      - 'tools/muslim_experience_patch.py'
   workflow_dispatch:
 
 permissions:
@@ -182,6 +183,9 @@ jobs:
 
       - name: Apply Muslim product, prayer focus, Quran and notification changes
         run: python3 tools/muslim_refresh.py apps/noor
+
+      - name: Apply tasbih, legal pages and special Android permission changes
+        run: python3 tools/muslim_experience_patch.py apps/noor
 
       - name: Commit the complete source tree to main
         shell: bash
