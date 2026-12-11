@@ -856,6 +856,7 @@ permission_prompts = """      try {
       } catch (_) {}
 """
 s = once(s, anchor, anchor + permission_prompts, "first-run optional overlay and battery prompts")
+write(p, s)
 
 # Follow-up reminders add one extra quiet alarm for each prayer in the eight-day horizon.
 test_path = ROOT / "test/pre_prayer_reminder_test.dart"
