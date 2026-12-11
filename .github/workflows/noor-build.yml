@@ -187,6 +187,9 @@ jobs:
       - name: Apply Tasbih, legal documents and Android permission controls
         run: python3 tools/muslim_extras.py apps/noor
 
+      - name: Apply full Muslim adhan, notification-only lock screen, icon and prayer offsets
+        run: python3 tools/muslim_audio_adjustments.py apps/noor
+
 
       - name: Commit the complete source tree to main
         shell: bash
