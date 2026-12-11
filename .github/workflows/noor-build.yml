@@ -7,6 +7,7 @@ on:
       - '.github/workflows/noor-build.yml'
       - 'NOOR_SETUP.md'
       - 'tools/muslim_refresh.py'
+      - 'tools/muslim_extra.py'
       - 'tools/muslim_experience_patch.py'
   workflow_dispatch:
 
@@ -187,6 +188,9 @@ jobs:
       - name: Apply tasbih, legal pages and special Android permission changes
         run: python3 tools/muslim_experience_patch.py apps/noor
 
+      - name: Apply Muslim tasbeeh, legal and Android permissions
+        run: python3 tools/muslim_extra.py apps/noor
+
       - name: Commit the complete source tree to main
         shell: bash
         run: |
@@ -248,12 +252,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ../../release
-          cp build/app/outputs/flutter-apk/app-release.apk ../../release/NOOR-Android.apk
-          cp build/app/outputs/bundle/release/app-release.aab ../../release/NOOR-Android.aab
+          cp build/app/outputs/flutter-apk/app-release.apk ../../release/MUSLIM-Android.apk
+          cp build/app/outputs/bundle/release/app-release.aab ../../release/MUSLIM-Android.aab
           cd ../../release
-          sha256sum NOOR-Android.apk NOOR-Android.aab > SHA256SUMS.txt
+          sha256sum MUSLIM-Android.apk MUSLIM-Android.aab > SHA256SUMS.txt
           cat > BUILD-INFO.txt <<EOF
-          Application: NOOR | نور
+          Application: م | مسلم
           Repository: sofbflt-cloud/Jsjdjdjdjdjd
           Source branch: main
           Source commit: ${GITHUB_SHA}
@@ -264,7 +268,7 @@ jobs:
       - name: Upload Android packages
         uses: actions/upload-artifact@v4
         with:
-          name: NOOR-Android-Release
+          name: MUSLIM-Android-Release
           path: release/*
           if-no-files-found: error
           retention-days: 30
@@ -272,15 +276,15 @@ jobs:
       - name: Publish GitHub Release packages
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: noor-v1.0.0-ci.${{ github.run_number }}
-          name: NOOR Android build ${{ github.run_number }}
+          tag_name: muslim-v1.0.0-ci.${{ github.run_number }}
+          name: م | مسلم Android build ${{ github.run_number }}
           body: |
             NOOR Android release-mode build from the assembled source tree.
             Review BUILD-INFO.txt and SHA256SUMS.txt before distribution.
             A Google Play upload key and API/backend credentials are not included.
           files: |
-            release/NOOR-Android.apk
-            release/NOOR-Android.aab
+            release/MUSLIM-Android.apk
+            release/MUSLIM-Android.aab
             release/SHA256SUMS.txt
             release/BUILD-INFO.txt
         env:
