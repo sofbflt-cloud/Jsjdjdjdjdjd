@@ -179,6 +179,9 @@ jobs:
           draw("img/logo_mark.png",True)
           PY
 
+      - name: Apply Muslim product, prayer focus, Quran and notification changes
+        run: python3 tools/muslim_refresh.py apps/noor
+
       - name: Commit the complete source tree to main
         shell: bash
         run: |
