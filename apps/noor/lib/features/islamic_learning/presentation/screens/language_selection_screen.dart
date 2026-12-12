@@ -15,7 +15,18 @@ class FirstRunLanguageGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
-    if (settings.languageSelected) return child;
+    if (!settings.languageSelected) {
+      return LanguageSelectionScreen(
+        onSelected: (String code) async {
+          final SettingsController controller =
+              ref.read(settingsControllerProvider.notifier);
+          await controller.setLocale(code);
+          await controller.setLanguageSelected(true);
+        },
+      );
+    }
+    if (!settings.adhanSetupSeen) return const FirstRunAdhanSetupScreen();
+    return child;
 
     return LanguageSelectionScreen(
       onSelected: (String code) async {
