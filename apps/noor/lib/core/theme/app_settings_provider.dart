@@ -34,7 +34,7 @@ class AppUiSettings extends Equatable {
 
   final String localeCode;
 
-  bool get isArabic => localeCode == 'ar';
+  bool get isArabic => localeCode == 'ar' || localeCode == 'ur';
   bool get isDark => themeMode == ThemeMode.dark;
 
   @override
