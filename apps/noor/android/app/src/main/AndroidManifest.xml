@@ -32,6 +32,8 @@
          explicitly when the user turns the feature on. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Optional battery exemption requested only after the user's explicit action. -->
 <!-- Optional overlay permission; Android asks the user separately. -->
 <!-- Full-screen adhan notifications require this user-visible capability on Android 14+. -->
