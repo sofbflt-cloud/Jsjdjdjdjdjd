@@ -44,6 +44,9 @@ class SettingsController extends StateNotifier<AppSettings> {
   Future<void> setAdhanSetupSeen(bool value) =>
       _commit(state.copyWith(adhanSetupSeen: value));
 
+  Future<void> setPermissionsSetupSeen(bool value) =>
+      _commit(state.copyWith(permissionsSetupSeen: value));
+
   Future<void> setEnabledPrayers(Map<String, bool> values) =>
       _commit(state.copyWith(enabledPrayers: Map<String, bool>.of(values)));
 
