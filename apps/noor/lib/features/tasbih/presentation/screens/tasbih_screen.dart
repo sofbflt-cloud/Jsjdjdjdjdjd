@@ -333,7 +333,7 @@ class _TasbihBeadsPainter extends CustomPainter {
       ..moveTo(0, baseY)
       ..quadraticBezierTo(
         size.width * 0.5,
-        baseY + curveDepth * 1.65,
+        baseY + curveDepth * 2.0,
         size.width,
         baseY,
       );
