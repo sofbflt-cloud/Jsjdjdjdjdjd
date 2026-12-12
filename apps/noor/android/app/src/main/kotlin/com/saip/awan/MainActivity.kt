@@ -26,6 +26,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import android.util.Log
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
@@ -204,6 +205,59 @@ class MainActivity : FlutterActivity() {
         }
         capturePrayerPayload(intent)
 
+        // User-facing Android permission and special-access settings.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "awan/permissions")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "notificationsAllowed" -> {
+                            result.success(NotificationManagerCompat.from(this).areNotificationsEnabled())
+                        }
+                        "fullScreenIntentAllowed" -> {
+                            val allowed = if (Build.VERSION.SDK_INT >= 34) {
+                                getSystemService(NotificationManager::class.java)
+                                    .canUseFullScreenIntent()
+                            } else true
+                            result.success(allowed)
+                        }
+                        "openNotificationSettings" -> {
+                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        }
+                        "openExactAlarmSettings" -> {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                val intent = Intent(
+                                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    android.net.Uri.parse("package:$packageName")
+                                )
+                                startActivity(intent)
+                            }
+                            result.success(true)
+                        }
+                        "openFullScreenSettings" -> {
+                            if (Build.VERSION.SDK_INT >= 34) {
+                                val intent = Intent(
+                                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                    android.net.Uri.parse("package:$packageName")
+                                )
+                                startActivity(intent)
+                            } else {
+                                startActivity(
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        android.net.Uri.parse("package:$packageName"))
+                                )
+                            }
+                            result.success(true)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (error: Exception) {
+                    result.error("permission_settings", error.message, null)
+                }
+            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LOCATION_CHANNEL)
             .setMethodCallHandler { call, result ->
