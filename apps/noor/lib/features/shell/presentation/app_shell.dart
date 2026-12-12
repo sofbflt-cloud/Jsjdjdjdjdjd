@@ -22,6 +22,7 @@ import 'package:awan/features/prayer_engine/presentation/screens/qibla_screen.da
 import 'package:awan/features/settings/presentation/screens/about_screen.dart';
 import 'package:awan/features/settings/presentation/screens/settings_screen.dart';
 import 'package:awan/features/settings/presentation/screens/first_run_adhan_setup_screen.dart';
+import 'package:awan/features/settings/presentation/screens/first_run_permissions_screen.dart';
 import 'package:awan/features/tasbih/presentation/screens/tasbih_screen.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
@@ -90,101 +91,24 @@ class _AppShellState extends ConsumerState<AppShell>
   }
 
   Future<void> _requestFirstRunPermissions() async {
-    if (ref.read(settingsProvider).onboardingSeen) return;
+    if (ref.read(settingsProvider).permissionsSetupSeen || !mounted) return;
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => const FirstRunPermissionsScreen(),
+      ),
+    );
+    if (!mounted) return;
+
+    // Resolve the location only after the user has seen the consolidated
+    // permissions page. The location is still optional and failures are benign.
     try {
+      if (!ref.read(settingsProvider).locationIsDefault) return;
       await ref.read(locationActionProvider.notifier).detect();
-    } catch (_) {}
-      try {
-        final bool overlayAllowed =
-            await _prayerFocusChannel.invokeMethod<bool>('overlayAllowed') ?? false;
-        if (!overlayAllowed && mounted) {
-          final bool? open = await showDialog<bool>(
-            context: context,
-            builder: (BuildContext dialogContext) => AlertDialog(
-              title: Text(context.l10n.overlayPermission),
-              content: Text(context.l10n.overlayPermissionHint),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: Text(context.l10n.cancel),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: Text(context.l10n.openSettings),
-                ),
-              ],
-            ),
-          );
-          if (open == true) {
-            await _prayerFocusChannel.invokeMethod<void>('openOverlaySettings');
-          }
-        }
-      } catch (_) {}
-      try {
-        final bool batteryExempt =
-            await _prayerFocusChannel.invokeMethod<bool>('batteryOptimizationExempt') ?? false;
-        if (!batteryExempt && mounted) {
-          final bool? open = await showDialog<bool>(
-            context: context,
-            builder: (BuildContext dialogContext) => AlertDialog(
-              title: Text(context.l10n.batteryExemption),
-              content: Text(context.l10n.batteryExemptionHint),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: Text(context.l10n.cancel),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: Text(context.l10n.openSettings),
-                ),
-              ],
-            ),
-          );
-          if (open == true) {
-            await _prayerFocusChannel.invokeMethod<void>('openBatteryOptimizationSettings');
-          }
-        }
-      } catch (_) {}
-    try {
-      final bool allowed = await _prayerFocusChannel.invokeMethod<bool>('fullScreenAllowed') ?? true;
-      if (!allowed && mounted) {
-        final bool? open = await showDialog<bool>(
-          context: context,
-          builder: (BuildContext dialogContext) => AlertDialog(
-            title: Text(context.l10n.fullScreenPermission),
-            content: Text(context.l10n.fullScreenPermissionDesc),
-            actions: <Widget>[
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.l10n.openSettings)),
-            ],
-          ),
-        );
-        if (open == true) await _prayerFocusChannel.invokeMethod<void>('openFullScreenSettings');
-      }
-    } catch (_) {}
-    try {
-      final audio = ref.read(audioManagerServiceProvider);
-      if (!await audio.hasPolicyAccess() && mounted) {
-        final bool? open = await showDialog<bool>(
-          context: context,
-          builder: (BuildContext dialogContext) => AlertDialog(
-            title: Text(context.l10n.silentMode),
-            content: Text(context.l10n.silentNeedsPolicy),
-            actions: <Widget>[
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.l10n.openSettings)),
-            ],
-          ),
-        );
-        if (open == true) await audio.openPolicySettings();
-      }
-    } catch (_) {}
-    try {
-      await ref.read(settingsControllerProvider.notifier).mutate(
-        (AppSettings current) => current.copyWith(onboardingSeen: true),
-      );
-    } catch (_) {}
+    } catch (_) {
+      // Prayer times continue to use the saved/manual location.
+    }
   }
 
   Future<void> _consumePendingPrayerPayload() async {
