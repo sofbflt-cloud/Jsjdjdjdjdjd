@@ -313,17 +313,27 @@ class SettingsScreen extends ConsumerWidget {
               // The per-adhan detail lives one tap away: five prayers × (how it
               // alerts you + when it goes quiet) does not belong in a column of
               // switches.
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.tune),
-                title: Text(l10n.adhanAlertPerPrayer),
-                subtitle: Text(l10n.adhanAlertHint),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AdhanAlertsScreen(),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdhanAlertsScreen(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.notifications_active_outlined),
+                  label: Text(l10n.adhanAlertPerPrayer),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(58),
+                    alignment: AlignmentDirectional.centerStart,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.adhanAlertHint,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               // The hourglass: one switch for both the system notification and
               // the floating card, so the two can never disagree.
