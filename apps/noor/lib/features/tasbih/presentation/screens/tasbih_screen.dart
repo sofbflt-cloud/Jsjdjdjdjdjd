@@ -325,7 +325,7 @@ class _TasbihBeadsPainter extends CustomPainter {
 
     final Paint stringPaint = Paint()
       ..color = color.withOpacity(0.52)
-      ..strokeWidth = (radius * 0.22).clamp(1.4, 3.2)
+      ..strokeWidth = (radius * 0.22).clamp(1.4, 3.2).toDouble()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
@@ -340,8 +340,8 @@ class _TasbihBeadsPainter extends CustomPainter {
     canvas.drawPath(stringPath, stringPaint);
 
     final int activeIndex =
-        (progress.clamp(0.0, 1.0) * _beadCount).floor().clamp(0, _beadCount - 1);
-    final double pulse = math.sin(phase * math.pi).clamp(0.0, 1.0);
+        (progress.clamp(0.0, 1.0) * _beadCount).floor().clamp(0, _beadCount - 1).toInt();
+    final double pulse = math.sin(phase * math.pi).clamp(0.0, 1.0).toDouble();
     final double activeScale = 1.0 + pulse * 0.34;
 
     for (int index = 0; index < _beadCount; index++) {
