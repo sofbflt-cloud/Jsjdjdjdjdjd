@@ -267,6 +267,10 @@ object AdhanNotification {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val isPrayerAdhan = payload.startsWith("prayer:")
+        val canUseFullScreen = Build.VERSION.SDK_INT < 34 ||
+            manager.canUseFullScreenIntent()
+
         val notification = Notification.Builder(context, channel)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
@@ -279,6 +283,12 @@ object AdhanNotification {
             .setContentIntent(open)
             .setTimeoutAfter(TIMEOUT_MS)
             .apply {
+                // A prayer adhan is an alarm: on supported Android versions,
+                // raise the prayer-focus screen over the lock screen only when
+                // the user has granted full-screen-intent access.
+                if (isPrayerAdhan && canUseFullScreen) {
+                    setFullScreenIntent(open, true)
+                }
                 if (countdownTo > 0L) {
                     setWhen(countdownTo)
                     setShowWhen(true)
