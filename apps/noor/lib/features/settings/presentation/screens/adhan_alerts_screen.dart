@@ -562,6 +562,16 @@ class _SoundPickerState extends ConsumerState<_SoundPicker> {
                       ),
                 onTap: () => widget.onSelected(sound),
               ),
+            SizedBox(height: 6.h),
+            Text(
+              Localizations.localeOf(context).languageCode == 'ar'
+                  ? 'مصادر التسجيلات الجديدة: الأذان ٣ «Beautiful adhan» بصوت Adam-synagda (CC0 1.0)، والأذان ٤ «Azan» بصوت Andrewler (CC BY-SA 4.0). المصدر: Wikimedia Commons.'
+                  : 'New recording credits: Adhan 3, “Beautiful adhan” by Adam-synagda (CC0 1.0); Adhan 4, “Azan” by Andrewler (CC BY-SA 4.0). Source: Wikimedia Commons.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
           ],
         ),
       ),
