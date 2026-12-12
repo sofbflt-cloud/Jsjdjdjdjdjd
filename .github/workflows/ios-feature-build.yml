@@ -1,0 +1,80 @@
+name: iOS feature build
+
+on:
+  push:
+    branches:
+      - feature/islamic-learning-language-fasting
+    paths:
+      - 'apps/noor/**'
+      - '.github/workflows/ios-feature-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-feature-build
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    name: Analyze, test and build unsigned iOS app
+    runs-on: macos-14
+    timeout-minutes: 120
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Flutter stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter packages
+        working-directory: apps/noor
+        run: flutter pub get
+
+      - name: Regenerate iOS and Android launcher icon assets
+        working-directory: apps/noor
+        run: dart run flutter_launcher_icons
+
+      - name: Analyze Dart source
+        working-directory: apps/noor
+        run: flutter analyze --no-pub
+
+      - name: Run Flutter tests
+        working-directory: apps/noor
+        run: TZ=Africa/Cairo flutter test --no-pub
+
+      - name: Build iOS app without code signing
+        working-directory: apps/noor
+        run: flutter build ios --release --no-codesign --no-pub
+
+      - name: Package unsigned iOS app for later signing
+        working-directory: apps/noor
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="build/ios/iphoneos/Runner.app"
+          test -d "$APP"
+          mkdir -p build/ios/unsigned
+          ditto -c -k --sequesterRsrc --keepParent "$APP" build/ios/unsigned/Noor-iOS-unsigned.zip
+          cat > build/ios/unsigned/README.txt <<'EOF'
+          Noor iOS build (unsigned).
+          This package is a compiled iOS app bundle for Xcode distribution signing.
+          It is not an installable App Store IPA until signed with the app's Apple
+          Developer provisioning profile and distribution certificate.
+          EOF
+
+      - name: Upload unsigned iOS app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Noor-iOS-unsigned-${{ github.sha }}
+          path: |
+            apps/noor/build/ios/unsigned/Noor-iOS-unsigned.zip
+            apps/noor/build/ios/unsigned/README.txt
+          if-no-files-found: error
+          retention-days: 30
