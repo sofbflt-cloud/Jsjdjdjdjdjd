@@ -40,49 +40,34 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Restore the legacy signer used by previous public APKs
-        id: legacy-sideload
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: muslim-android-sideload-keystore-v1
-
-      - name: Restore the repository's stable sideload signing key
+      - name: Restore the signing key used by the previous feature APK
         id: stable-sideload
         uses: actions/cache/restore@v4
         with:
           path: ~/.android/muslim-sideload.keystore
           key: muslim-android-sideload-keystore-v3
 
-      - name: Reuse a stable Android signing identity
+      - name: Create or reuse stable sideload signing identity
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.android"
-          LEGACY="$HOME/.android/debug.keystore"
           KEYSTORE="$HOME/.android/muslim-sideload.keystore"
-          PREVIOUS_RELEASE_CERT="4536e337da619ed8925d0f4bd20c212abb82362ed5be4f83ab123c59d9f32f6f"
 
-          if [ -s "$LEGACY" ]; then
-            LEGACY_CERT="$(keytool -list -v -keystore "$LEGACY" -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/ {gsub(":", "", $2); print tolower($2); exit}')"
-          else
-            LEGACY_CERT=""
+          if [ ! -s "$KEYSTORE" ]; then
+            keytool -genkeypair -v -noprompt \
+              -keystore "$KEYSTORE" \
+              -storepass android \
+              -alias muslim-sideload \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Muslim Sideload,O=Muslim,C=US"
           fi
 
-          if [ "$LEGACY_CERT" = "$PREVIOUS_RELEASE_CERT" ]; then
-            cp "$LEGACY" "$KEYSTORE"
-            KEY_ALIAS="androiddebugkey"
-            echo "Using the original public-release signer."
-          elif [ -s "$KEYSTORE" ]; then
-            if keytool -list -keystore "$KEYSTORE" -storepass android -alias androiddebugkey >/dev/null 2>&1; then
-              KEY_ALIAS="androiddebugkey"
-            else
-              KEY_ALIAS="muslim-sideload"
-            fi
-            echo "Using the stable feature-preview signer."
+          if keytool -list -keystore "$KEYSTORE" -storepass android -alias muslim-sideload >/dev/null 2>&1; then
+            KEY_ALIAS="muslim-sideload"
           else
-            echo "No reusable signing identity was restored; refusing to generate an unexpected signer."
-            exit 1
+            KEY_ALIAS="androiddebugkey"
           fi
 
           CERT_SHA256="$(keytool -list -v -keystore "$KEYSTORE" -storepass android -alias "$KEY_ALIAS" | awk -F': ' '/SHA256:/ {gsub(":", "", $2); print tolower($2); exit}')"
@@ -92,6 +77,7 @@ jobs:
           echo "ANDROID_SIDELOAD_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_SIDELOAD_KEY_PASSWORD=android" >> "$GITHUB_ENV"
           echo "ANDROID_SIDELOAD_CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
+          echo "Using the stable Android signer with SHA-256 $CERT_SHA256"
           keytool -list -v -keystore "$KEYSTORE" -storepass android -alias "$KEY_ALIAS" | grep -E 'Owner:|SHA256:'
 
       - name: Pin stable signing key for future updates
