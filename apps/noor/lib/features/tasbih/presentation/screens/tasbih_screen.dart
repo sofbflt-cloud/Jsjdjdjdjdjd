@@ -307,9 +307,9 @@ class _TasbihBeadsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double unit = size.width / 10;
-    final double radius = (unit * 0.43).clamp(15.0, 34.0).toDouble();
-    final double centreY = size.height * 0.43;
+    final double unit = size.width / 34;
+    final double radius = (unit * 0.39).clamp(5.5, 13.0).toDouble();
+    final double centreY = size.height * 0.48;
     final Paint stringPaint = Paint()..color = color.withOpacity(0.42)
       ..strokeWidth = 3..style = PaintingStyle.stroke;
     final Path stringPath = Path()
@@ -318,16 +318,18 @@ class _TasbihBeadsPainter extends CustomPainter {
           size.width * 0.76, size.height * 0.95, size.width, size.height * 0.20);
     canvas.drawPath(stringPath, stringPaint);
 
-    for (int i = 0; i < 9; i++) {
-      final double angle = phase * math.pi * 2 + i * 0.58;
+    for (int i = 0; i < 33; i++) {
+      final double angle = phase * math.pi * 2 + i * 0.19;
       final double movement = math.sin(angle);
-      final double x = unit * (i + 0.55) + movement * unit * 0.10;
-      final double normal = (i - 4).abs() / 4;
-      final double y = centreY + normal * size.height * 0.20 + movement * 4.5;
+      final double x = unit * (i + 0.72) + movement * unit * 0.10;
+      final double normal = (i - 16).abs() / 16;
+      final double y = centreY + normal * size.height * 0.12 + movement * 2.2;
       final double beadRadius = radius * (1 + 0.045 * math.sin(angle + 0.8));
       final Offset centre = Offset(x, y);
       final Rect rect = Rect.fromCircle(center: centre, radius: beadRadius);
-      final bool completed = i < (progress * 9).floor();
+      final int activeIndex = (progress * 33).floor().clamp(0, 32).toInt();
+      final bool completed = i < activeIndex;
+      final bool active = i == activeIndex;
       final Paint bead = Paint()..shader = RadialGradient(
         center: const Alignment(-0.35, -0.42), radius: 1.15,
         colors: <Color>[
@@ -337,8 +339,13 @@ class _TasbihBeadsPainter extends CustomPainter {
         ],
         stops: const <double>[0, 0.23, 0.65, 1],
       ).createShader(rect);
-      canvas.drawCircle(centre, beadRadius, bead);
-      canvas.drawCircle(centre, beadRadius, Paint()..color = Colors.white.withOpacity(0.28)
+      canvas.drawCircle(centre, beadRadius * (active ? 1.12 : 1.0), bead);
+      if (active) {
+        canvas.drawCircle(centre, beadRadius * 1.48, Paint()
+          ..color = color.withOpacity(0.22 + phase * 0.12)
+          ..style = PaintingStyle.stroke..strokeWidth = 2.2);
+      }
+      canvas.drawCircle(centre, beadRadius * (active ? 1.12 : 1.0), Paint()..color = Colors.white.withOpacity(0.28)
         ..style = PaintingStyle.stroke..strokeWidth = 1.6);
       canvas.drawCircle(Offset(x - beadRadius * 0.30, y - beadRadius * 0.34),
         beadRadius * 0.23, Paint()..color = Colors.white.withOpacity(0.78));
