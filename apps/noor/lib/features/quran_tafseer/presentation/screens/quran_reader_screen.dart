@@ -530,19 +530,19 @@ class _MushafPage extends StatelessWidget {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool wide = constraints.maxWidth >= 720;
-        final double side = wide ? 24 : 9;
-        final double textInset = wide ? 22 : 7;
+        final double side = wide ? 24 : 14;
+        final double textInset = wide ? 22 : 8;
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: CustomPaint(
               painter: _MushafOrnamentalFrame(color: palette.accent),
               child: Container(
-              margin: EdgeInsets.fromLTRB(side, 10, side, 22),
+              margin: EdgeInsets.fromLTRB(side, 42, side, 42),
               decoration: BoxDecoration(
                 color: palette.surface,
                 border: Border.all(color: palette.accent.withOpacity(0.40), width: 1.5),
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(3),
                 boxShadow: <BoxShadow>[
                   BoxShadow(
                     color: palette.text.withOpacity(0.06),
@@ -552,7 +552,7 @@ class _MushafPage extends StatelessWidget {
                 ],
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(21),
+                borderRadius: BorderRadius.circular(2),
                 child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(wide ? 28 : 13, wide ? 22 : 14, wide ? 28 : 13, 20),
                   child: Column(
@@ -651,77 +651,92 @@ class _MushafOrnamentalFrame extends CustomPainter {
 
   final Color color;
 
+  static const Color _blue = Color(0xFF183D80);
+  static const Color _red = Color(0xFFAD4338);
+  static const Color _gold = Color(0xFFC5A05A);
+  static const Color _pale = Color(0xFFF5E6C1);
+
   @override
   void paint(Canvas canvas, Size size) {
-    final Paint line = Paint()
-      ..color = color.withOpacity(0.48)
+    final Paint outer = Paint()
+      ..color = _gold
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6;
+    final Paint inner = Paint()
+      ..color = color.withOpacity(0.8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    canvas.drawRect(Rect.fromLTWH(4, 4, size.width - 8, size.height - 8), outer);
+    canvas.drawRect(Rect.fromLTWH(8, 8, size.width - 16, size.height - 16), inner);
+
+    final Rect top = Rect.fromLTWH(10, 10, size.width - 20, 26);
+    final Rect bottom = Rect.fromLTWH(10, size.height - 36, size.width - 20, 26);
+    _drawIlluminatedBand(canvas, top);
+    _drawIlluminatedBand(canvas, bottom);
+
+    // Double side rails with a restrained row of gold lozenges.
+    final Paint rail = Paint()
+      ..color = _gold
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.1;
-    final Paint accent = Paint()
-      ..color = color.withOpacity(0.72)
-      ..style = PaintingStyle.fill;
-    final Paint pale = Paint()
-      ..color = color.withOpacity(0.18)
-      ..style = PaintingStyle.fill;
-
-    final Rect outer = Rect.fromLTWH(5, 5, size.width - 10, size.height - 10);
-    final Rect inner = Rect.fromLTWH(10, 10, size.width - 20, size.height - 20);
-    canvas.drawRect(outer, line);
-    canvas.drawRect(inner, line);
-
-    // Repeating diamond details along all four edges.
-    final double horizontalStep = (size.width - 44) / 8;
-    for (int i = 0; i <= 8; i++) {
-      final double x = 22 + horizontalStep * i;
-      _diamond(canvas, Offset(x, 7.5), 3.2, accent);
-      _diamond(canvas, Offset(x, size.height - 7.5), 3.2, accent);
+    for (final double x in <double>[6.5, 11.5, size.width - 6.5, size.width - 11.5]) {
+      canvas.drawLine(Offset(x, 39), Offset(x, size.height - 39), rail);
     }
-    final double verticalStep = (size.height - 44) / 12;
-    for (int i = 0; i <= 12; i++) {
-      final double y = 22 + verticalStep * i;
-      _diamond(canvas, Offset(7.5, y), 3.2, accent);
-      _diamond(canvas, Offset(size.width - 7.5, y), 3.2, accent);
-    }
-
-    // Four floral medallions with a central rosette and eight petals.
-    for (final Offset center in <Offset>[
-      const Offset(18, 18),
-      Offset(size.width - 18, 18),
-      Offset(18, size.height - 18),
-      Offset(size.width - 18, size.height - 18),
-    ]) {
-      canvas.drawCircle(center, 10, pale);
-      for (int i = 0; i < 8; i++) {
-        final double angle = i * 3.141592653589793 / 4;
-        final Offset petal = center + Offset(
-          6.2 * _cos(angle),
-          6.2 * _sin(angle),
-        );
-        canvas.drawCircle(petal, 2.7, accent);
-      }
-      canvas.drawCircle(center, 3.2, accent);
+    final Paint bead = Paint()..color = _blue;
+    for (double y = 48; y < size.height - 44; y += 24) {
+      _drawDiamond(canvas, Offset(9, y), 2.2, bead);
+      _drawDiamond(canvas, Offset(size.width - 9, y), 2.2, bead);
     }
   }
 
-  void _diamond(Canvas canvas, Offset center, double radius, Paint paint) {
+  void _drawIlluminatedBand(Canvas canvas, Rect rect) {
+    final Paint blue = Paint()..color = _blue;
+    final Paint gold = Paint()..color = _gold;
+    final Paint red = Paint()..color = _red;
+    final Paint pale = Paint()..color = _pale;
+    final Paint edge = Paint()
+      ..color = _gold
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    canvas.drawRect(rect, blue);
+    canvas.drawRect(rect.deflate(2.2), edge);
+    canvas.drawLine(
+      Offset(rect.left + 4, rect.center.dy),
+      Offset(rect.right - 4, rect.center.dy),
+      Paint()..color = _gold..strokeWidth = 0.75,
+    );
+
+    for (double x = rect.left + 11; x <= rect.right - 11; x += 22) {
+      final Offset centre = Offset(x, rect.center.dy);
+      for (int i = 0; i < 8; i++) {
+        final List<Offset> directions = <Offset>[
+          const Offset(0, -1),
+          const Offset(0.7, -0.7),
+          const Offset(1, 0),
+          const Offset(0.7, 0.7),
+          const Offset(0, 1),
+          const Offset(-0.7, 0.7),
+          const Offset(-1, 0),
+          const Offset(-0.7, -0.7),
+        ];
+        final Offset petal = centre + directions[i] * 5.0;
+        canvas.drawCircle(petal, 2.1, i.isEven ? gold : red);
+      }
+      canvas.drawCircle(centre, 2.5, pale);
+      canvas.drawCircle(centre, 1.0, gold);
+    }
+  }
+
+  void _drawDiamond(Canvas canvas, Offset centre, double radius, Paint paint) {
     final Path path = Path()
-      ..moveTo(center.dx, center.dy - radius)
-      ..lineTo(center.dx + radius, center.dy)
-      ..lineTo(center.dx, center.dy + radius)
-      ..lineTo(center.dx - radius, center.dy)
+      ..moveTo(centre.dx, centre.dy - radius)
+      ..lineTo(centre.dx + radius, centre.dy)
+      ..lineTo(centre.dx, centre.dy + radius)
+      ..lineTo(centre.dx - radius, centre.dy)
       ..close();
     canvas.drawPath(path, paint);
-  }
-
-  double _cos(double value) => value == 0 ? 1 : _trig(value, true);
-  double _sin(double value) => value == 0 ? 0 : _trig(value, false);
-
-  double _trig(double value, bool cosine) {
-    // Fixed eight-point rosette avoids platform-specific painter dependencies.
-    const List<double> cosines = <double>[1, 0.7071, 0, -0.7071, -1, -0.7071, 0, 0.7071];
-    const List<double> sines = <double>[0, 0.7071, 1, 0.7071, 0, -0.7071, -1, -0.7071];
-    final int index = ((value / (3.141592653589793 / 4)).round()) % 8;
-    return cosine ? cosines[index] : sines[index];
   }
 
   @override
@@ -729,7 +744,7 @@ class _MushafOrnamentalFrame extends CustomPainter {
       oldDelegate.color != color;
 }
 
-/// The running head of a Mushaf page.
+/// The running head of a Mushaf page, set inside a small illuminated title plate.
 class _PageHeading extends StatelessWidget {
   const _PageHeading({
     required this.appearance,
@@ -751,28 +766,58 @@ class _PageHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final QuranPalette palette = appearance.palette;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      margin: const EdgeInsets.fromLTRB(2, 2, 2, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: palette.surface,
-        border: Border(bottom: BorderSide(color: palette.divider)),
+        color: const Color(0xFFFFF8E8),
+        border: Border.all(color: const Color(0xFFB88A42), width: 1.3),
       ),
-      child: Row(
+      child: Column(
         children: <Widget>[
-          Expanded(
-            child: Text(
-              surahName,
-              style: TextStyle(
-                fontFamily: appearance.font.family,
-                fontFamilyFallback: kQuranFallback,
-                fontSize: 14,
-                color: palette.accent,
+          Container(height: 2, color: const Color(0xFF1B3F7B)),
+          const SizedBox(height: 6),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  '$juzLabel ${arabicDigits(juz)}',
+                  textAlign: TextAlign.start,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: Color(0xFF8C6B36),
+                  ),
+                ),
               ),
-            ),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  surahName,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: appearance.font.family,
+                    fontFamilyFallback: kQuranFallback,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF252018),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  '$pageLabel ${arabicDigits(page)}',
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: Color(0xFF8C6B36),
+                  ),
+                ),
+              ),
+            ],
           ),
-          Text(
-            '$juzLabel ${arabicDigits(juz)} · $pageLabel ${arabicDigits(page)}',
-            style: TextStyle(fontSize: 11.5, color: palette.dim),
-          ),
+          const SizedBox(height: 6),
+          Container(height: 1.2, color: const Color(0xFFB88A42)),
         ],
       ),
     );
