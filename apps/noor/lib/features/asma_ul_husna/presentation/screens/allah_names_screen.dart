@@ -167,7 +167,6 @@ class _AllahNamesScreenState extends ConsumerState<AllahNamesScreen> {
                   LinearProgressIndicator(
                     value: total == 0 ? 0 : completed / total,
                     minHeight: 8,
-                    borderRadius: BorderRadius.circular(8),
                   ),
                   const SizedBox(height: 6),
                   Text(
