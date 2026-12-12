@@ -60,17 +60,17 @@ class QuickActions extends StatelessWidget {
       ),
       _Action(
         icon: Icons.mosque_outlined,
-        label: l10n.localeName == 'ar' ? 'تعليم الصلاة' : 'How to pray',
+        label: Localizations.localeOf(context).languageCode == 'ar' ? 'تعليم الصلاة' : 'How to pray',
         builder: () => const PrayerLearningScreen(),
       ),
       _Action(
         icon: Icons.water_drop_outlined,
-        label: l10n.localeName == 'ar' ? 'تعليم الوضوء' : 'Learn wudu',
+        label: Localizations.localeOf(context).languageCode == 'ar' ? 'تعليم الوضوء' : 'Learn wudu',
         builder: () => const WuduLearningScreen(),
       ),
       _Action(
         icon: Icons.nights_stay_outlined,
-        label: l10n.localeName == 'ar' ? 'الصيام' : 'Fasting',
+        label: Localizations.localeOf(context).languageCode == 'ar' ? 'الصيام' : 'Fasting',
         builder: () => const FastingScreen(),
       ),
     ];
