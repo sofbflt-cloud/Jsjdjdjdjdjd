@@ -548,9 +548,9 @@ class AppSettings {
         'quranShowMutashabihat',
         defaults.quranShowMutashabihat,
       ),
-      adhanSound: adhanWire == AdhanSound.adhanTwo.wire
-          ? AdhanSound.adhanTwo
-          : AdhanSound.adhanOne,
+      adhanSound: AdhanSound.fromWire(
+        adhanWire is String ? adhanWire : null,
+      ),
       notificationVibration:
           pick<bool>('notificationVibration', defaults.notificationVibration),
       lockScreenAllDay: false,
