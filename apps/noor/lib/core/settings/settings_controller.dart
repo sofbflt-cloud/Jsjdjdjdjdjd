@@ -38,6 +38,9 @@ class SettingsController extends StateNotifier<AppSettings> {
   Future<void> toggleLocale() =>
       setLocale(state.localeCode == 'ar' ? 'en' : 'ar');
 
+  Future<void> setLanguageSelected(bool value) =>
+      _commit(state.copyWith(languageSelected: value));
+
   Future<void> setThemeMode(String mode) =>
       _commit(state.copyWith(themeMode: mode));
 
