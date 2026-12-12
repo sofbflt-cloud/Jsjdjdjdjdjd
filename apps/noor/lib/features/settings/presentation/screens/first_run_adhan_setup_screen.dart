@@ -29,6 +29,7 @@ class _FirstRunAdhanSetupScreenState
   late bool _notificationsEnabled;
   late Map<String, bool> _enabledPrayers;
   bool _saving = false;
+  bool _canPop = false;
   String? _permissionMessage;
 
   @override
@@ -126,6 +127,7 @@ class _FirstRunAdhanSetupScreenState
 
       await controller.setAdhanSetupSeen(true);
       if (!mounted) return;
+      setState(() => _canPop = true);
       Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
@@ -139,6 +141,19 @@ class _FirstRunAdhanSetupScreenState
     }
   }
 
+  Future<void> _skipSetup() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final SettingsController controller =
+        ref.read(settingsControllerProvider.notifier);
+    await controller.setNotificationsEnabled(false);
+    await ref.read(prayerRepositoryProvider).cancelNotifications();
+    await controller.setAdhanSetupSeen(true);
+    if (!mounted) return;
+    setState(() => _canPop = true);
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -148,15 +163,15 @@ class _FirstRunAdhanSetupScreenState
         _enabledPrayers.values.where((bool value) => value).length;
 
     return PopScope(
-      canPop: false,
+      canPop: _canPop,
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(_label('إعداد أذان الصلوات', 'Prayer adhan setup')),
           actions: <Widget>[
             TextButton(
-              onPressed: _saving ? null : _completeSetup,
-              child: Text(_label('تخطي', 'Skip')),
+              onPressed: _saving ? null : _skipSetup,
+              child: Text(_label('ليس الآن', 'Not now')),
             ),
           ],
         ),
