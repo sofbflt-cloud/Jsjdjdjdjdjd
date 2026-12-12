@@ -48,6 +48,8 @@ void main() {
       expect(AdhanSound.bundled, <AdhanSound>[
         AdhanSound.adhanOne,
         AdhanSound.adhanTwo,
+        AdhanSound.adhanThree,
+        AdhanSound.adhanFour,
         AdhanSound.tanbihOne,
         AdhanSound.tanbihTwo,
         AdhanSound.tanbihThree,
