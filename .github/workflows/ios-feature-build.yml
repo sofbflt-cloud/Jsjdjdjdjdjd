@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build-ios:
     name: Analyze, test and build unsigned iOS app
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 120
     steps:
       - name: Check out feature branch
