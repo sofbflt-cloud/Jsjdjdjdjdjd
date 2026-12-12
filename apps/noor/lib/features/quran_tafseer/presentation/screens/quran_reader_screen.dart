@@ -764,7 +764,6 @@ class _PageHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QuranPalette palette = appearance.palette;
     return Container(
       margin: const EdgeInsets.fromLTRB(2, 2, 2, 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
