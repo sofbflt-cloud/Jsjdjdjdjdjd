@@ -612,7 +612,7 @@ class AppSettings {
       activeTafsirId: pick<int>('activeTafsirId', defaults.activeTafsirId),
       librarySource: pick<String>('librarySource', defaults.librarySource),
       onboardingSeen: pick<bool>('onboardingSeen', defaults.onboardingSeen),
-      languageSelected: pick<bool>('languageSelected', defaults.languageSelected),
+      languageSelected: pick<bool>('languageSelected', json.containsKey('localeCode')),
     );
   }
 
