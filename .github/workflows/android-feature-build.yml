@@ -91,6 +91,10 @@ jobs:
         working-directory: apps/noor
         run: flutter pub get
 
+      - name: Regenerate Android and iOS launcher icons
+        working-directory: apps/noor
+        run: dart run flutter_launcher_icons
+
       - name: Verify bundled adhan recordings
         shell: bash
         run: |
@@ -159,21 +163,21 @@ jobs:
           sha256sum Noor-Android-*.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish downloadable Android preview release
+      - name: Publish downloadable Android release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-feature-${{ github.sha }}
-          name: Muslim Android feature build ${{ github.run_number }}
-          prerelease: true
+          name: Muslim Android release ${{ github.run_number }}
+          prerelease: false
           draft: false
           target_commitish: ${{ github.sha }}
           body: |
-            Android preview built from `feature/islamic-learning-language-fasting`.
+            Android release build built from `feature/islamic-learning-language-fasting`.
 
             Commit: ${{ github.sha }}
 
             APK signatures are verified against the repository's stable sideload signing key.
-            Download the universal APK for general compatibility, or the arm64 APK for most modern Android phones.
+            Download the universal APK for general compatibility, the armeabi-v7a APK for 32-bit ARM, or the arm64-v8a APK for 64-bit ARM Android phones.
           files: |
             apps/noor/build/app/outputs/flutter-apk/Noor-Android-universal.apk
             apps/noor/build/app/outputs/flutter-apk/Noor-Android-arm64-v8a.apk
