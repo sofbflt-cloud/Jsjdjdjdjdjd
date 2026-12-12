@@ -99,16 +99,6 @@ class _AppShellState extends ConsumerState<AppShell>
         builder: (_) => const FirstRunPermissionsScreen(),
       ),
     );
-    if (!mounted) return;
-
-    // Resolve the location only after the user has seen the consolidated
-    // permissions page. The location is still optional and failures are benign.
-    try {
-      if (!ref.read(settingsProvider).locationIsDefault) return;
-      await ref.read(locationActionProvider.notifier).detect();
-    } catch (_) {
-      // Prayer times continue to use the saved/manual location.
-    }
   }
 
   Future<void> _consumePendingPrayerPayload() async {
