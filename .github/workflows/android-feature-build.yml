@@ -40,6 +40,13 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Restore the legacy signer used by previous public APKs
+        id: legacy-sideload
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: muslim-android-sideload-keystore-v1
+
       - name: Restore the repository's stable sideload signing key
         id: stable-sideload
         uses: actions/cache/restore@v4
@@ -47,31 +54,32 @@ jobs:
           path: ~/.android/muslim-sideload.keystore
           key: muslim-android-sideload-keystore-v3
 
-      - name: Create or reuse stable sideload signing identity
+      - name: Reuse the exact signer from the previous public APK
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.android"
+          LEGACY="$HOME/.android/debug.keystore"
           KEYSTORE="$HOME/.android/muslim-sideload.keystore"
+          PREVIOUS_RELEASE_CERT="4536e337da619ed8925d0f4bd20c212abb82362ed5be4f83ab123c59d9f32f6f"
 
-          if [ ! -s "$KEYSTORE" ]; then
-            keytool -genkeypair -v -noprompt \
-              -keystore "$KEYSTORE" \
-              -storepass android \
-              -alias muslim-sideload \
-              -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=M Muslim Sideload,O=Muslim,C=US"
+          if [ ! -s "$LEGACY" ]; then
+            echo "The legacy Android signing key was not restored; refusing to publish an APK that cannot update the existing app."
+            exit 1
           fi
 
-          if keytool -list -keystore "$KEYSTORE" -storepass android -alias androiddebugkey >/dev/null 2>&1; then
-            KEY_ALIAS="androiddebugkey"
-          else
-            KEY_ALIAS="muslim-sideload"
+          LEGACY_CERT="$(keytool -list -v -keystore "$LEGACY" -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/ {gsub(":", "", $2); print tolower($2); exit}')"
+          if [ "$LEGACY_CERT" != "$PREVIOUS_RELEASE_CERT" ]; then
+            echo "The restored legacy key does not match the signer of the previous public APK; refusing to publish an incompatible update."
+            echo "Expected: $PREVIOUS_RELEASE_CERT"
+            echo "Actual:   $LEGACY_CERT"
+            exit 1
           fi
 
-          CERT_SHA256="$(keytool -list -v -keystore "$KEYSTORE" -storepass android -alias "$KEY_ALIAS" | awk -F': ' '/SHA256:/ {gsub(":", "", $2); print tolower($2); exit}')"
-          test -n "$CERT_SHA256"
+          cp "$LEGACY" "$KEYSTORE"
+          KEY_ALIAS="androiddebugkey"
+          CERT_SHA256="$LEGACY_CERT"
+          echo "Reusing the exact signer from the previous public APK."
           echo "ANDROID_SIDELOAD_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
           echo "ANDROID_SIDELOAD_KEYSTORE_PASSWORD=android" >> "$GITHUB_ENV"
           echo "ANDROID_SIDELOAD_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
