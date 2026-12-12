@@ -202,7 +202,11 @@ class _FirstRunPermissionsScreenState
       } else if (id == 'location') {
         final PermissionStatus status =
             await Permission.locationWhenInUse.request();
-        if (status.isPermanentlyDenied || status.isRestricted) {
+        if (status.isGranted) {
+          try {
+            await ref.read(locationActionProvider.notifier).detect();
+          } catch (_) {}
+        } else if (status.isPermanentlyDenied || status.isRestricted) {
           await openAppSettings();
         }
       } else if (id == 'exact') {
