@@ -535,7 +535,9 @@ class _MushafPage extends StatelessWidget {
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
-            child: Container(
+            child: CustomPaint(
+              painter: _MushafOrnamentalFrame(color: palette.accent),
+              child: Container(
               margin: EdgeInsets.fromLTRB(side, 10, side, 22),
               decoration: BoxDecoration(
                 color: palette.surface,
@@ -632,12 +634,99 @@ class _MushafPage extends StatelessWidget {
                   ),
                 ),
               ),
+              ),
             ),
           ),
         );
       },
     );
   }
+}
+
+/// A lightweight, scalable ornamental frame inspired by traditional mushaf
+/// illumination. It is painted behind the text, so it never rasterizes or
+/// obscures Qur'anic glyphs and remains crisp at every screen size.
+class _MushafOrnamentalFrame extends CustomPainter {
+  const _MushafOrnamentalFrame({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint line = Paint()
+      ..color = color.withOpacity(0.48)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+    final Paint accent = Paint()
+      ..color = color.withOpacity(0.72)
+      ..style = PaintingStyle.fill;
+    final Paint pale = Paint()
+      ..color = color.withOpacity(0.18)
+      ..style = PaintingStyle.fill;
+
+    final Rect outer = Rect.fromLTWH(5, 5, size.width - 10, size.height - 10);
+    final Rect inner = Rect.fromLTWH(10, 10, size.width - 20, size.height - 20);
+    canvas.drawRect(outer, line);
+    canvas.drawRect(inner, line);
+
+    // Repeating diamond details along all four edges.
+    final double horizontalStep = (size.width - 44) / 8;
+    for (int i = 0; i <= 8; i++) {
+      final double x = 22 + horizontalStep * i;
+      _diamond(canvas, Offset(x, 7.5), 3.2, accent);
+      _diamond(canvas, Offset(x, size.height - 7.5), 3.2, accent);
+    }
+    final double verticalStep = (size.height - 44) / 12;
+    for (int i = 0; i <= 12; i++) {
+      final double y = 22 + verticalStep * i;
+      _diamond(canvas, Offset(7.5, y), 3.2, accent);
+      _diamond(canvas, Offset(size.width - 7.5, y), 3.2, accent);
+    }
+
+    // Four floral medallions with a central rosette and eight petals.
+    for (final Offset center in <Offset>[
+      const Offset(18, 18),
+      Offset(size.width - 18, 18),
+      Offset(18, size.height - 18),
+      Offset(size.width - 18, size.height - 18),
+    ]) {
+      canvas.drawCircle(center, 10, pale);
+      for (int i = 0; i < 8; i++) {
+        final double angle = i * 3.141592653589793 / 4;
+        final Offset petal = center + Offset(
+          6.2 * _cos(angle),
+          6.2 * _sin(angle),
+        );
+        canvas.drawCircle(petal, 2.7, accent);
+      }
+      canvas.drawCircle(center, 3.2, accent);
+    }
+  }
+
+  void _diamond(Canvas canvas, Offset center, double radius, Paint paint) {
+    final Path path = Path()
+      ..moveTo(center.dx, center.dy - radius)
+      ..lineTo(center.dx + radius, center.dy)
+      ..lineTo(center.dx, center.dy + radius)
+      ..lineTo(center.dx - radius, center.dy)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  double _cos(double value) => value == 0 ? 1 : _trig(value, true);
+  double _sin(double value) => value == 0 ? 0 : _trig(value, false);
+
+  double _trig(double value, bool cosine) {
+    // Fixed eight-point rosette avoids platform-specific painter dependencies.
+    const List<double> cosines = <double>[1, 0.7071, 0, -0.7071, -1, -0.7071, 0, 0.7071];
+    const List<double> sines = <double>[0, 0.7071, 1, 0.7071, 0, -0.7071, -1, -0.7071];
+    final int index = ((value / (3.141592653589793 / 4)).round()) % 8;
+    return cosine ? cosines[index] : sines[index];
+  }
+
+  @override
+  bool shouldRepaint(covariant _MushafOrnamentalFrame oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// The running head of a Mushaf page.
