@@ -10,6 +10,7 @@ import 'package:awan/core/services/location/app_location.dart';
 import 'package:awan/core/services/location/cities.dart';
 import 'package:awan/core/settings/app_settings.dart';
 import 'package:awan/core/settings/settings_controller.dart';
+import 'package:awan/core/l10n/language_catalog.dart';
 import 'package:awan/core/theme/app_settings_provider.dart';
 import 'package:awan/core/utils/clock_shift.dart';
 import 'package:awan/core/utils/date_x.dart';
@@ -150,16 +151,22 @@ class SettingsScreen extends ConsumerWidget {
           _Section(
             title: l10n.language,
             children: <Widget>[
-              SegmentedButton<String>(
-                segments: <ButtonSegment<String>>[
-                  ButtonSegment<String>(value: 'ar', label: Text(l10n.arabic)),
-                  ButtonSegment<String>(value: 'en', label: Text(l10n.english)),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  for (final AppLanguage language in kAppLanguages)
+                    ChoiceChip(
+                      label: Text(language.nativeName),
+                      selected: ui.localeCode == language.code,
+                      onSelected: (bool selected) {
+                        if (selected) {
+                          ref.read(settingsControllerProvider.notifier)
+                              .setLocale(language.code);
+                        }
+                      },
+                    ),
                 ],
-                selected: <String>{ui.localeCode},
-                showSelectedIcon: false,
-                onSelectionChanged: (Set<String> selection) => ref
-                    .read(settingsControllerProvider.notifier)
-                    .setLocale(selection.first),
               ),
             ],
           ),
