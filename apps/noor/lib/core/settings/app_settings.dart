@@ -83,6 +83,7 @@ class AppSettings {
     this.onboardingSeen = false,
     this.languageSelected = false,
     this.adhanSetupSeen = false,
+    this.permissionsSetupSeen = false,
   });
 
   // ------------------------------------------------------------- interface
@@ -239,6 +240,8 @@ class AppSettings {
   final bool languageSelected;
   /// Whether the first-run full-screen prayer-alert setup was completed.
   final bool adhanSetupSeen;
+  /// Whether the full-screen Android permission checklist has been completed.
+  final bool permissionsSetupSeen;
 
   bool get isArabic => localeCode == 'ar' || localeCode == 'ur';
   bool get isElderly => elderlyMode;
@@ -326,6 +329,7 @@ class AppSettings {
     bool? onboardingSeen,
     bool? languageSelected,
     bool? adhanSetupSeen,
+    bool? permissionsSetupSeen,
   }) {
     return AppSettings(
       localeCode: localeCode ?? this.localeCode,
@@ -397,6 +401,7 @@ class AppSettings {
       onboardingSeen: onboardingSeen ?? this.onboardingSeen,
       languageSelected: languageSelected ?? this.languageSelected,
       adhanSetupSeen: adhanSetupSeen ?? this.adhanSetupSeen,
+      permissionsSetupSeen: permissionsSetupSeen ?? this.permissionsSetupSeen,
     );
   }
 
@@ -466,6 +471,7 @@ class AppSettings {
         'onboardingSeen': onboardingSeen,
         'languageSelected': languageSelected,
         'adhanSetupSeen': adhanSetupSeen,
+        'permissionsSetupSeen': permissionsSetupSeen,
       };
 
   static AppSettings fromJson(Map<String, dynamic> json) {
@@ -625,6 +631,7 @@ class AppSettings {
         'adhanSetupSeen',
         pick<bool>('onboardingSeen', false),
       ),
+      permissionsSetupSeen: pick<bool>('permissionsSetupSeen', false),
     );
   }
 
