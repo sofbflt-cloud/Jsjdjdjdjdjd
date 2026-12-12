@@ -631,7 +631,7 @@ class AppSettings {
         'adhanSetupSeen',
         pick<bool>('onboardingSeen', false),
       ),
-      permissionsSetupSeen: pick<bool>('permissionsSetupSeen', false),
+      permissionsSetupSeen: pick<bool>('permissionsSetupSeen', pick<bool>('onboardingSeen', false)),
     );
   }
 
