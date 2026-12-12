@@ -67,10 +67,10 @@ class _FirstRunAdhanSetupScreenState
         PrayerName.sunrise => Icons.wb_sunny_outlined,
       };
 
-  Future<void> _openDetailedSettings() async {
+  Future<void> _openDetailedSettings([PrayerName? prayer]) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const AdhanAlertsScreen(),
+        builder: (_) => AdhanAlertsScreen(initialPrayerKey: prayer?.key),
       ),
     );
     if (!mounted) return;
@@ -290,7 +290,7 @@ class _FirstRunAdhanSetupScreenState
                                 () => _enabledPrayers[prayer.key] = value,
                               ),
                     ),
-                    onTap: _saving ? null : _openDetailedSettings,
+                    onTap: _saving ? null : () => _openDetailedSettings(prayer),
                   ),
                 ),
               const SizedBox(height: 6),
