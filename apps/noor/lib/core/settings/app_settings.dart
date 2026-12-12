@@ -81,6 +81,7 @@ class AppSettings {
     this.activeTafsirId = 16,
     this.librarySource = 'shamela',
     this.onboardingSeen = false,
+    this.languageSelected = false,
   });
 
   // ------------------------------------------------------------- interface
@@ -234,6 +235,7 @@ class AppSettings {
   final int activeTafsirId;
   final String librarySource;
   final bool onboardingSeen;
+  final bool languageSelected;
 
   bool get isArabic => localeCode == 'ar';
   bool get isElderly => elderlyMode;
@@ -319,6 +321,7 @@ class AppSettings {
     int? activeTafsirId,
     String? librarySource,
     bool? onboardingSeen,
+    bool? languageSelected,
   }) {
     return AppSettings(
       localeCode: localeCode ?? this.localeCode,
@@ -388,6 +391,7 @@ class AppSettings {
       activeTafsirId: activeTafsirId ?? this.activeTafsirId,
       librarySource: librarySource ?? this.librarySource,
       onboardingSeen: onboardingSeen ?? this.onboardingSeen,
+      languageSelected: languageSelected ?? this.languageSelected,
     );
   }
 
@@ -455,6 +459,7 @@ class AppSettings {
         'activeTafsirId': activeTafsirId,
         'librarySource': librarySource,
         'onboardingSeen': onboardingSeen,
+        'languageSelected': languageSelected,
       };
 
   static AppSettings fromJson(Map<String, dynamic> json) {
@@ -607,6 +612,7 @@ class AppSettings {
       activeTafsirId: pick<int>('activeTafsirId', defaults.activeTafsirId),
       librarySource: pick<String>('librarySource', defaults.librarySource),
       onboardingSeen: pick<bool>('onboardingSeen', defaults.onboardingSeen),
+      languageSelected: pick<bool>('languageSelected', defaults.languageSelected),
     );
   }
 
