@@ -41,6 +41,12 @@ class SettingsController extends StateNotifier<AppSettings> {
   Future<void> setLanguageSelected(bool value) =>
       _commit(state.copyWith(languageSelected: value));
 
+  Future<void> setAdhanSetupSeen(bool value) =>
+      _commit(state.copyWith(adhanSetupSeen: value));
+
+  Future<void> setEnabledPrayers(Map<String, bool> values) =>
+      _commit(state.copyWith(enabledPrayers: Map<String, bool>.of(values)));
+
   Future<void> setThemeMode(String mode) =>
       _commit(state.copyWith(themeMode: mode));
 
