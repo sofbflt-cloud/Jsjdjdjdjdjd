@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:awan/core/constants/app_constants.dart';
@@ -26,6 +27,7 @@ class FirstRunAdhanSetupScreen extends ConsumerStatefulWidget {
 
 class _FirstRunAdhanSetupScreenState
     extends ConsumerState<FirstRunAdhanSetupScreen> {
+  static const MethodChannel _permissionsChannel = MethodChannel('awan/permissions');
   late bool _notificationsEnabled;
   late Map<String, bool> _enabledPrayers;
   bool _saving = false;
@@ -100,17 +102,40 @@ class _FirstRunAdhanSetupScreenState
       await controller.setEnabledPrayers(_enabledPrayers);
 
       if (_notificationsEnabled && hasSelectedPrayer) {
-        final bool granted =
-            await ref.read(notificationServiceProvider).requestPermissions();
-        if (!granted) {
+        // First-run permissions are managed in the full-screen checklist.
+        // Never stack another small Android permission dialog over this setup.
+        final bool notificationsAllowed =
+            await _permissionsChannel.invokeMethod<bool>('notificationsAllowed') ?? false;
+        if (!notificationsAllowed) {
           await controller.setNotificationsEnabled(false);
           await repository.cancelNotifications();
+          try {
+            await _permissionsChannel.invokeMethod<void>('openNotificationSettings');
+          } catch (_) {}
+          if (!mounted) return;
+          setState(() {
+            _notificationsEnabled = false;
+            _saving = false;
+            _permissionMessage = _label(
+              'فعّل إشعارات التطبيق من إعدادات Android ثم ارجع واضغط متابعة.',
+              'Enable app notifications in Android settings, return here, and continue.',
+            );
+          });
+          return;
+        }
+
+        final bool exactAlarmsAllowed =
+            await ref.read(audioManagerServiceProvider).hasExactAlarmAccess();
+        if (!exactAlarmsAllowed) {
+          try {
+            await _permissionsChannel.invokeMethod<void>('openExactAlarmSettings');
+          } catch (_) {}
           if (!mounted) return;
           setState(() {
             _saving = false;
             _permissionMessage = _label(
-              'لم يُسمح للتطبيق بإرسال الإشعارات. يمكنك تفعيل الإذن لاحقاً من إعدادات الهاتف.',
-              'Notification permission was not granted. You can enable it later in your phone settings.',
+              'اسمح بالمنبّهات الدقيقة من إعدادات Android ثم ارجع واضغط متابعة.',
+              'Allow exact alarms in Android settings, return here, and continue.',
             );
           });
           return;
