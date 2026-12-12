@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:awan/core/l10n/language_catalog.dart';
 import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/core/settings/settings_controller.dart';
+import 'package:awan/features/settings/presentation/screens/first_run_adhan_setup_screen.dart';
 
 /// Presents language selection only for a new installation. Existing users
 /// whose settings already contain a locale retain it during this upgrade.
