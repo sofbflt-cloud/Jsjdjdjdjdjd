@@ -254,6 +254,9 @@ class _FirstRunPermissionsScreenState
     if (_finishing) return;
     setState(() => _finishing = true);
     final controller = ref.read(settingsControllerProvider.notifier);
+    if (_granted['notifications'] != true) {
+      await controller.setNotificationsEnabled(false);
+    }
     await controller.setPermissionsSetupSeen(true);
     await controller.setOnboardingSeen(true);
     if (!mounted) return;
