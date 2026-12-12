@@ -95,26 +95,53 @@ class _OrnamentPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Offset centre = Offset(size.width / 2, size.height / 2);
-    final double radius = size.width / 2 - 1;
-    final Paint stroke = Paint()
+    final double radius = size.width / 2 - 0.8;
+    final Paint gold = Paint()..color = const Color(0xFFD9C18D);
+    final Paint paper = Paint()..color = const Color(0xFFFFF6E1);
+    final Paint outline = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1
+      ..strokeWidth = 1.05
+      ..color = const Color(0xFF76572A);
+    final Paint innerLine = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.7
       ..color = color;
-    final Paint fill = Paint()..color = color;
 
-    canvas.drawCircle(centre, radius, stroke);
-
-    // The little beads that make a printed mark read as a mark and not as a bullet.
-    final double beadRadius = (radius * 0.075).clamp(0.6, 2.2);
-    final double orbit = radius - beadRadius - 1.6;
-    for (int i = 0; i < beads; i++) {
-      // Offset by half a step so the beads straddle top/bottom like a printed rosette.
-      final double angle = (i / beads) * 2 * math.pi + math.pi / 8;
-      canvas.drawCircle(
-        centre + Offset(orbit * math.cos(angle), orbit * math.sin(angle)),
-        beadRadius,
-        fill,
+    // Sixteen-point rosette: a small, legible interpretation of the gilt
+    // verse medallions printed in traditional Madinah-style Mushafs.
+    final Path rosette = Path();
+    for (int i = 0; i < 32; i++) {
+      final double angle = (i * math.pi / 16) - math.pi / 2;
+      final double r = radius * (i.isEven ? 1.0 : 0.84);
+      final Offset point = centre + Offset(
+        r * math.cos(angle),
+        r * math.sin(angle),
       );
+      if (i == 0) {
+        rosette.moveTo(point.dx, point.dy);
+      } else {
+        rosette.lineTo(point.dx, point.dy);
+      }
+    }
+    rosette.close();
+    canvas.drawPath(rosette, gold);
+    canvas.drawPath(rosette, outline);
+
+    canvas.drawCircle(centre, radius * 0.68, paper);
+    canvas.drawCircle(centre, radius * 0.68, innerLine);
+    canvas.drawCircle(centre, radius * 0.53, outline);
+
+    // Tiny alternating red and blue accents echo the illuminated page borders.
+    for (int i = 0; i < beads; i++) {
+      final double angle = (i / beads) * 2 * math.pi - math.pi / 2;
+      final Offset bead = centre + Offset(
+        radius * 0.87 * math.cos(angle),
+        radius * 0.87 * math.sin(angle),
+      );
+      final Color beadColor = i.isEven
+          ? const Color(0xFF274A83)
+          : const Color(0xFF9E4038);
+      canvas.drawCircle(bead, radius * 0.045, Paint()..color = beadColor);
     }
   }
 
