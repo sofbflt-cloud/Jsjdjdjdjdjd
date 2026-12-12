@@ -22,16 +22,16 @@ extension QuranPaletteStyle on QuranPalette {
 
   /// The page itself.
   Color get background => switch (this) {
-        QuranPalette.paper => const Color(0xFFFBF7EE),
-        QuranPalette.sepia => const Color(0xFFF2E4CB),
+        QuranPalette.paper => const Color(0xFFF7F0E1),
+        QuranPalette.sepia => const Color(0xFFEEDFC1),
         QuranPalette.dark => const Color(0xFF15171A),
         QuranPalette.oled => const Color(0xFF000000),
       };
 
   /// Cards, sheets and bars sitting on top of [background].
   Color get surface => switch (this) {
-        QuranPalette.paper => const Color(0xFFFFFFFF),
-        QuranPalette.sepia => const Color(0xFFFBF0DC),
+        QuranPalette.paper => const Color(0xFFFFF9EC),
+        QuranPalette.sepia => const Color(0xFFF8EBD2),
         QuranPalette.dark => const Color(0xFF1F2226),
         QuranPalette.oled => const Color(0xFF0A0A0A),
       };
@@ -54,8 +54,8 @@ extension QuranPaletteStyle on QuranPalette {
 
   /// Surah headers, the ayah ornament, the stop ribbon — the house green.
   Color get accent => switch (this) {
-        QuranPalette.paper || QuranPalette.sepia => const Color(0xFF2F6A4F),
-        QuranPalette.dark || QuranPalette.oled => const Color(0xFF7FC0A0),
+        QuranPalette.paper || QuranPalette.sepia => const Color(0xFF9A7131),
+        QuranPalette.dark || QuranPalette.oled => const Color(0xFFD4B36B),
       };
 
   /// A translucent wash behind the verse the reader stopped on.
