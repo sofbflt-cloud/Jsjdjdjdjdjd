@@ -22,6 +22,12 @@ enum AdhanSound {
   /// «أذان ٢» — a second full call, a different voice.
   adhanTwo('adhan_2', 'adhan2', 'adhan_2'),
 
+  /// A short 42-second CC0 recording from Wikimedia Commons.
+  adhanThree('adhan_3', 'adhan3', 'adhan_3'),
+
+  /// A longer 154-second CC0 recording from Wikimedia Commons.
+  adhanFour('adhan_4', 'adhan4', 'adhan_4'),
+
   /// «تنبيه ١» — a short alert rather than a recitation.
   tanbihOne('tanbih_1', 'tanbih1', 'tanbih_1'),
 
@@ -49,13 +55,22 @@ enum AdhanSound {
   /// The clip as iOS names it: a file inside the app bundle, not a Flutter
   /// asset. iOS truncates a notification sound at 30 seconds, so the copies in
   /// `ios/Runner/Sounds` are trimmed to 28 s on purpose.
-  String? get darwinSoundName =>
-      rawResource == null ? null : '$rawResource.wav';
+  String? get darwinSoundName {
+    // The two new recordings are bundled as Ogg for Android notification
+    // channels. iOS falls back to its default notification sound until
+    // platform-native CAF/WAV variants are bundled separately.
+    if (this == AdhanSound.adhanThree || this == AdhanSound.adhanFour) {
+      return null;
+    }
+    return rawResource == null ? null : '$rawResource.wav';
+  }
 
   /// The clips the reader can audition, in the order they are offered.
   static const List<AdhanSound> bundled = <AdhanSound>[
     adhanOne,
     adhanTwo,
+    adhanThree,
+    adhanFour,
     tanbihOne,
     tanbihTwo,
     tanbihThree,

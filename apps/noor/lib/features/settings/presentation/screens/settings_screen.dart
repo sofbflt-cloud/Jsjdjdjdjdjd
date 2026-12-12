@@ -10,6 +10,7 @@ import 'package:awan/core/services/location/app_location.dart';
 import 'package:awan/core/services/location/cities.dart';
 import 'package:awan/core/settings/app_settings.dart';
 import 'package:awan/core/settings/settings_controller.dart';
+import 'package:awan/core/l10n/language_catalog.dart';
 import 'package:awan/core/theme/app_settings_provider.dart';
 import 'package:awan/core/utils/clock_shift.dart';
 import 'package:awan/core/utils/date_x.dart';
@@ -150,16 +151,22 @@ class SettingsScreen extends ConsumerWidget {
           _Section(
             title: l10n.language,
             children: <Widget>[
-              SegmentedButton<String>(
-                segments: <ButtonSegment<String>>[
-                  ButtonSegment<String>(value: 'ar', label: Text(l10n.arabic)),
-                  ButtonSegment<String>(value: 'en', label: Text(l10n.english)),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  for (final AppLanguage language in kAppLanguages)
+                    ChoiceChip(
+                      label: Text(language.nativeName),
+                      selected: ui.localeCode == language.code,
+                      onSelected: (bool selected) {
+                        if (selected) {
+                          ref.read(settingsControllerProvider.notifier)
+                              .setLocale(language.code);
+                        }
+                      },
+                    ),
                 ],
-                selected: <String>{ui.localeCode},
-                showSelectedIcon: false,
-                onSelectionChanged: (Set<String> selection) => ref
-                    .read(settingsControllerProvider.notifier)
-                    .setLocale(selection.first),
               ),
             ],
           ),
@@ -306,17 +313,27 @@ class SettingsScreen extends ConsumerWidget {
               // The per-adhan detail lives one tap away: five prayers × (how it
               // alerts you + when it goes quiet) does not belong in a column of
               // switches.
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.tune),
-                title: Text(l10n.adhanAlertPerPrayer),
-                subtitle: Text(l10n.adhanAlertHint),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AdhanAlertsScreen(),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdhanAlertsScreen(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.notifications_active_outlined),
+                  label: Text(l10n.adhanAlertPerPrayer),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(58),
+                    alignment: AlignmentDirectional.centerStart,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.adhanAlertHint,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               // The hourglass: one switch for both the system notification and
               // the floating card, so the two can never disagree.

@@ -81,6 +81,8 @@ class AppSettings {
     this.activeTafsirId = 16,
     this.librarySource = 'shamela',
     this.onboardingSeen = false,
+    this.languageSelected = false,
+    this.adhanSetupSeen = false,
   });
 
   // ------------------------------------------------------------- interface
@@ -234,8 +236,11 @@ class AppSettings {
   final int activeTafsirId;
   final String librarySource;
   final bool onboardingSeen;
+  final bool languageSelected;
+  /// Whether the first-run full-screen prayer-alert setup was completed.
+  final bool adhanSetupSeen;
 
-  bool get isArabic => localeCode == 'ar';
+  bool get isArabic => localeCode == 'ar' || localeCode == 'ur';
   bool get isElderly => elderlyMode;
 
   /// The scale actually applied to the whole app.
@@ -319,6 +324,8 @@ class AppSettings {
     int? activeTafsirId,
     String? librarySource,
     bool? onboardingSeen,
+    bool? languageSelected,
+    bool? adhanSetupSeen,
   }) {
     return AppSettings(
       localeCode: localeCode ?? this.localeCode,
@@ -388,6 +395,8 @@ class AppSettings {
       activeTafsirId: activeTafsirId ?? this.activeTafsirId,
       librarySource: librarySource ?? this.librarySource,
       onboardingSeen: onboardingSeen ?? this.onboardingSeen,
+      languageSelected: languageSelected ?? this.languageSelected,
+      adhanSetupSeen: adhanSetupSeen ?? this.adhanSetupSeen,
     );
   }
 
@@ -455,6 +464,8 @@ class AppSettings {
         'activeTafsirId': activeTafsirId,
         'librarySource': librarySource,
         'onboardingSeen': onboardingSeen,
+        'languageSelected': languageSelected,
+        'adhanSetupSeen': adhanSetupSeen,
       };
 
   static AppSettings fromJson(Map<String, dynamic> json) {
@@ -537,9 +548,9 @@ class AppSettings {
         'quranShowMutashabihat',
         defaults.quranShowMutashabihat,
       ),
-      adhanSound: adhanWire == AdhanSound.adhanTwo.wire
-          ? AdhanSound.adhanTwo
-          : AdhanSound.adhanOne,
+      adhanSound: AdhanSound.fromWire(
+        adhanWire is String ? adhanWire : null,
+      ),
       notificationVibration:
           pick<bool>('notificationVibration', defaults.notificationVibration),
       lockScreenAllDay: false,
@@ -607,6 +618,13 @@ class AppSettings {
       activeTafsirId: pick<int>('activeTafsirId', defaults.activeTafsirId),
       librarySource: pick<String>('librarySource', defaults.librarySource),
       onboardingSeen: pick<bool>('onboardingSeen', defaults.onboardingSeen),
+      languageSelected: pick<bool>('languageSelected', json.containsKey('localeCode')),
+      // Existing users already completed the earlier onboarding, so do not
+      // interrupt them with the new adhan setup after an app update.
+      adhanSetupSeen: pick<bool>(
+        'adhanSetupSeen',
+        pick<bool>('onboardingSeen', false),
+      ),
     );
   }
 

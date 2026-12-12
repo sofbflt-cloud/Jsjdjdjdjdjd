@@ -8,6 +8,10 @@ import 'package:awan/features/adhkar/presentation/screens/adhkar_screen.dart';
 import 'package:awan/features/midad/presentation/screens/midad_screen.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/qibla_screen.dart';
 import 'package:awan/features/tasbih/presentation/screens/tasbih_screen.dart';
+import 'package:awan/features/islamic_learning/presentation/screens/prayer_learning_screen.dart';
+import 'package:awan/features/islamic_learning/presentation/screens/wudu_learning_screen.dart';
+import 'package:awan/features/islamic_learning/presentation/screens/fasting_screen.dart';
+import 'package:awan/features/asma_ul_husna/presentation/screens/allah_names_screen.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
 /// The dashboard's shortcut grid.
@@ -54,6 +58,28 @@ class QuickActions extends StatelessWidget {
         icon: Icons.wb_twilight_rounded,
         label: l10n.adhkarTitle,
         builder: () => const AdhkarScreen(),
+      ),
+      _Action(
+        icon: Icons.mosque_outlined,
+        label: Localizations.localeOf(context).languageCode == 'ar' ? 'تعليم الصلاة' : 'How to pray',
+        builder: () => const PrayerLearningScreen(),
+      ),
+      _Action(
+        icon: Icons.water_drop_outlined,
+        label: Localizations.localeOf(context).languageCode == 'ar' ? 'تعليم الوضوء' : 'Learn wudu',
+        builder: () => const WuduLearningScreen(),
+      ),
+      _Action(
+        icon: Icons.nights_stay_outlined,
+        label: Localizations.localeOf(context).languageCode == 'ar' ? 'الصيام' : 'Fasting',
+        builder: () => const FastingScreen(),
+      ),
+      _Action(
+        icon: Icons.auto_awesome_outlined,
+        label: Localizations.localeOf(context).languageCode == 'ar'
+            ? 'أسماء الله الحسنى'
+            : '99 Names of Allah',
+        builder: () => const AllahNamesScreen(),
       ),
     ];
 

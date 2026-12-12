@@ -21,6 +21,7 @@ import 'package:awan/features/prayer_engine/presentation/screens/monthly_timetab
 import 'package:awan/features/prayer_engine/presentation/screens/qibla_screen.dart';
 import 'package:awan/features/settings/presentation/screens/about_screen.dart';
 import 'package:awan/features/settings/presentation/screens/settings_screen.dart';
+import 'package:awan/features/settings/presentation/screens/first_run_adhan_setup_screen.dart';
 import 'package:awan/features/tasbih/presentation/screens/tasbih_screen.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
@@ -71,19 +72,27 @@ class _AppShellState extends ConsumerState<AppShell>
 
   Future<void> _startup() async {
     await _requestFirstRunPermissions();
+    await _showFirstRunAdhanSetupIfNeeded();
     await _topUpAdhanSchedule();
     await _armSilenceWindows();
     await _consumePendingPrayerPayload();
     await _maybeShowLatestPrayer();
   }
 
+  Future<void> _showFirstRunAdhanSetupIfNeeded() async {
+    if (ref.read(settingsProvider).adhanSetupSeen || !mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => const FirstRunAdhanSetupScreen(),
+      ),
+    );
+  }
+
   Future<void> _requestFirstRunPermissions() async {
     if (ref.read(settingsProvider).onboardingSeen) return;
     try {
       await ref.read(locationActionProvider.notifier).detect();
-    } catch (_) {}
-    try {
-      await ref.read(notificationServiceProvider).requestPermissions();
     } catch (_) {}
       try {
         final bool overlayAllowed =

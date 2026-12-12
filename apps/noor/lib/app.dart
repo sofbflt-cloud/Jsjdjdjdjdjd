@@ -9,6 +9,7 @@ import 'package:awan/core/theme/app_settings_provider.dart';
 import 'package:awan/core/theme/app_theme.dart';
 import 'package:awan/features/prayer_engine/presentation/widgets/pre_prayer_banner.dart';
 import 'package:awan/features/shell/presentation/app_shell.dart';
+import 'package:awan/features/islamic_learning/presentation/screens/language_selection_screen.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
 /// The root widget (Task 5 of Step 2).
@@ -81,7 +82,7 @@ class _AppFrame extends ConsumerWidget {
         // the surface tappable — only the card itself takes touches.
         child: Stack(
           children: <Widget>[
-            _Bootstrapper(child: child),
+            FirstRunLanguageGate(child: _Bootstrapper(child: child)),
             const PrePrayerBanner(),
           ],
         ),

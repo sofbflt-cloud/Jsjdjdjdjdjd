@@ -94,6 +94,9 @@ class AdhanAlertsScreen extends ConsumerWidget {
             _PrayerAlertCard(
               prayer: prayer,
               title: _prayerName(l10n, prayer),
+              enabled: settings.isPrayerEnabled(prayer.key),
+              onEnabled: (bool value) =>
+                  _setPrayerEnabled(context, ref, prayer, value),
               mode: prefs.alertModeFor(prayer.key),
               silentEnabled: settings.silentModeEnabled,
               startMinutes: prefs.silentStartFor(prayer.key),
@@ -111,7 +114,7 @@ class AdhanAlertsScreen extends ConsumerWidget {
             title: l10n.adhanSoundTitle,
             hint: l10n.adhanSoundHint,
             selected: settings.adhanSound,
-            choices: const <AdhanSound>[AdhanSound.adhanOne, AdhanSound.adhanTwo],
+            choices: const <AdhanSound>[AdhanSound.adhanOne, AdhanSound.adhanTwo, AdhanSound.adhanThree, AdhanSound.adhanFour],
             onSelected: (AdhanSound sound) => _setAdhanSound(context, ref, sound),
           ),
           SizedBox(height: 14.h),
@@ -164,6 +167,37 @@ class AdhanAlertsScreen extends ConsumerWidget {
         PrayerName.maghrib => l10n.maghrib,
         PrayerName.isha => l10n.isha,
       };
+
+  /// Enables/disables this prayer independently. The OS permission is
+  /// requested only when the user actually turns a prayer on.
+  Future<void> _setPrayerEnabled(
+    BuildContext context,
+    WidgetRef ref,
+    PrayerName prayer,
+    bool value,
+  ) async {
+    final AppSettings current = ref.read(settingsProvider);
+    final SettingsController controller =
+        ref.read(settingsControllerProvider.notifier);
+
+    if (value && !current.notificationsEnabled) {
+      final bool granted =
+          await ref.read(notificationServiceProvider).requestPermissions();
+      if (!granted) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.notificationsDenied)),
+          );
+        }
+        return;
+      }
+      await controller.setNotificationsEnabled(true);
+    }
+
+    await controller.togglePrayerNotification(prayer.key, value);
+    await _rearm(ref);
+    ref.invalidate(pendingAdhanCountProvider);
+  }
 
   /// Saves the mode *and* re-arms: the channels a notification uses are chosen
   /// when it is scheduled, so a fresh plan is what makes the choice take effect.
@@ -251,6 +285,8 @@ class _PrayerAlertCard extends StatelessWidget {
   const _PrayerAlertCard({
     required this.prayer,
     required this.title,
+    required this.enabled,
+    required this.onEnabled,
     required this.mode,
     required this.silentEnabled,
     required this.startMinutes,
@@ -262,6 +298,8 @@ class _PrayerAlertCard extends StatelessWidget {
 
   final PrayerName prayer;
   final String title;
+  final bool enabled;
+  final ValueChanged<bool> onEnabled;
   final AdhanAlertMode mode;
   final bool silentEnabled;
   final int startMinutes;
@@ -284,19 +322,26 @@ class _PrayerAlertCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(Icons.access_time, size: 18.sp, color: theme.colorScheme.outline),
+                Icon(Icons.access_time, size: 20.sp, color: theme.colorScheme.primary),
                 SizedBox(width: 8.w),
-                Text(
-                  title,
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
                 ),
+                Switch(value: enabled, onChanged: onEnabled),
               ],
             ),
             SizedBox(height: 10.h),
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<AdhanAlertMode>(
+            IgnorePointer(
+              ignoring: !enabled,
+              child: Opacity(
+                opacity: enabled ? 1 : 0.42,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<AdhanAlertMode>(
                 segments: <ButtonSegment<AdhanAlertMode>>[
                   ButtonSegment<AdhanAlertMode>(
                     value: AdhanAlertMode.quiet,
@@ -318,10 +363,12 @@ class _PrayerAlertCard extends StatelessWidget {
                 showSelectedIcon: false,
                 onSelectionChanged: (Set<AdhanAlertMode> value) =>
                     onMode(value.first),
+                  ),
+                ),
               ),
             ),
             SizedBox(height: 6.h),
-            if (!silentEnabled)
+            if (enabled && !silentEnabled)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
@@ -330,7 +377,7 @@ class _PrayerAlertCard extends StatelessWidget {
                   label: Text(l10n.silentMode),
                 ),
               )
-            else ...<Widget>[
+            else if (enabled) ...<Widget>[
               Divider(height: 18.h),
               Row(
                 children: <Widget>[
@@ -435,6 +482,8 @@ class _SoundPickerState extends ConsumerState<_SoundPicker> {
         AdhanSound.silent => l10n.soundSilent,
         AdhanSound.adhanOne => l10n.soundAdhan1,
         AdhanSound.adhanTwo => l10n.soundAdhan2,
+        AdhanSound.adhanThree => l10n.soundAdhan3,
+        AdhanSound.adhanFour => l10n.soundAdhan4,
         AdhanSound.tanbihOne => l10n.soundTanbih1,
         AdhanSound.tanbihTwo => l10n.soundTanbih2,
         AdhanSound.tanbihThree => l10n.soundTanbih3,
