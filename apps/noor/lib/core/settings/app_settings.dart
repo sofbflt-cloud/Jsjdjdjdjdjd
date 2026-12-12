@@ -237,7 +237,7 @@ class AppSettings {
   final bool onboardingSeen;
   final bool languageSelected;
 
-  bool get isArabic => localeCode == 'ar';
+  bool get isArabic => localeCode == 'ar' || localeCode == 'ur';
   bool get isElderly => elderlyMode;
 
   /// The scale actually applied to the whole app.
