@@ -98,6 +98,20 @@ jobs:
         working-directory: apps/noor
         run: flutter pub get
 
+      - name: Bundle additional CC0 adhan recordings
+        shell: bash
+        run: |
+          set -euo pipefail
+          RAW="apps/noor/android/app/src/main/res/raw"
+          mkdir -p "$RAW"
+          curl --fail --location --retry 3 --output "$RAW/adhan_3.ogg" \
+            'https://commons.wikimedia.org/wiki/Special:Redirect/file/Beautiful_adhan.ogg'
+          curl --fail --location --retry 3 --output "$RAW/adhan_4.ogg" \
+            'https://commons.wikimedia.org/wiki/Special:Redirect/file/Adhan.ogg'
+          test -s "$RAW/adhan_3.ogg"
+          test -s "$RAW/adhan_4.ogg"
+          file "$RAW/adhan_3.ogg" "$RAW/adhan_4.ogg"
+
       - name: Analyze Dart source
         working-directory: apps/noor
         shell: bash
