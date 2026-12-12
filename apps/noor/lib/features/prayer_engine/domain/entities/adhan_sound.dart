@@ -22,10 +22,10 @@ enum AdhanSound {
   /// «أذان ٢» — a second full call, a different voice.
   adhanTwo('adhan_2', 'adhan2', 'adhan_2'),
 
-  /// A short 42-second CC0 recording from Wikimedia Commons.
+  /// A 154-second CC0 recording: Beautiful adhan by Adam-synagda.
   adhanThree('adhan_3', 'adhan3', 'adhan_3'),
 
-  /// A longer 154-second CC0 recording from Wikimedia Commons.
+  /// A 183-second CC BY-SA 4.0 recording: Azan by Andrewler.
   adhanFour('adhan_4', 'adhan4', 'adhan_4'),
 
   /// «تنبيه ١» — a short alert rather than a recitation.
@@ -105,17 +105,24 @@ enum AdhanSound {
   static const String vibrateChannelId = 'awan.adhan.vibrate-v2';
   static const String quietChannelId = 'awan.adhan.quiet-v2';
 
+  /// Android freezes a channel's sound at creation. These two resources were
+  /// absent in older builds, so they deliberately use fresh v2 channel ids.
+  String get _channelGeneration =>
+      this == AdhanSound.adhanThree || this == AdhanSound.adhanFour
+          ? '-v2'
+          : '';
+
   /// The channel that plays this clip for the adhan itself.
   String adhanChannelId() => rawResource == null
       ? (this == AdhanSound.silent ? quietChannelId : systemAdhanChannelId)
-      : 'awan.adhan.s-$key';
+      : 'awan.adhan.s-$key$_channelGeneration';
 
   /// The channel that plays this clip for the reminder before the adhan.
   String reminderChannelId() => rawResource == null
       ? (this == AdhanSound.silent
           ? silentReminderChannelId
           : systemReminderChannelId)
-      : 'awan.adhan.reminder.s-$key';
+      : 'awan.adhan.reminder.s-$key$_channelGeneration';
 
   /// Every channel this enum can ask for, so they can be created up front.
   static Set<String> get allChannelIds => <String>{
