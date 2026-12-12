@@ -82,6 +82,7 @@ class AppSettings {
     this.librarySource = 'shamela',
     this.onboardingSeen = false,
     this.languageSelected = false,
+    this.adhanSetupSeen = false,
   });
 
   // ------------------------------------------------------------- interface
@@ -236,6 +237,8 @@ class AppSettings {
   final String librarySource;
   final bool onboardingSeen;
   final bool languageSelected;
+  /// Whether the first-run full-screen prayer-alert setup was completed.
+  final bool adhanSetupSeen;
 
   bool get isArabic => localeCode == 'ar' || localeCode == 'ur';
   bool get isElderly => elderlyMode;
@@ -322,6 +325,7 @@ class AppSettings {
     String? librarySource,
     bool? onboardingSeen,
     bool? languageSelected,
+    bool? adhanSetupSeen,
   }) {
     return AppSettings(
       localeCode: localeCode ?? this.localeCode,
@@ -392,6 +396,7 @@ class AppSettings {
       librarySource: librarySource ?? this.librarySource,
       onboardingSeen: onboardingSeen ?? this.onboardingSeen,
       languageSelected: languageSelected ?? this.languageSelected,
+      adhanSetupSeen: adhanSetupSeen ?? this.adhanSetupSeen,
     );
   }
 
@@ -460,6 +465,7 @@ class AppSettings {
         'librarySource': librarySource,
         'onboardingSeen': onboardingSeen,
         'languageSelected': languageSelected,
+        'adhanSetupSeen': adhanSetupSeen,
       };
 
   static AppSettings fromJson(Map<String, dynamic> json) {
@@ -613,6 +619,12 @@ class AppSettings {
       librarySource: pick<String>('librarySource', defaults.librarySource),
       onboardingSeen: pick<bool>('onboardingSeen', defaults.onboardingSeen),
       languageSelected: pick<bool>('languageSelected', json.containsKey('localeCode')),
+      // Existing users already completed the earlier onboarding, so do not
+      // interrupt them with the new adhan setup after an app update.
+      adhanSetupSeen: pick<bool>(
+        'adhanSetupSeen',
+        pick<bool>('onboardingSeen', false),
+      ),
     );
   }
 
