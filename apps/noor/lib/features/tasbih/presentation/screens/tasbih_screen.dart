@@ -244,7 +244,7 @@ class _TasbihScreenState extends State<TasbihScreen> with TickerProviderStateMix
                           style: TextStyle(fontSize: 15 * scale, color: green, fontWeight: FontWeight.w800)),
                         const Spacer(flex: 2),
                         SizedBox(
-                          height: 172 * scale,
+                          height: 190 * scale,
                           width: double.infinity,
                           child: AnimatedBuilder(
                             animation: _beadMotion,
@@ -300,59 +300,124 @@ class _TasbihStat extends StatelessWidget {
 }
 
 class _TasbihBeadsPainter extends CustomPainter {
-  const _TasbihBeadsPainter({required this.color, required this.progress, required this.phase});
+  const _TasbihBeadsPainter({
+    required this.color,
+    required this.progress,
+    required this.phase,
+  });
+
   final Color color;
   final double progress;
   final double phase;
 
+  static const int _beadCount = 33;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final double unit = size.width / 34;
-    final double radius = (unit * 0.39).clamp(5.5, 13.0).toDouble();
-    final double centreY = size.height * 0.48;
-    final Paint stringPaint = Paint()..color = color.withOpacity(0.42)
-      ..strokeWidth = 3..style = PaintingStyle.stroke;
+    if (size.width <= 0 || size.height <= 0) return;
+
+    // The string and bead centres use the entire available width. The first
+    // and last beads sit just inside the canvas edge, without a side inset.
+    final double spacing = size.width / _beadCount;
+    final double radius = (spacing * 0.46).clamp(4.2, 18.0).toDouble();
+    final double baseY = size.height * 0.43;
+    final double curveDepth = size.height * 0.25;
+
+    final Paint stringPaint = Paint()
+      ..color = color.withOpacity(0.52)
+      ..strokeWidth = (radius * 0.22).clamp(1.4, 3.2)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
     final Path stringPath = Path()
-      ..moveTo(0, size.height * 0.20)
-      ..cubicTo(size.width * 0.24, size.height * 0.95,
-          size.width * 0.76, size.height * 0.95, size.width, size.height * 0.20);
+      ..moveTo(0, baseY)
+      ..quadraticBezierTo(
+        size.width * 0.5,
+        baseY + curveDepth * 1.65,
+        size.width,
+        baseY,
+      );
     canvas.drawPath(stringPath, stringPaint);
 
-    for (int i = 0; i < 33; i++) {
-      final double angle = phase * math.pi * 2 + i * 0.19;
-      final double movement = math.sin(angle);
-      final double x = unit * (i + 0.72) + movement * unit * 0.10;
-      final double normal = (i - 16).abs() / 16;
-      final double y = centreY + normal * size.height * 0.12 + movement * 2.2;
-      final double beadRadius = radius * (1 + 0.045 * math.sin(angle + 0.8));
-      final Offset centre = Offset(x, y);
-      final Rect rect = Rect.fromCircle(center: centre, radius: beadRadius);
-      final int activeIndex = (progress * 33).floor().clamp(0, 32).toInt();
-      final bool completed = i < activeIndex;
-      final bool active = i == activeIndex;
-      final Paint bead = Paint()..shader = RadialGradient(
-        center: const Alignment(-0.35, -0.42), radius: 1.15,
-        colors: <Color>[
-          Color.lerp(color, Colors.white, completed ? 0.72 : 0.62)!,
-          Color.lerp(color, Colors.white, 0.12)!, color,
-          Color.lerp(color, Colors.black, 0.45)!,
-        ],
-        stops: const <double>[0, 0.23, 0.65, 1],
-      ).createShader(rect);
-      canvas.drawCircle(centre, beadRadius * (active ? 1.12 : 1.0), bead);
+    final int activeIndex =
+        (progress.clamp(0.0, 1.0) * _beadCount).floor().clamp(0, _beadCount - 1);
+    final double pulse = math.sin(phase * math.pi).clamp(0.0, 1.0);
+    final double activeScale = 1.0 + pulse * 0.34;
+
+    for (int index = 0; index < _beadCount; index++) {
+      final double t = (index + 0.5) / _beadCount;
+      final double distanceFromMiddle = (t - 0.5).abs() * 2;
+      final double y = baseY + curveDepth * (1 - distanceFromMiddle * distanceFromMiddle);
+      final bool completed = index < activeIndex;
+      final bool active = index == activeIndex;
+
+      // Only the bead that is being counted moves. This makes every tap read
+      // as a physical step along the tasbih rather than a uniform wave.
+      final double lift = active ? pulse * radius * 0.48 : 0;
+      final double x = size.width * t;
+      final Offset centre = Offset(x, y - lift);
+      final double beadRadius = radius * (active ? activeScale : 1.0);
+      final Rect beadRect = Rect.fromCircle(
+        center: centre,
+        radius: beadRadius,
+      );
+
       if (active) {
-        canvas.drawCircle(centre, beadRadius * 1.48, Paint()
-          ..color = color.withOpacity(0.22 + phase * 0.12)
-          ..style = PaintingStyle.stroke..strokeWidth = 2.2);
+        canvas.drawCircle(
+          centre,
+          beadRadius * (1.42 + pulse * 0.12),
+          Paint()
+            ..color = color.withOpacity(0.13 + pulse * 0.18)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+        );
+        canvas.drawCircle(
+          centre,
+          beadRadius * 1.42,
+          Paint()
+            ..color = color.withOpacity(0.48 + pulse * 0.22)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4 + pulse * 1.2,
+        );
       }
-      canvas.drawCircle(centre, beadRadius * (active ? 1.12 : 1.0), Paint()..color = Colors.white.withOpacity(0.28)
-        ..style = PaintingStyle.stroke..strokeWidth = 1.6);
-      canvas.drawCircle(Offset(x - beadRadius * 0.30, y - beadRadius * 0.34),
-        beadRadius * 0.23, Paint()..color = Colors.white.withOpacity(0.78));
+
+      final Color highlight =
+          Color.lerp(color, Colors.white, completed || active ? 0.76 : 0.60)!;
+      final Paint beadPaint = Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.38, -0.44),
+          radius: 1.12,
+          colors: <Color>[
+            highlight,
+            Color.lerp(color, Colors.white, 0.16)!,
+            color,
+            Color.lerp(color, Colors.black, 0.48)!,
+          ],
+          stops: const <double>[0, 0.27, 0.68, 1],
+        ).createShader(beadRect);
+
+      canvas.drawCircle(centre, beadRadius, beadPaint);
+      canvas.drawCircle(
+        centre,
+        beadRadius,
+        Paint()
+          ..color = Colors.white.withOpacity(active ? 0.68 : 0.30)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = active ? 1.9 : 1.0,
+      );
+      canvas.drawCircle(
+        Offset(
+          centre.dx - beadRadius * 0.30,
+          centre.dy - beadRadius * 0.34,
+        ),
+        beadRadius * 0.20,
+        Paint()..color = Colors.white.withOpacity(0.82),
+      );
     }
   }
 
   @override
   bool shouldRepaint(covariant _TasbihBeadsPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.progress != progress || oldDelegate.phase != phase;
+      oldDelegate.color != color ||
+      oldDelegate.progress != progress ||
+      oldDelegate.phase != phase;
 }
