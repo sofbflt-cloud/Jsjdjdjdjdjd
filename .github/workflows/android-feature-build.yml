@@ -163,24 +163,15 @@ jobs:
           sha256sum Noor-Android-*.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish downloadable Android release
-        uses: softprops/action-gh-release@v2
+      - name: Upload downloadable Android release artifacts
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: android-feature-${{ github.sha }}
-          name: Muslim Android release ${{ github.run_number }}
-          prerelease: false
-          draft: false
-          target_commitish: ${{ github.sha }}
-          body: |
-            Android release build built from `feature/islamic-learning-language-fasting`.
-
-            Commit: ${{ github.sha }}
-
-            APK signatures are verified against the repository's stable sideload signing key.
-            Download the universal APK for general compatibility, the armeabi-v7a APK for 32-bit ARM, or the arm64-v8a APK for 64-bit ARM Android phones.
-          files: |
+          name: Noor-Android-release-${{ github.sha }}
+          path: |
             apps/noor/build/app/outputs/flutter-apk/Noor-Android-universal.apk
             apps/noor/build/app/outputs/flutter-apk/Noor-Android-arm64-v8a.apk
             apps/noor/build/app/outputs/flutter-apk/Noor-Android-armeabi-v7a.apk
             apps/noor/build/app/outputs/flutter-apk/Noor-Android-x86_64.apk
             apps/noor/build/app/outputs/flutter-apk/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
