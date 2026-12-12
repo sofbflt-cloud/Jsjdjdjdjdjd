@@ -23,11 +23,41 @@ import 'package:awan/l10n/app_localizations.dart';
 /// events in a household. Each row chooses how its adhan announces itself, and
 /// when the ringer goes quiet around it. Everything here re-arms the schedule on
 /// save, so a change is real rather than a stored wish.
-class AdhanAlertsScreen extends ConsumerWidget {
-  const AdhanAlertsScreen({super.key});
+class AdhanAlertsScreen extends ConsumerStatefulWidget {
+  const AdhanAlertsScreen({super.key, this.initialPrayerKey});
+
+  final String? initialPrayerKey;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdhanAlertsScreen> createState() => _AdhanAlertsScreenState();
+}
+
+class _AdhanAlertsScreenState extends ConsumerState<AdhanAlertsScreen> {
+  final Map<String, GlobalKey> _prayerKeys = <String, GlobalKey>{
+    for (final PrayerName prayer in PrayerName.obligatory)
+      prayer.key: GlobalKey(),
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? target =
+          _prayerKeys[widget.initialPrayerKey]?.currentContext;
+      if (target != null) {
+        Scrollable.ensureVisible(
+          target,
+          alignment: 0.12,
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final WidgetRef ref = this.ref;
     final AppLocalizations l10n = context.l10n;
     final AppSettings settings = ref.watch(settingsProvider);
     final AdhanPreferences prefs = settings.adhanPreferences;
@@ -92,6 +122,7 @@ class AdhanAlertsScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           for (final PrayerName prayer in PrayerName.obligatory)
             _PrayerAlertCard(
+              key: _prayerKeys[prayer.key],
               prayer: prayer,
               title: _prayerName(l10n, prayer),
               enabled: settings.isPrayerEnabled(prayer.key),
@@ -283,6 +314,7 @@ class AdhanAlertsScreen extends ConsumerWidget {
 
 class _PrayerAlertCard extends StatelessWidget {
   const _PrayerAlertCard({
+    super.key,
     required this.prayer,
     required this.title,
     required this.enabled,
