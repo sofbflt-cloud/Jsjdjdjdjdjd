@@ -386,7 +386,7 @@ mushaf = once(mushaf, "          color: _backdrop,\n",
                "use reader palette for Mushaf page")
 mushaf = once(
     mushaf,
-    "                                    color: _ink,,
+    "                                    color: _ink,",
     "                              color: appearance.palette.text,",
     "use reader ink for basmala",
 )
