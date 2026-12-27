@@ -149,6 +149,7 @@ class PrayerCalcSpec extends Equatable {
     required this.madhab,
     required this.highLatitude,
     this.adjustments = const <String, int>{},
+    this.sourceKey = 'calculated',
   });
 
   final double latitude;
@@ -157,6 +158,9 @@ class PrayerCalcSpec extends Equatable {
   final AsrMadhab madhab;
   final HighLatitude highLatitude;
   final Map<String, int> adjustments;
+
+  /// Cache identity for an external authority timetable versus the local engine.
+  final String sourceKey;
 
   static PrayerCalcSpec fallback({
     required double latitude,
@@ -173,6 +177,7 @@ class PrayerCalcSpec extends Equatable {
   String get cacheKeyPart =>
       '${latitude.toStringAsFixed(4)}|${longitude.toStringAsFixed(4)}'
       '|${method.key}|${madhab.key}|${highLatitude.key}'
+      '|$sourceKey'
       '|${adjustments.entries.map((MapEntry<String, int> e) => '${e.key}:${e.value}').join(',')}';
 
   @override
@@ -182,6 +187,7 @@ class PrayerCalcSpec extends Equatable {
         method,
         madhab,
         highLatitude,
+        sourceKey,
         adjustments.entries.map((MapEntry<String, int> e) => '${e.key}=${e.value}').join(','),
       ];
 }
