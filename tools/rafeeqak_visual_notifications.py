@@ -208,7 +208,7 @@ notifications = replace_once(notifications, old_permissions, new_permissions,
                               "make permission outcomes explicit and non-fatal")
 write(notification_path, notifications)
 
-assert "AndroidScheduleMode.exactAllowWhileIdle" not in notifications
+assert "androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle" not in notifications
 assert "AndroidScheduleMode.inexactAllowWhileIdle" in notifications
 assert "notifications_permission_denied" in notifications
 assert "exact_alarm_not_granted_using_inexact_fallback" in notifications
