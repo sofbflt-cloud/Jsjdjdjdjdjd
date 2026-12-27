@@ -79,6 +79,7 @@ def locate(root: ET.Element, labels: Iterable[str]) -> tuple[str, str] | None:
         for child in parent:
             parents[child] = parent
 
+    fallback: tuple[str, str] | None = None
     for node in root.iter("node"):
         text = normal(node.attrib.get("text", ""))
         desc = normal(node.attrib.get("content-desc", ""))
@@ -96,15 +97,16 @@ def locate(root: ET.Element, labels: Iterable[str]) -> tuple[str, str] | None:
                     return match, f"{(x1 + x2) // 2},{(y1 + y2) // 2}"
             target = parents.get(target)
 
-        # Some custom-painted controls expose the text bounds but not a
-        # separate clickable parent. A direct tap on the labelled element is
-        # still a real UI interaction, so use its own bounds as a fallback.
-        bounds = node.attrib.get("bounds", "")
-        parsed = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
-        if parsed:
-            x1, y1, x2, y2 = (int(part) for part in parsed.groups())
-            return match, f"{(x1 + x2) // 2},{(y1 + y2) // 2}"
-    return None
+        # Remember a direct-tap candidate, but keep looking: a non-clickable
+        # resume-card label can precede a clickable Surah ListTile with the same
+        # text in the accessibility tree.
+        if fallback is None:
+            bounds = node.attrib.get("bounds", "")
+            parsed = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+            if parsed:
+                x1, y1, x2, y2 = (int(part) for part in parsed.groups())
+                fallback = (match, f"{(x1 + x2) // 2},{(y1 + y2) // 2}")
+    return fallback
 
 
 def tap_labels(
