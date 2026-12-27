@@ -565,4 +565,7 @@ void main() {
 }
 """)
 
+import subprocess
+subprocess.run([sys.executable, str(TOOLS / "rafeeqak_reliability.py"), str(ROOT)], check=True)
+
 print("Rafeeqak features integrated.")
