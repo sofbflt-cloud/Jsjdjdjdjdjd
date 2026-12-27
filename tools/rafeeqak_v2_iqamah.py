@@ -403,4 +403,59 @@ settings_screen = replace_once(
 )
 write(settings_path, settings_screen)
 
+# Show the attribution beside the prayer dashboard too, not only in settings.
+dashboard_path = "features/prayer_engine/presentation/screens/dashboard_screen.dart"
+dashboard = read(dashboard_path)
+if "package:url_launcher/url_launcher.dart" not in dashboard:
+    dashboard = replace_once(
+        dashboard,
+        "import 'package:flutter_riverpod/flutter_riverpod.dart';",
+        "import 'package:flutter_riverpod/flutter_riverpod.dart';\n"
+        "import 'package:url_launcher/url_launcher.dart';",
+        "dashboard attribution link import",
+    )
+dashboard = replace_once(
+    dashboard,
+    "    final AppLocalizations l10n = context.l10n;\n"
+    "    final AppUiSettings ui = ref.watch(appSettingsProvider);",
+    "    final AppLocalizations l10n = context.l10n;\n"
+    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
+    "    final AppSettings settings = ref.watch(settingsProvider);",
+    "read prayer source for dashboard attribution",
+)
+dashboard = replace_once(
+    dashboard,
+    """      body: Column(
+        children: <Widget>[
+          const SilentNowBanner(),
+          Expanded(child: body),
+        ],
+      ),""",
+    """      body: Column(
+        children: <Widget>[
+          const SilentNowBanner(),
+          if (settings.prayerTimesSource == 'authority')
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16, end: 16, top: 3),
+                child: TextButton.icon(
+                  onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
+                  icon: const Icon(Icons.public_outlined, size: 14),
+                  label: const Text('Prayer times by Iqamah'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ),
+            ),
+          Expanded(child: body),
+        ],
+      ),""",
+    "show Iqamah attribution on prayer dashboard",
+)
+write(dashboard_path, dashboard)
+
 print("Authority prayer times, Isar cache, schedule overrides and source attribution applied.")
