@@ -211,6 +211,10 @@ jobs:
       - name: Install the release over the previous public version and test customer flows offline
         timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Emulator 37 rejects -accel off unless explicit TCG software
+          # emulation is enabled on hosted Linux runners without KVM access.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
           target: google_apis
