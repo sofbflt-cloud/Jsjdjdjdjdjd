@@ -1,4 +1,4 @@
-name: Muslim Android release build
+name: Rafeeqak Android release build
 
 on:
   push:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   assemble-and-build:
-    name: Assemble full NOOR source and build Android packages
+    name: Assemble Rafeeqak source and build Android packages
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -192,6 +192,9 @@ jobs:
       - name: Apply public release, adhan test and Quran reader improvements
         run: python3 tools/muslim_public_release.py apps/noor
 
+      - name: Apply Rafeeqak branding and prayer-location fixes
+        run: python3 tools/rafeeqak_refresh.py apps/noor
+
 
       - name: Commit the complete source tree to main
         shell: bash
@@ -266,7 +269,7 @@ jobs:
             if [ "$LEGACY_CERT" = "$PREVIOUS_RELEASE_CERT" ]; then
               cp "$LEGACY" "$KEYSTORE"
               KEY_ALIAS="androiddebugkey"
-              COMPATIBILITY="Matches the previous published APK signer (muslim-v1.1.0-ci.72)"
+              COMPATIBILITY="Matches the previous published APK signer (rafeeqak-v1.1.1-ci.72)"
               echo "Reusing the exact signer from the previous published APK."
             else
               keytool -genkeypair -v -noprompt                 -keystore "$KEYSTORE"                 -storepass android                 -alias muslim-sideload                 -keypass android                 -keyalg RSA -keysize 2048 -validity 10000                 -dname "CN=M Muslim Sideload,O=Muslim,C=US"
@@ -374,9 +377,9 @@ jobs:
         run: |
           set -euo pipefail
           APK_DIR="build/app/outputs/flutter-apk"
-          cp "$APK_DIR/app-release.apk" "$RUNNER_TEMP/MUSLIM-Android-universal.apk"
+          cp "$APK_DIR/app-release.apk" "$RUNNER_TEMP/RAFIQAK-Android-universal.apk"
           flutter build apk --release --split-per-abi
-          cp "$RUNNER_TEMP/MUSLIM-Android-universal.apk" "$APK_DIR/app-release.apk"
+          cp "$RUNNER_TEMP/RAFIQAK-Android-universal.apk" "$APK_DIR/app-release.apk"
           test -s "$APK_DIR/app-arm64-v8a-release.apk"
           test -s "$APK_DIR/app-armeabi-v7a-release.apk"
           test -s "$APK_DIR/app-x86_64-release.apk"
@@ -473,13 +476,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ../../release
-          cp build/app/outputs/flutter-apk/app-release.apk ../../release/MUSLIM-Android.apk
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../../release/MUSLIM-Android-arm64.apk
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ../../release/MUSLIM-Android-armeabi-v7a.apk
-          cp build/app/outputs/flutter-apk/app-x86_64-release.apk ../../release/MUSLIM-Android-x86_64.apk
-          cp build/app/outputs/bundle/release/app-release.aab ../../release/MUSLIM-Android.aab
+          cp build/app/outputs/flutter-apk/app-release.apk ../../release/RAFIQAK-Android.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../../release/RAFIQAK-Android-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ../../release/RAFIQAK-Android-armeabi-v7a.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk ../../release/RAFIQAK-Android-x86_64.apk
+          cp build/app/outputs/bundle/release/app-release.aab ../../release/RAFIQAK-Android.aab
           cd ../../release
-          sha256sum MUSLIM-Android*.apk MUSLIM-Android.aab > SHA256SUMS.txt
+          sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab > SHA256SUMS.txt
           if [ -n "${ANDROID_UPLOAD_KEYSTORE_PATH:-}" ]; then
             SIGNING_MODE="Configured Android upload key"
           else
@@ -491,7 +494,7 @@ jobs:
           Source branch: main
           Source commit: ${GITHUB_SHA}
           Flutter channel: stable
-          Version: 1.1.0+${GITHUB_RUN_NUMBER}
+          Version: 1.1.1+${GITHUB_RUN_NUMBER}
           Signing: ${SIGNING_MODE}
           Signing certificate SHA-256: ${APK_SIGNING_CERT_SHA256}
           Signing compatibility: ${ANDROID_SIDELOAD_COMPATIBILITY}
@@ -504,7 +507,7 @@ jobs:
       - name: Upload Android packages
         uses: actions/upload-artifact@v4
         with:
-          name: MUSLIM-Android-Release
+          name: RAFIQAK-Android-Release
           path: release/*
           if-no-files-found: error
           retention-days: 30
@@ -512,20 +515,20 @@ jobs:
       - name: Publish GitHub Release packages
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: muslim-v1.1.0-ci.${{ github.run_number }}
-          name: م | مسلم Android build ${{ github.run_number }}
+          tag_name: rafeeqak-v1.1.1-ci.${{ github.run_number }}
+          name: رفيقك Android build ${{ github.run_number }}
           body: |
-            م | مسلم Android release-mode build from the assembled source tree.
+            رفيقك Android release-mode build from the assembled source tree.
             Review BUILD-INFO.txt and SHA256SUMS.txt before distribution.
             If no Android upload keystore secrets were configured, this build uses the persistent CI sideload key and is not a Google Play upload-signed release.
             ABI-specific APKs are provided for smaller downloads. Use ARM64 on most modern Android phones; use the universal APK if you are unsure.
             APK installation was smoke-tested on an Android 16 x86_64 emulator.
           files: |
-            release/MUSLIM-Android.apk
-            release/MUSLIM-Android-arm64.apk
-            release/MUSLIM-Android-armeabi-v7a.apk
-            release/MUSLIM-Android-x86_64.apk
-            release/MUSLIM-Android.aab
+            release/RAFIQAK-Android.apk
+            release/RAFIQAK-Android-arm64.apk
+            release/RAFIQAK-Android-armeabi-v7a.apk
+            release/RAFIQAK-Android-x86_64.apk
+            release/RAFIQAK-Android.aab
             release/SHA256SUMS.txt
             release/BUILD-INFO.txt
         env:
