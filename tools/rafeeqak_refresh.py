@@ -53,18 +53,16 @@ pubspec, count = re.subn(
 if count != 1:
     raise SystemExit("Could not bump Rafeeqak build version")
 write("pubspec.yaml", pubspec)
-replace_once(
-    "lib/core/constants/app_constants.dart",
-    "static const String appNameAr = 'م | مسلم';\n  static const String appNameEn = 'M | Muslim';",
-    "static const String appNameAr = 'رفيقك';\n  static const String appNameEn = 'Rafeeqak';",
-    "Dart app names",
-)
-replace_once(
-    "lib/core/constants/app_constants.dart",
-    "static const String appVersion = '1.1.0';",
-    "static const String appVersion = '1.1.1';",
-    "Dart app version",
-)
+constants = read("lib/core/constants/app_constants.dart")
+for pattern, value, label in (
+    (r"(?m)^  static const String appNameAr = '[^']+';$", "  static const String appNameAr = 'رفيقك';", "Arabic Dart app name"),
+    (r"(?m)^  static const String appNameEn = '[^']+';$", "  static const String appNameEn = 'Rafeeqak';", "English Dart app name"),
+    (r"(?m)^  static const String appVersion = '[^']+';$", "  static const String appVersion = '1.1.1';", "Dart app version"),
+):
+    constants, count = re.subn(pattern, value, constants, count=1)
+    if count != 1:
+        raise SystemExit(f"Could not update {label}")
+write("lib/core/constants/app_constants.dart", constants)
 manifest = read("android/app/src/main/AndroidManifest.xml")
 manifest = re.sub(r'android:label="[^"]+"', 'android:label="@string/app_name"', manifest, count=1)
 if 'android:label="@string/app_name"' not in manifest:
