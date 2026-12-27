@@ -342,7 +342,7 @@ write(planner_path, planner)
 settings_path = "lib/features/settings/presentation/screens/settings_screen.dart"
 settings_screen = read(settings_path)
 settings_screen = settings_screen.replace(
-    "import 'package:url_launcher/url_launcher.dart';\\n",
+    "import 'package:url_launcher/url_launcher.dart';\n",
     "",
 )
 if "Prayer times by Iqamah" in settings_screen or "https://iqamah.org" in settings_screen:
@@ -352,15 +352,15 @@ write(settings_path, settings_screen)
 dashboard_path = "lib/features/prayer_engine/presentation/screens/dashboard_screen.dart"
 dashboard = read(dashboard_path)
 dashboard = dashboard.replace(
-    "import 'package:url_launcher/url_launcher.dart';\\n",
+    "import 'package:url_launcher/url_launcher.dart';\n",
     "",
 )
 dashboard = replace_once(
     dashboard,
-    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\\n"
-    "    final AppSettings settings = ref.watch(settingsProvider);\\n"
+    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
+    "    final AppSettings settings = ref.watch(settingsProvider);\n"
     "    final AsyncValue<PrayerTimesEntity> today =",
-    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\\n"
+    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
     "    final AsyncValue<PrayerTimesEntity> today =",
     "remove settings-only Iqamah attribution state",
 )
@@ -373,29 +373,29 @@ about_path = "lib/features/settings/presentation/screens/about_screen.dart"
 about = read(about_path)
 about = replace_once(
     about,
-    "          const SizedBox(height: 14),\\n"
-    "          const SizedBox(height: 14),\\n"
-    "          Card(\\n"
+    "          const SizedBox(height: 14),\n"
+    "          const SizedBox(height: 14),\n"
+    "          Card(\n"
     "            clipBehavior: Clip.antiAlias,",
-    "          const SizedBox(height: 14),\\n"
-    "          Card(\\n"
+    "          const SizedBox(height: 14),\n"
+    "          Card(\n"
     "            clipBehavior: Clip.antiAlias,",
     "remove duplicate About screen spacer",
 )
 about = replace_once(
     about,
-    "          ),\\n"
-    "          Card(\\n"
-    "            child: Column(\\n"
-    "              children: <Widget>[\\n"
-    "                ListTile(\\n"
+    "          ),\n"
+    "          Card(\n"
+    "            child: Column(\n"
+    "              children: <Widget>[\n"
+    "                ListTile(\n"
     "                  leading: const Icon(Icons.support_agent_outlined),",
-    "          ),\\n"
-    "          const SizedBox(height: 16),\\n"
-    "          Card(\\n"
-    "            child: Column(\\n"
-    "              children: <Widget>[\\n"
-    "                ListTile(\\n"
+    "          ),\n"
+    "          const SizedBox(height: 16),\n"
+    "          Card(\n"
+    "            child: Column(\n"
+    "              children: <Widget>[\n"
+    "                ListTile(\n"
     "                  leading: const Icon(Icons.support_agent_outlined),",
     "add clear gap before support card",
 )
