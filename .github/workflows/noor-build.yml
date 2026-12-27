@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: rafeeqak-android-release-verified-v3
+  group: rafeeqak-android-release-verified-v4
   cancel-in-progress: false
 
 jobs:
@@ -461,7 +461,7 @@ jobs:
           echo "All four APK variants passed V1/V2 signing, 16 KB page alignment, package and SDK checks."
 
       - name: Install APK on Android 16 emulator
-        timeout-minutes: 8
+        timeout-minutes: 3
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
