@@ -106,7 +106,7 @@ write(entities_path, entities)
 
 # Persist which source the user chose. Existing installations default to the
 # authority/country timetable, with the local method as a one-tap alternative.
-settings_path = "core/settings/app_settings.dart"
+settings_path = "lib/core/settings/app_settings.dart"
 settings = read(settings_path)
 settings = replace_once(settings,
     "    this.calcMethod = 'egyptian',",
