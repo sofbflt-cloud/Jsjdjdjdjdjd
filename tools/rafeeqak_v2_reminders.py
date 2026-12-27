@@ -256,6 +256,24 @@ new_preserve = """      final bool isSalawat = request.id > _salawatReminderBase
           request.id < fatherReminderNotificationId + _fatherReminderSlots;"""
 service = replace_once(service, old_preserve, new_preserve,
                        "preserve both reminder id ranges")
+service = replace_once(
+    service,
+    """        try {
+          final bool? exactGranted =
+              await android.requestExactAlarmsPermission();
+          if (exactGranted == false) {
+            _lastError = 'exact_alarm_not_granted_using_inexact_fallback';
+          }
+        } catch (error) {
+          _lastError = 'exact_alarm_permission:$error';
+        }
+""",
+    """        // Do not open Android's exact-alarm special-access screen during
+        // onboarding. The adhan and community reminders retain their safe
+        // inexactAllowWhileIdle delivery path without this permission.
+""",
+    "defer exact-alarm special access until explicitly needed",
+)
 write(path, service)
 
 shell_path = "lib/features/shell/presentation/app_shell.dart"
