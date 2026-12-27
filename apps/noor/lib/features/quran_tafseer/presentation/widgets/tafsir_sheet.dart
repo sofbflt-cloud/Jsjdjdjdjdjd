@@ -26,8 +26,14 @@ Future<void> showTafsirSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: appearance.palette.background,
+    backgroundColor: appearance.palette.surface,
+    barrierColor: Colors.black.withOpacity(0.34),
+    clipBehavior: Clip.antiAlias,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+    ),
     builder: (BuildContext sheetContext) => _TafsirSheet(aref: aref),
   );
 }
@@ -47,9 +53,9 @@ class _TafsirSheet extends ConsumerWidget {
 
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.72,
-      minChildSize: 0.4,
-      maxChildSize: 0.95,
+      initialChildSize: 0.42,
+      minChildSize: 0.30,
+      maxChildSize: 0.78,
       builder: (BuildContext context, ScrollController controller) => ListView(
         controller: controller,
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 26),
