@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:awan/core/constants/app_constants.dart';
 import 'package:awan/core/error/failures.dart';
@@ -256,15 +255,6 @@ class SettingsScreen extends ConsumerWidget {
                   },
                 ),
               ),
-              if (settings.prayerTimesSource == 'authority')
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
-                    icon: const Icon(Icons.open_in_new, size: 15),
-                    label: const Text('Prayer times by Iqamah'),
-                  ),
-                ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.schedule_outlined),
