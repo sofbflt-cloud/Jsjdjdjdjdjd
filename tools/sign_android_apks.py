@@ -181,6 +181,8 @@ for apk in APK_FILES:
 
     print(f"Verified {apk.name}: {apk.stat().st_size} bytes; certificate {current_cert}")
 
+write_github_env("APK_SIGNING_CERT_SHA256", current_cert)
+write_github_env("ANDROID_SIDELOAD_CERT_SHA256", current_cert)
 write_github_env(
     "ANDROID_SIDELOAD_COMPATIBILITY",
     "Uses the same stable signing certificate as public releases 1.1.1+89 through 1.2.0+96",
