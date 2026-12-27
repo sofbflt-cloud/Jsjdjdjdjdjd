@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: rafeeqak-android-release-verified-v2
+  group: rafeeqak-android-release-verified-v3
   cancel-in-progress: false
 
 jobs:
@@ -195,6 +195,9 @@ jobs:
       - name: Apply Rafeeqak branding and prayer-location fixes
         run: python3 tools/rafeeqak_refresh.py apps/noor
 
+      - name: Apply additional Rafeeqak features
+        run: python3 tools/rafeeqak_features.py apps/noor
+
 
       - name: Commit the complete source tree to main
         shell: bash
@@ -269,7 +272,7 @@ jobs:
             if [ "$LEGACY_CERT" = "$PREVIOUS_RELEASE_CERT" ]; then
               cp "$LEGACY" "$KEYSTORE"
               KEY_ALIAS="androiddebugkey"
-              COMPATIBILITY="Matches the previous published APK signer (rafeeqak-v1.1.1-ci.72)"
+              COMPATIBILITY="Matches the previous published APK signer (rafeeqak-v1.2.0-ci.72)"
               echo "Reusing the exact signer from the previous published APK."
             else
               keytool -genkeypair -v -noprompt                 -keystore "$KEYSTORE"                 -storepass android                 -alias muslim-sideload                 -keypass android                 -keyalg RSA -keysize 2048 -validity 10000                 -dname "CN=M Muslim Sideload,O=Muslim,C=US"
@@ -496,7 +499,7 @@ jobs:
           Source branch: main
           Source commit: ${GITHUB_SHA}
           Flutter channel: stable
-          Version: 1.1.1+${GITHUB_RUN_NUMBER}
+          Version: 1.2.0+${GITHUB_RUN_NUMBER}
           Signing: ${SIGNING_MODE}
           Signing certificate SHA-256: ${APK_SIGNING_CERT_SHA256}
           Signing compatibility: ${ANDROID_SIDELOAD_COMPATIBILITY}
