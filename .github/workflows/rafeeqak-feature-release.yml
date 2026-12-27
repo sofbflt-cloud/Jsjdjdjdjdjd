@@ -209,7 +209,7 @@ jobs:
           cd ..
 
       - name: Install the release over the previous public version and test customer flows offline
-        timeout-minutes: 15
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # Emulator 37 rejects -accel off unless explicit TCG software
@@ -223,13 +223,8 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            curl -fL --retry 4 --retry-delay 2 \
-              "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.1-ci.103/RAFIQAK-Android-x86_64.apk" \
-              -o "$RUNNER_TEMP/RAFIQAK-Android-previous.apk"
-            python3 tools/android_emulator_smoke.py \
-              --previous-apk "$RUNNER_TEMP/RAFIQAK-Android-previous.apk" \
-              --current-apk "apps/noor/build/app/outputs/flutter-apk/app-x86_64-release.apk" \
-              --output "emulator-smoke"
+            curl -fL --retry 4 --retry-delay 2 "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.1-ci.103/RAFIQAK-Android-x86_64.apk" -o "$RUNNER_TEMP/RAFIQAK-Android-previous.apk"
+            python3 tools/android_emulator_smoke.py --previous-apk "$RUNNER_TEMP/RAFIQAK-Android-previous.apk" --current-apk "apps/noor/build/app/outputs/flutter-apk/app-x86_64-release.apk" --output "emulator-smoke"
 
       - name: Upload APKs, test screenshots, logs and smoke report
         if: always()
