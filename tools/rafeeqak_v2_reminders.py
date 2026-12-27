@@ -253,7 +253,7 @@ service = service[:start] + community_block + service[end:]
 # Remove the superseded 48-hour scheduler that an earlier release patch added.
 focus = service.find("  static const String kPrayerFocusChannelId = 'muslim.prayer-focus';")
 dup = service.find("  static const int _salawatReminderBaseId = 970000;", focus)
-end_dup = service.find("  // The", dup)
+end_dup = service.find("  Future<void> cancelAdhan() async {", dup)
 if focus < 0 or dup < 0 or end_dup < 0:
     raise SystemExit("Could not find duplicate 48-hour scheduler")
 service = service[:dup] + service[end_dup:]
