@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import 'package:awan/core/l10n/l10n.dart';
+
 import 'package:awan/features/quran_tafseer/domain/entities/mushaf_numbering.dart';
 import 'package:awan/features/quran_tafseer/domain/entities/quran_entities.dart';
 import 'package:awan/features/quran_tafseer/presentation/quran_appearance.dart';
@@ -112,7 +114,7 @@ class MushafPageView extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 9),
                           child: StopRibbon(
                             appearance: appearance,
-                            label: 'علامة الوقوف',
+                            label: context.l10n.stopMarker,
                           ),
                         ),
                       _MushafInlineText(
