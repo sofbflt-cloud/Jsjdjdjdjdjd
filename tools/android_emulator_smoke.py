@@ -164,12 +164,21 @@ def wait_for(labels: str | list[str], timeout: float = 30) -> bool:
 
 
 def back_to_dashboard(report: list[str]) -> None:
+    # Bottom navigation remains visible even when the dashboard's scroll view
+    # is positioned over the quick-action grid; the section heading may be off
+    # screen, so use both the heading and the persistent tab labels.
+    dashboard_markers = [
+        "صلوات اليوم",
+        "today prayers",
+        "جدول الشهر",
+        "الإعدادات",
+    ]
     for _ in range(5):
-        if visible(["صلوات اليوم", "today prayers"]):
+        if visible(dashboard_markers):
             return
         adb("shell", "input", "keyevent", "4")
         time.sleep(1.5)
-    if not visible(["صلوات اليوم", "today prayers"]):
+    if not visible(dashboard_markers):
         raise RuntimeError("Could not return to the prayer dashboard after opening a feature.")
 
 
