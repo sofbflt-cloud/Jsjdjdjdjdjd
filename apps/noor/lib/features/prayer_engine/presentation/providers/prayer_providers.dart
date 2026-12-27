@@ -15,6 +15,7 @@ import 'package:awan/features/prayer_engine/presentation/l10n/reminder_wording.d
 import 'package:awan/core/utils/clock_shift.dart';
 import 'package:awan/core/utils/labels.dart';
 import 'package:awan/features/prayer_engine/data/datasources/aladhan_remote_datasource.dart';
+import 'package:awan/features/prayer_engine/data/datasources/iqamah_prayer_times_datasource.dart';
 import 'package:awan/features/prayer_engine/data/datasources/prayer_local_datasource.dart';
 import 'package:awan/features/prayer_engine/data/repositories/prayer_repository_impl.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
@@ -46,6 +47,11 @@ final Provider<AladhanRemoteDatasource> aladhanRemoteDatasourceProvider =
   (Ref ref) => AladhanRemoteDatasource(ref.watch(apiClientProvider)),
 );
 
+final Provider<IqamahPrayerTimesDatasource> iqamahPrayerTimesDatasourceProvider =
+    Provider<IqamahPrayerTimesDatasource>(
+  (Ref ref) => IqamahPrayerTimesDatasource(ref.watch(apiClientProvider)),
+);
+
 final Provider<NetworkInfo> networkInfoProvider = Provider<NetworkInfo>(
   (Ref ref) => NetworkInfo(),
 );
@@ -56,6 +62,7 @@ final Provider<PrayerRepository> prayerRepositoryProvider =
     local: ref.watch(prayerLocalDatasourceProvider),
     remote: ref.watch(aladhanRemoteDatasourceProvider),
     network: ref.watch(networkInfoProvider),
+    authorityTimes: ref.watch(iqamahPrayerTimesDatasourceProvider),
     notifications: ref.watch(notificationServiceProvider),
     silentMode: ref.watch(silentModeServiceProvider),
     // Read lazily so a settings change is picked up on the next call.
