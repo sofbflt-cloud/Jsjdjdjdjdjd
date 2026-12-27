@@ -410,10 +410,12 @@ jobs:
         working-directory: apps/noor
         run: python3 ../../tools/sign_android_apks.py
 
-      - name: Best-effort update smoke test on Android 14 emulator
-        timeout-minutes: 3
-        continue-on-error: true
+      - name: Install the previous public APK, update it, and launch the release on Android 14
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # The hosted Linux runner has no KVM device; explicitly permit TCG.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
           target: google_apis
@@ -422,15 +424,38 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
+            EVIDENCE="$RUNNER_TEMP/rafeeqak-android-qa"
+            mkdir -p "$EVIDENCE"
+            adb wait-for-device
+            until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
             PREVIOUS_APK="$RUNNER_TEMP/RAFIQAK-Android-previous.apk"
-            curl -fL --retry 4 --retry-delay 2 \
-              "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.0-ci.96/RAFIQAK-Android-x86_64.apk" \
-              -o "$PREVIOUS_APK"
-            adb install "$PREVIOUS_APK"
-            adb install -r apps/noor/build/app/outputs/flutter-apk/app-x86_64-release.apk
-            adb shell monkey -p com.saip.awan 1
-            sleep 8
-            adb shell pidof com.saip.awan
+            curl -fL --retry 5 --retry-delay 2 "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.1-ci.103/RAFIQAK-Android-x86_64.apk" -o "$PREVIOUS_APK"
+            adb install "$PREVIOUS_APK" 2>&1 | tee "$EVIDENCE/previous-install.txt"
+            adb install -r apps/noor/build/app/outputs/flutter-apk/app-x86_64-release.apk 2>&1 | tee "$EVIDENCE/update-install.txt"
+            adb shell am force-stop com.saip.awan
+            adb shell monkey -p com.saip.awan -c android.intent.category.LAUNCHER 1 2>&1 | tee "$EVIDENCE/launch.txt"
+            sleep 12
+            PID="$(adb shell pidof com.saip.awan | tr -d '\r')"
+            test -n "$PID"
+            printf 'PID=%s\n' "$PID" | tee "$EVIDENCE/process.txt"
+            adb shell dumpsys activity activities > "$EVIDENCE/activities.txt"
+            adb logcat -d -t 2500 > "$EVIDENCE/logcat.txt"
+            if grep -E 'FATAL EXCEPTION|Process: com\.saip\.awan' "$EVIDENCE/logcat.txt"; then
+              echo "AndroidRuntime fatal exception detected after launch."
+              exit 1
+            fi
+            adb shell screencap -p /sdcard/rafeeqak-dashboard.png
+            adb pull /sdcard/rafeeqak-dashboard.png "$EVIDENCE/dashboard.png"
+            echo "Previous APK installed, release updated over it, and app process remained alive."
+ 
+      - name: Upload Android emulator QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-Android-QA-evidence
+          path: ${{ runner.temp }}/rafeeqak-android-qa/*
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Create checksums and build manifest
         working-directory: apps/noor
