@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: rafeeqak-android-release-verified-v4
+  group: rafeeqak-android-release-verified-v5
   cancel-in-progress: false
 
 jobs:
@@ -371,10 +371,12 @@ jobs:
         run: TZ=Africa/Cairo flutter test
 
       - name: Build universal Android APK
+        timeout-minutes: 30
         working-directory: apps/noor
         run: flutter build apk --release
 
       - name: Build smaller ABI-specific APKs
+        timeout-minutes: 30
         working-directory: apps/noor
         shell: bash
         run: |
@@ -388,10 +390,12 @@ jobs:
           test -s "$APK_DIR/app-x86_64-release.apk"
 
       - name: Build Android App Bundle
+        timeout-minutes: 30
         working-directory: apps/noor
         run: flutter build appbundle --release
 
       - name: Verify, align and sign all Android APK variants
+        timeout-minutes: 30
         working-directory: apps/noor
         shell: bash
         run: |
