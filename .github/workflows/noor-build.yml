@@ -201,6 +201,15 @@ jobs:
       - name: Apply attached Quran icon and notification reliability fixes
         run: python3 tools/rafeeqak_visual_notifications.py apps/noor
 
+      - name: Apply Quran reader and tasbih v2 polish
+        run: python3 tools/rafeeqak_v2_quran_tasbih.py apps/noor
+
+      - name: Apply first-run and recurring reminder fixes
+        run: python3 tools/rafeeqak_v2_reminders.py apps/noor
+
+      - name: Apply location authority prayer times and offline cache
+        run: python3 tools/rafeeqak_v2_iqamah.py apps/noor
+
 
       - name: Commit the complete source tree to main
         shell: bash

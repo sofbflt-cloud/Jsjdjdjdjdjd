@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -65,12 +67,6 @@ class NotificationService {
         },
       );
       _initialized = true;
-      try {
-        await _scheduleFatherReminder();
-      } catch (error) {
-        _lastError = '$error';
-        if (kDebugMode) debugPrint('Father reminder schedule failed: $error');
-      }
     } catch (error) {
       _lastError = '$error';
       if (kDebugMode) debugPrint('NotificationService.init failed: $error');
@@ -78,9 +74,43 @@ class NotificationService {
   }
 
   static const int fatherReminderNotificationId = 972001;
-  static const String fatherReminderChannelId = 'rafeeqak.father-reminder.v1';
+  static const int _fatherReminderSlots = 15;
+  static const String fatherReminderChannelId = 'rafeeqak.father-reminder.v2';
+  static const String _communityRemindersEnabledKey =
+      'rafeeqak.community_reminders_enabled.v1';
+  static const int _salawatReminderBaseId = 970000;
+  static const int _salawatReminderSlots = 30;
+  static const String _salawatChannelId = 'muslim.salawat.12h.v2';
 
-  Future<void> _scheduleFatherReminder() async {
+  /// Called only after the first-run notification permission has been granted.
+  /// The first message is deliberately delayed by the requested interval.
+  Future<int> enableCommunityReminders() async {
+    await init();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_communityRemindersEnabledKey, true);
+    return topUpCommunityReminders(force: true);
+  }
+
+  /// A rolling horizon keeps the reminders queued by Android/iOS even while the
+  /// application is closed. Replenish only when the horizon is nearly empty, so
+  /// opening the app repeatedly does not postpone the next notification.
+  Future<int> topUpCommunityReminders({bool force = false}) async {
+    await init();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_communityRemindersEnabledKey) != true) return 0;
+
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    final int fatherCount = pending.where((PendingNotificationRequest request) =>
+        request.id >= fatherReminderNotificationId &&
+        request.id < fatherReminderNotificationId + _fatherReminderSlots).length;
+    final int salawatCount = pending.where((PendingNotificationRequest request) =>
+        request.id > _salawatReminderBaseId &&
+        request.id <= _salawatReminderBaseId + _salawatReminderSlots).length;
+    if (!force && fatherCount >= 3 && salawatCount >= 3) {
+      return fatherCount + salawatCount;
+    }
+
+    await _cancelCommunityReminderIds(pending);
     if (Platform.isAndroid) {
       final AndroidFlutterLocalNotificationsPlugin? android =
           _plugin.resolvePlatformSpecificImplementation<
@@ -88,8 +118,18 @@ class NotificationService {
       await android?.createNotificationChannel(
         const AndroidNotificationChannel(
           fatherReminderChannelId,
-          'دعاء لوالد المطوّر',
-          description: 'تذكير يومي بالدعاء له بالرحمة والمغفرة',
+          'دعاء لوالد مطوّر رفيقك',
+          description: 'تذكير كل 24 ساعة بالدعاء له بالرحمة والمغفرة',
+          importance: Importance.defaultImportance,
+          playSound: false,
+          enableVibration: false,
+        ),
+      );
+      await android?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          _salawatChannelId,
+          'الصلاة على النبي ﷺ',
+          description: 'تذكير هادئ كل 12 ساعة بالصلاة على النبي',
           importance: Importance.defaultImportance,
           playSound: false,
           enableVibration: false,
@@ -98,40 +138,128 @@ class NotificationService {
     }
 
     final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
-    tz.TZDateTime first = tz.TZDateTime(
-      tz.local, now.year, now.month, now.day, 9,
-    );
-    if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
-    await _plugin.zonedSchedule(
-      fatherReminderNotificationId,
-      'دعاء لوالد المطوّر',
-      'لا تنسوا الدعاء لوالد مطوّر رفيقك بالرحمة والمغفرة وقراءة الفاتحة لروحه.',
-      first,
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          fatherReminderChannelId,
-          'دعاء لوالد المطوّر',
-          channelDescription: 'تذكير يومي بالدعاء له بالرحمة والمغفرة',
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-          playSound: false,
-          enableVibration: false,
-          category: AndroidNotificationCategory.reminder,
-          visibility: NotificationVisibility.private,
-        ),
-        iOS: DarwinNotificationDetails(
-          presentAlert: true,
-          presentSound: false,
-          presentBadge: false,
-          interruptionLevel: InterruptionLevel.passive,
-        ),
-      ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: DateTimeComponents.time,
-      payload: 'father:mercy',
-    );
+    int scheduled = 0;
+    final int slots = Platform.isIOS ? 15 : _salawatReminderSlots;
+    final int fatherSlots = Platform.isIOS ? 15 : _fatherReminderSlots;
+
+    for (int index = 1; index <= fatherSlots; index++) {
+      final tz.TZDateTime at = now.add(Duration(hours: 24 * index));
+      try {
+        await _plugin.zonedSchedule(
+          fatherReminderNotificationId + index - 1,
+          'دعاء لوالد مطوّر رفيقك',
+          'اللهم اغفر لوالد مطوّر رفيقك وارحمه، وعافه واعف عنه، وأكرم نزله ووسّع مدخله.',
+          at,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              fatherReminderChannelId,
+              'دعاء لوالد مطوّر رفيقك',
+              channelDescription: 'تذكير كل 24 ساعة بالدعاء له بالرحمة والمغفرة',
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
+              playSound: false,
+              enableVibration: false,
+              category: AndroidNotificationCategory.reminder,
+              visibility: NotificationVisibility.private,
+            ),
+            iOS: DarwinNotificationDetails(
+              presentAlert: true,
+              presentSound: false,
+              presentBadge: false,
+              interruptionLevel: InterruptionLevel.passive,
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          payload: 'father:mercy',
+        );
+        scheduled++;
+      } catch (error) {
+        _lastError = '$error';
+        if (kDebugMode) debugPrint('Father reminder schedule failed: $error');
+      }
+    }
+
+    for (int index = 1; index <= slots; index++) {
+      final tz.TZDateTime at = now.add(Duration(hours: 12 * index));
+      try {
+        await _plugin.zonedSchedule(
+          _salawatReminderBaseId + index,
+          'الصلاة على النبي ﷺ',
+          'اللهم صلِّ وسلم وبارك على نبينا محمد ﷺ.',
+          at,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              _salawatChannelId,
+              'الصلاة على النبي ﷺ',
+              channelDescription: 'تذكير هادئ كل 12 ساعة بالصلاة على النبي',
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
+              playSound: false,
+              enableVibration: false,
+              category: AndroidNotificationCategory.reminder,
+            ),
+            iOS: DarwinNotificationDetails(
+              presentAlert: true,
+              presentSound: false,
+              presentBadge: false,
+              interruptionLevel: InterruptionLevel.passive,
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          payload: 'salawat:12h',
+        );
+        scheduled++;
+      } catch (error) {
+        _lastError = '$error';
+        if (kDebugMode) debugPrint('Salawat reminder schedule failed: $error');
+      }
+    }
+    return scheduled;
+  }
+
+  Future<void> _cancelCommunityReminderIds(
+    List<PendingNotificationRequest> pending,
+  ) async {
+    for (final PendingNotificationRequest request in pending) {
+      final bool father = request.id >= fatherReminderNotificationId &&
+          request.id < fatherReminderNotificationId + _fatherReminderSlots;
+      final bool salawat = request.id > _salawatReminderBaseId &&
+          request.id <= _salawatReminderBaseId + _salawatReminderSlots;
+      if (father || salawat) await _plugin.cancel(request.id);
+    }
+  }
+
+  Future<void> cancelCommunityReminders() async {
+    await init();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_communityRemindersEnabledKey, false);
+    await _cancelCommunityReminderIds(await _pendingOrEmpty());
+  }
+
+  Future<int> pendingSalawatReminderCount() async {
+    await init();
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    return pending.where((PendingNotificationRequest request) =>
+        request.id > _salawatReminderBaseId &&
+        request.id <= _salawatReminderBaseId + _salawatReminderSlots).length;
+  }
+
+  /// Backward-compatible entry point used by earlier release patches.
+  Future<int> topUpSalawatReminders() => topUpCommunityReminders();
+
+  Future<void> cancelSalawatReminders() async {
+    await init();
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    for (final PendingNotificationRequest request in pending) {
+      if (request.id > _salawatReminderBaseId &&
+          request.id <= _salawatReminderBaseId + _salawatReminderSlots) {
+        await _plugin.cancel(request.id);
+      }
+    }
   }
 
   /// `zonedSchedule` is meaningless without a real local zone.
@@ -414,9 +542,10 @@ class NotificationService {
     final List<PendingNotificationRequest> pendingBefore = await _pendingOrEmpty();
     for (final PendingNotificationRequest request in pendingBefore) {
       final bool isSalawat = request.id > _salawatReminderBaseId &&
-          request.id <= _salawatReminderBaseId + _salawatAndroidSlots;
+          request.id <= _salawatReminderBaseId + _salawatReminderSlots;
       final bool isFatherReminder =
-          request.id == fatherReminderNotificationId;
+          request.id >= fatherReminderNotificationId &&
+          request.id < fatherReminderNotificationId + _fatherReminderSlots;
       if (!isSalawat && !isFatherReminder) {
         await _plugin.cancel(request.id);
       }
@@ -589,230 +718,4 @@ class NotificationService {
   }
 
   static const String kPrayerFocusChannelId = 'muslim.prayer-focus';
-  static const int _salawatReminderBaseId = 970000;
-  static const int _salawatAndroidSlots = 15;
-  static const int _salawatIosSlots = 4;
-
-  Future<int> pendingSalawatReminderCount() async {
-    await init();
-    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
-    return pending.where((PendingNotificationRequest request) =>
-        request.id > _salawatReminderBaseId &&
-        request.id <= _salawatReminderBaseId + _salawatAndroidSlots).length;
-  }
-
-  /// A rolling horizon: 30 days on Android, eight days on iOS (which limits
-  /// an app to 64 pending notifications). Opening the app tops up the horizon.
-  Future<int> topUpSalawatReminders() async {
-    await init();
-    final int existing = await pendingSalawatReminderCount();
-    if (existing >= 3) return existing;
-    await cancelSalawatReminders();
-    final int slots = Platform.isIOS ? _salawatIosSlots : _salawatAndroidSlots;
-    final DateTime now = DateTime.now();
-    for (int index = 1; index <= slots; index++) {
-      final DateTime at = now.add(Duration(hours: 48 * index));
-      try {
-        await _plugin.zonedSchedule(
-          _salawatReminderBaseId + index,
-          'صلِّ على النبي ﷺ',
-          'اللهم صل وسلم على نبينا محمد ﷺ',
-          tz.TZDateTime.from(at, tz.local),
-          const NotificationDetails(
-            android: AndroidNotificationDetails(
-              'muslim.salawat.48h',
-              'الصلاة على النبي ﷺ',
-              channelDescription: 'تذكير هادئ كل 48 ساعة',
-              importance: Importance.defaultImportance,
-              priority: Priority.defaultPriority,
-              playSound: false,
-              enableVibration: false,
-              category: AndroidNotificationCategory.reminder,
-            ),
-            iOS: DarwinNotificationDetails(
-              presentAlert: true,
-              presentSound: false,
-              presentBadge: false,
-              interruptionLevel: InterruptionLevel.passive,
-            ),
-          ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          uiLocalNotificationDateInterpretation:
-              UILocalNotificationDateInterpretation.absoluteTime,
-          payload: 'salawat:48h',
-        );
-      } catch (error) {
-        _lastError = '$error';
-        if (kDebugMode) debugPrint('salawat schedule failed: $error');
-      }
-    }
-    return pendingSalawatReminderCount();
-  }
-
-  Future<void> cancelSalawatReminders() async {
-    await init();
-    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
-    for (final PendingNotificationRequest request in pending) {
-      if (request.id > _salawatReminderBaseId &&
-          request.id <= _salawatReminderBaseId + _salawatAndroidSlots) {
-        await _plugin.cancel(request.id);
-      }
-    }
-  }
-
-  Future<void> cancelAdhan() async {
-    await init();
-    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
-    for (final PendingNotificationRequest request in pending) {
-      // Silence windows belong to the audio manager, not to the adhan set.
-      if (NotificationIds.isAdhanId(request.id)) {
-        await _plugin.cancel(request.id);
-      }
-    }
-    if (Platform.isAndroid) {
-      try {
-        await _adhanAlarms.invokeMethod<void>('cancelAll');
-      } catch (_) {
-        // The native side is absent on a platform without it; nothing to undo.
-      }
-    }
-  }
-
-  /// Puts the *next* prayer on the lock screen as one silent, ongoing card with
-  /// the system's own ticking chronometer — clock, hourglass and the time left,
-  /// all day, with nothing of ours awake.
-  ///
-  /// The card is a single fixed id, so each call replaces the previous one
-  /// instead of stacking. [target] is the adhan instant the system counts down
-  /// to; once it arrives the chronometer sits at zero until the next refresh.
-  /// [enabled] false removes the card outright.
-  Future<bool> showNextPrayerCard({
-    required bool enabled,
-    required String title,
-    required String body,
-    required DateTime? target,
-    DateTime? since,
-    bool countUp = false,
-    DateTime? switchAt,
-    String? afterTitle,
-    String? afterBody,
-    DateTime? afterWhen,
-  }) async {
-    await init();
-    if (!Platform.isAndroid && !Platform.isIOS) return false;
-    if (!enabled || target == null) {
-      await cancelNextPrayerCard();
-      return false;
-    }
-    // Android: posted natively, because the card must be *dismissed* by a tap
-    // rather than opening the app, and the system chronometer has to run in both
-    // directions — down to the adhan, up from it in the twenty minutes after.
-    if (Platform.isAndroid) {
-      try {
-        await _cardChannel.invokeMethod<void>('postCard', <String, Object?>{
-          'title': title,
-          'body': body,
-          'when': (since ?? target).millisecondsSinceEpoch,
-          'countUp': countUp,
-          // A count-up is only meaningful for the twenty minutes after the
-          // adhan; the native side re-posts this text at [switchAt] by alarm.
-          if (switchAt != null)
-            'switchAt': switchAt.millisecondsSinceEpoch,
-          if (afterTitle != null) 'afterTitle': afterTitle,
-          if (afterBody != null) 'afterBody': afterBody,
-          if (afterWhen != null)
-            'afterWhen': afterWhen.millisecondsSinceEpoch,
-        });
-        return true;
-      } catch (error) {
-        _lastError = '$error';
-        if (kDebugMode) debugPrint('postCard failed: $error');
-        return false;
-      }
-    }
-    try {
-      await _plugin.show(
-        NotificationIds.lockScreenCard,
-        title,
-        body,
-        const NotificationDetails(
-          iOS: DarwinNotificationDetails(
-            presentAlert: false,
-            presentSound: false,
-          ),
-        ),
-        payload: 'lockscreen:next',
-      );
-      return true;
-    } catch (error) {
-      _lastError = '$error';
-      if (kDebugMode) debugPrint('showNextPrayerCard failed: $error');
-      return false;
-    }
-  }
-
-  Future<void> cancelNextPrayerCard() async {
-    await init();
-    try {
-      if (Platform.isAndroid) {
-        await _cardChannel.invokeMethod<void>('cancelCard');
-      } else {
-        await _plugin.cancel(NotificationIds.lockScreenCard);
-      }
-    } catch (error) {
-      _lastError = '$error';
-    }
-  }
-
-  /// How many adhan notifications the OS currently holds — the settings screen
-  /// shows it, so "no adhan today" can never be a silent failure.
-  Future<int> pendingCount() async {
-    await init();
-    if (Platform.isAndroid) {
-      // The adhan plan lives in AlarmManager now, not in the plugin's store, so
-      // asking the plugin alone would always answer zero.
-      try {
-        final int? armed = await _adhanAlarms.invokeMethod<int>('count');
-        if (armed != null) return armed;
-      } catch (_) {
-        // Fall through to the plugin's own count.
-      }
-    }
-    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
-    return pending
-        .where((PendingNotificationRequest r) => NotificationIds.isAdhanId(r.id))
-        .length;
-  }
-
-  /// The plugin's cache load can fail on the platform side (it is a known
-  /// release-build fragility in flutter_local_notifications + Gson). Reporting
-  /// adhan state is not worth crashing a settings screen over, so a failure
-  /// here reads as "nothing pending" and is recorded in [_lastError].
-  Future<List<PendingNotificationRequest>> _pendingOrEmpty() async {
-    try {
-      return await _plugin.pendingNotificationRequests();
-    } catch (error) {
-      _lastError = '$error';
-      if (kDebugMode) {
-        debugPrint('pendingNotificationRequests failed: $error');
-      }
-      return const <PendingNotificationRequest>[];
-    }
-  }
-
-  // The `-v2` suffix is load-bearing, not cosmetic: Android freezes a channel's
-  // sound at creation. A device that first created `awan.adhan` without a sound
-  // keeps it silent for the life of the install, so fixing the sound means a new
-  // channel id — the old one is simply abandoned.
-  /// The Eid takbir channel: `takbirat.mp3`, created once at init.
-  static const String kEidChannelId = 'awan.eid.takbirat';
-
-  static const String kAdhanChannelId = AdhanSound.systemAdhanChannelId;
-  static const String kAdhanVibrateChannelId = AdhanSound.vibrateChannelId;
-  static const String kAdhanQuietChannelId = AdhanSound.quietChannelId;
-  static const String kReminderChannelId = AdhanSound.silentReminderChannelId;
-  static const String kLockScreenChannelId = 'awan.lockscreen-v2';
-  static const String kReminderSoundChannelId =
-      AdhanSound.systemReminderChannelId;
-  static const String kFridayChannelId = 'awan.friday';
 }

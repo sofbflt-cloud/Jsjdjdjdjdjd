@@ -24,6 +24,7 @@ class AppSettings {
     this.cityAr = 'القاهرة',
     this.cityEn = 'Cairo',
     this.calcMethod = 'egyptian',
+    this.prayerTimesSource = 'authority',
     this.madhab = 'shafi',
     this.highLatitudeRule = 'middleOfTheNight',
     this.adjustments = const <String, int>{},
@@ -117,6 +118,9 @@ class AppSettings {
 
   // ------------------------------------------------------- prayer engine
   final String calcMethod;
+  /// 'authority' uses Iqamah's official national timetable/country default;
+  /// 'calculated' uses the device's offline calculation method.
+  final String prayerTimesSource;
   final String madhab; // 'shafi' | 'hanafi'
   final String highLatitudeRule;
   final Map<String, int> adjustments; // prayerKey -> minutes
@@ -268,6 +272,7 @@ class AppSettings {
     String? cityAr,
     String? cityEn,
     String? calcMethod,
+    String? prayerTimesSource,
     String? madhab,
     String? highLatitudeRule,
     Map<String, int>? adjustments,
@@ -333,6 +338,7 @@ class AppSettings {
       cityAr: cityAr ?? this.cityAr,
       cityEn: cityEn ?? this.cityEn,
       calcMethod: calcMethod ?? this.calcMethod,
+      prayerTimesSource: prayerTimesSource ?? this.prayerTimesSource,
       madhab: madhab ?? this.madhab,
       highLatitudeRule: highLatitudeRule ?? this.highLatitudeRule,
       adjustments: adjustments ?? this.adjustments,
@@ -404,6 +410,7 @@ class AppSettings {
         'cityAr': cityAr,
         'cityEn': cityEn,
         'calcMethod': calcMethod,
+        'prayerTimesSource': prayerTimesSource,
         'madhab': madhab,
         'highLatitudeRule': highLatitudeRule,
         'adjustments': adjustments,
@@ -505,6 +512,7 @@ class AppSettings {
       cityAr: pick<String>('cityAr', defaults.cityAr),
       cityEn: pick<String>('cityEn', defaults.cityEn),
       calcMethod: pick<String>('calcMethod', defaults.calcMethod),
+      prayerTimesSource: pick<String>('prayerTimesSource', defaults.prayerTimesSource),
       madhab: pick<String>('madhab', defaults.madhab),
       highLatitudeRule:
           pick<String>('highLatitudeRule', defaults.highLatitudeRule),

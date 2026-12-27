@@ -70,6 +70,12 @@ class _AppShellState extends ConsumerState<AppShell>
 
   Future<void> _startup() async {
     await _requestFirstRunPermissions();
+    // Community reminders are opt-in after the notification permission succeeds.
+    // Replenish their rolling schedule on later launches without resetting it
+    // while several days of notifications are still pending.
+    try {
+      await ref.read(notificationServiceProvider).topUpCommunityReminders();
+    } catch (_) {}
     await _topUpAdhanSchedule();
     await _armSilenceWindows();
     await _consumePendingPrayerPayload();
@@ -80,8 +86,8 @@ class _AppShellState extends ConsumerState<AppShell>
     final AppSettings initialSettings = ref.read(settingsProvider);
     final bool firstRun = !initialSettings.onboardingSeen;
 
-    // Retry automatic location recovery on later launches only when permission
-    // is already granted. A declined permission must never trigger a prompt loop.
+    // Refresh automatic location only on first run or when permission is already
+    // granted. A declined location request must never trigger a prompt loop.
     if (initialSettings.locationMode == 'auto') {
       try {
         final service = ref.read(locationServiceProvider);
@@ -93,95 +99,22 @@ class _AppShellState extends ConsumerState<AppShell>
       } catch (_) {}
     }
     if (!firstRun) return;
+
+    // Ask only for the permission that makes the core adhan feature work.
+    // Overlay, battery-optimization and Do-Not-Disturb access are requested
+    // later, at the moment the user enables the feature that needs them.
+    bool notificationsGranted = false;
     try {
-      await ref.read(notificationServiceProvider).requestPermissions();
+      notificationsGranted =
+          await ref.read(notificationServiceProvider).requestPermissions();
     } catch (_) {}
+
+    if (notificationsGranted) {
       try {
-        final bool overlayAllowed =
-            await _prayerFocusChannel.invokeMethod<bool>('overlayAllowed') ?? false;
-        if (!overlayAllowed && mounted) {
-          final bool? open = await showDialog<bool>(
-            context: context,
-            builder: (BuildContext dialogContext) => AlertDialog(
-              title: Text(context.l10n.overlayPermission),
-              content: Text(context.l10n.overlayPermissionHint),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: Text(context.l10n.cancel),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: Text(context.l10n.openSettings),
-                ),
-              ],
-            ),
-          );
-          if (open == true) {
-            await _prayerFocusChannel.invokeMethod<void>('openOverlaySettings');
-          }
-        }
+        await ref.read(notificationServiceProvider).enableCommunityReminders();
       } catch (_) {}
-      try {
-        final bool batteryExempt =
-            await _prayerFocusChannel.invokeMethod<bool>('batteryOptimizationExempt') ?? false;
-        if (!batteryExempt && mounted) {
-          final bool? open = await showDialog<bool>(
-            context: context,
-            builder: (BuildContext dialogContext) => AlertDialog(
-              title: Text(context.l10n.batteryExemption),
-              content: Text(context.l10n.batteryExemptionHint),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: Text(context.l10n.cancel),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: Text(context.l10n.openSettings),
-                ),
-              ],
-            ),
-          );
-          if (open == true) {
-            await _prayerFocusChannel.invokeMethod<void>('openBatteryOptimizationSettings');
-          }
-        }
-      } catch (_) {}
-    try {
-      final bool allowed = await _prayerFocusChannel.invokeMethod<bool>('fullScreenAllowed') ?? true;
-      if (!allowed && mounted) {
-        final bool? open = await showDialog<bool>(
-          context: context,
-          builder: (BuildContext dialogContext) => AlertDialog(
-            title: Text(context.l10n.fullScreenPermission),
-            content: Text(context.l10n.fullScreenPermissionDesc),
-            actions: <Widget>[
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.l10n.openSettings)),
-            ],
-          ),
-        );
-        if (open == true) await _prayerFocusChannel.invokeMethod<void>('openFullScreenSettings');
-      }
-    } catch (_) {}
-    try {
-      final audio = ref.read(audioManagerServiceProvider);
-      if (!await audio.hasPolicyAccess() && mounted) {
-        final bool? open = await showDialog<bool>(
-          context: context,
-          builder: (BuildContext dialogContext) => AlertDialog(
-            title: Text(context.l10n.silentMode),
-            content: Text(context.l10n.silentNeedsPolicy),
-            actions: <Widget>[
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.l10n.openSettings)),
-            ],
-          ),
-        );
-        if (open == true) await audio.openPolicySettings();
-      }
-    } catch (_) {}
+    }
+
     try {
       await ref.read(settingsControllerProvider.notifier).mutate(
         (AppSettings current) => current.copyWith(onboardingSeen: true),

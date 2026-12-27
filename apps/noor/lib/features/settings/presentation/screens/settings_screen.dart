@@ -221,6 +221,45 @@ class SettingsScreen extends ConsumerWidget {
             children: <Widget>[
               ListTile(
                 contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.public_outlined),
+                title: Text(
+                  ui.isArabic ? 'مصدر مواقيت الصلاة' : 'Prayer time source',
+                ),
+                subtitle: Text(
+                  settings.prayerTimesSource == 'authority'
+                      ? (ui.isArabic
+                          ? 'جدول الجهة الدينية حسب موقعك، مع حفظ آخر جدول للعمل دون إنترنت'
+                          : 'Authority timetable for your location, cached for offline use')
+                      : (ui.isArabic
+                          ? 'حساب محلي يعمل دون إنترنت'
+                          : 'On-device calculation, works offline'),
+                ),
+                trailing: DropdownButton<String>(
+                  value: settings.prayerTimesSource,
+                  underline: const SizedBox.shrink(),
+                  items: <DropdownMenuItem<String>>[
+                    DropdownMenuItem<String>(
+                      value: 'authority',
+                      child: Text(ui.isArabic ? 'رسمي' : 'Authority'),
+                    ),
+                    DropdownMenuItem<String>(
+                      value: 'calculated',
+                      child: Text(ui.isArabic ? 'محلي' : 'Calculated'),
+                    ),
+                  ],
+                  onChanged: (String? source) async {
+                    if (source == null ||
+                        source == settings.prayerTimesSource) return;
+                    await ref.read(settingsControllerProvider.notifier).mutate(
+                      (AppSettings current) =>
+                          current.copyWith(prayerTimesSource: source),
+                    );
+                    if (context.mounted) await _reschedule(context, ref);
+                  },
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.schedule_outlined),
                 title: Text(l10n.daylightSaving),
                 subtitle: Text(

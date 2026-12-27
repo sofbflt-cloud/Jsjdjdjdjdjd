@@ -11,7 +11,6 @@ import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/features/quran_tafseer/domain/entities/quran_entities.dart';
 import 'package:awan/features/quran_tafseer/presentation/providers/quran_providers.dart';
 import 'package:awan/features/knowledge_graph/presentation/providers/knowledge_graph_providers.dart';
-import 'package:awan/features/knowledge_graph/presentation/screens/graph_screen.dart';
 import 'package:awan/features/quran_tafseer/domain/entities/mushaf_numbering.dart';
 import 'package:awan/features/quran_tafseer/presentation/quran_appearance.dart';
 import 'package:awan/features/quran_tafseer/presentation/widgets/ayah_view.dart';
@@ -374,7 +373,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         marker: marker,
         numbering: numbering,
         similarIds: similarIds,
-        onAyahTap: (AyahRef aref) => _openAyah(aref, numbering, similarIds),
+        onAyahTap: _openAyah,
       ),
     );
   }
@@ -452,7 +451,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                 similar: similarIds.contains(numbering.idOf(surah.id, ayah)),
                 isSajda: where?.isSajda ?? false,
                 sajdaLabel: context.l10n.sajdaAyah,
-                onTap: () => _openAyah(aref, numbering, similarIds),
+                onTap: () => _openAyah(aref),
               ),
             ],
           );
@@ -461,22 +460,9 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     );
   }
 
-  /// Opening a verse: the tafsir sheet, unless the reader turned the similarity
-  /// tint on and this verse is one the corpus knows — then the graph, which is
-  /// what makes the two sections work together.
-  void _openAyah(AyahRef aref, MushafNumbering numbering, Set<int> similarIds) {
+  /// Tapping any verse opens its commentary in a compact panel over the page.
+  void _openAyah(AyahRef aref) {
     _remember(aref);
-    if (similarIds.isNotEmpty) {
-      final int id = numbering.idOf(aref.surah, aref.ayah);
-      if (id != 0 && similarIds.contains(id)) {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (BuildContext _) => GraphScreen(absoluteAyahId: id),
-          ),
-        );
-        return;
-      }
-    }
     showTafsirSheet(context, ref, aref);
   }
 
