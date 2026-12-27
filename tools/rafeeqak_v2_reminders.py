@@ -316,6 +316,80 @@ shell = shell[:start] + """  Future<void> _requestFirstRunPermissions() async {
     } catch (_) {}
   }
 """ + shell[end:]
+# Keep the legacy setting as one master switch for both reminder streams.
+shell = replace_once(
+    shell,
+    """      final notificationService = ref.read(notificationServiceProvider);
+      if (settings.salawatReminderEnabled) {
+        await notificationService.topUpSalawatReminders();
+      } else {
+        await notificationService.cancelSalawatReminders();
+      }
+""",
+    """      final notificationService = ref.read(notificationServiceProvider);
+      if (settings.salawatReminderEnabled) {
+        await notificationService.topUpCommunityReminders();
+      } else {
+        await notificationService.cancelCommunityReminders();
+      }
+""",
+    "use one master switch for both community reminders",
+)
 write(shell_path, shell)
 
-print("Applied opt-in father/salawat reminder schedules and simplified first launch.")
+# Let the reader enable or disable reminders later, even after declining on
+# first launch. Ask for permission only in response to that explicit action.
+settings_path = "features/settings/presentation/screens/settings_screen.dart"
+settings_screen = read(settings_path)
+settings_screen = replace_once(
+    settings_screen,
+    """              SwitchListTile(
+                secondary: const Icon(Icons.notifications_active_outlined),
+                title: Text(l10n.adhanNotifications),
+                subtitle: Text(l10n.notificationsEnabled),
+                value: settings.isAdhanEnabled,
+                onChanged: (bool value) =>
+                    _setAdhanEnabled(context, ref, value),
+              ),""",
+    """              SwitchListTile(
+                secondary: const Icon(Icons.notifications_active_outlined),
+                title: Text(l10n.adhanNotifications),
+                subtitle: Text(l10n.notificationsEnabled),
+                value: settings.isAdhanEnabled,
+                onChanged: (bool value) =>
+                    _setAdhanEnabled(context, ref, value),
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.volunteer_activism_outlined),
+                title: Text(Localizations.localeOf(context).languageCode == 'ar'
+                    ? 'تذكيرات الدعاء والصلاة على النبي'
+                    : 'Du’a and salawat reminders'),
+                subtitle: Text(Localizations.localeOf(context).languageCode == 'ar'
+                    ? 'دعاء لوالد المطوّر كل 24 ساعة، والصلاة على النبي كل 12 ساعة'
+                    : 'Prayer for the developer’s father every 24h and salawat every 12h'),
+                value: settings.salawatReminderEnabled,
+                onChanged: (bool value) async {
+                  final service = ref.read(notificationServiceProvider);
+                  if (value) {
+                    final bool granted = await service.requestPermissions();
+                    if (!granted) {
+                      if (context.mounted) {
+                        _toast(context, l10n.notificationsDenied);
+                      }
+                      return;
+                    }
+                    await service.enableCommunityReminders();
+                  } else {
+                    await service.cancelCommunityReminders();
+                  }
+                  await ref.read(settingsControllerProvider.notifier).mutate(
+                    (AppSettings current) =>
+                        current.copyWith(salawatReminderEnabled: value),
+                  );
+                },
+              ),""",
+    "community reminder master switch",
+)
+write(settings_path, settings_screen)
+
+print("Applied opt-in father/salawat reminder schedules, simplified first launch and settings control.")
