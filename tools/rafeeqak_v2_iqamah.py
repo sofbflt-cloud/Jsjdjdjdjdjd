@@ -355,15 +355,6 @@ dashboard = dashboard.replace(
     "import 'package:url_launcher/url_launcher.dart';\n",
     "",
 )
-dashboard = replace_once(
-    dashboard,
-    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
-    "    final AppSettings settings = ref.watch(settingsProvider);\n"
-    "    final AsyncValue<PrayerTimesEntity> today =",
-    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
-    "    final AsyncValue<PrayerTimesEntity> today =",
-    "remove settings-only Iqamah attribution state",
-)
 if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
     raise SystemExit("Unexpected Iqamah outbound link remains on dashboard")
 write(dashboard_path, dashboard)
