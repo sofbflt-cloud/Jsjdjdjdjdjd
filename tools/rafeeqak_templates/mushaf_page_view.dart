@@ -7,6 +7,8 @@ import 'package:awan/features/quran_tafseer/presentation/quran_appearance.dart';
 import 'package:awan/features/quran_tafseer/presentation/widgets/ayah_ornament.dart';
 import 'package:awan/features/quran_tafseer/presentation/widgets/ayah_view.dart';
 
+/// A page-first Mushaf surface: warm paper, readable Uthmani text, clear
+/// running heads and verse interactions without dashboard cards in the reader.
 class MushafPageView extends StatelessWidget {
   const MushafPageView({
     super.key,
@@ -29,6 +31,12 @@ class MushafPageView extends StatelessWidget {
   final Set<int> similarIds;
   final void Function(AyahRef) onAyahTap;
 
+  static const Color _paper = Color(0xFFFFFEF8);
+  static const Color _backdrop = Color(0xFFEDE9DF);
+  static const Color _ink = Color(0xFF191B17);
+  static const Color _green = Color(0xFF315E42);
+  static const Color _gold = Color(0xFFB69A5B);
+
   @override
   Widget build(BuildContext context) {
     final List<AyahRef> refs = index.pageRefs(page);
@@ -46,63 +54,102 @@ class MushafPageView extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
+        final double pageHeight =
+            constraints.maxHeight.isFinite ? constraints.maxHeight : 680;
         return ColoredBox(
-          color: Colors.white,
-          child: SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: IntrinsicHeight(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(15, 8, 15, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _MushafRunningHead(
-                        surahName: surahName,
-                        juz: juz,
-                        appearance: appearance,
-                      ),
-                      if (startsSurah) ...<Widget>[
-                        const SizedBox(height: 24),
-                        MushafSurahBanner(surahName: surahName),
-                        const SizedBox(height: 36),
-                      ] else
-                        const SizedBox(height: 14),
-                      if (showBasmala)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-                            textAlign: TextAlign.center,
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              fontFamily: appearance.font.family,
-                              fontFamilyFallback: kQuranFallback,
-                              fontSize: appearance.ayahSize *
-                                  appearance.font.sizeFactor,
-                              height: 1.9,
-                              color: const Color(0xFF151515),
+          color: _backdrop,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(7, 5, 7, 7),
+            child: Container(
+              decoration: BoxDecoration(
+                color: _paper,
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(color: _gold, width: 1.15),
+                boxShadow: const <BoxShadow>[
+                  BoxShadow(
+                    color: Color(0x18000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: pageHeight - 12),
+                    child: IntrinsicHeight(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(17, 12, 17, 13),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            _MushafRunningHead(
+                              surahName: surahName,
+                              juz: juz,
+                              appearance: appearance,
                             ),
-                          ),
+                            const SizedBox(height: 8),
+                            const Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: Color(0xFFD9CFB6),
+                            ),
+                            if (startsSurah) ...<Widget>[
+                              const SizedBox(height: 19),
+                              MushafSurahBanner(surahName: surahName),
+                              const SizedBox(height: 23),
+                            ] else
+                              const SizedBox(height: 14),
+                            if (showBasmala)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Text(
+                                  'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                                  textAlign: TextAlign.center,
+                                  textDirection: TextDirection.rtl,
+                                  style: TextStyle(
+                                    fontFamily: appearance.font.family,
+                                    fontFamilyFallback: kQuranFallback,
+                                    fontSize: appearance.ayahSize *
+                                        appearance.font.sizeFactor,
+                                    height: 1.9,
+                                    color: _ink,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            if (markedPage)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: StopRibbon(
+                                  appearance: appearance,
+                                  label: 'علامة الوقوف',
+                                ),
+                              ),
+                            _MushafInlineText(
+                              refs: refs,
+                              text: text,
+                              appearance: appearance,
+                              marker: marker,
+                              numbering: numbering,
+                              similarIds: similarIds,
+                              onAyahTap: onAyahTap,
+                            ),
+                            const Spacer(),
+                            const SizedBox(height: 18),
+                            const Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: Color(0xFFD9CFB6),
+                            ),
+                            const SizedBox(height: 9),
+                            MushafPageNumber(page: page),
+                          ],
                         ),
-                      if (markedPage)
-                        StopRibbon(
-                          appearance: appearance,
-                          label: 'علامة الوقوف',
-                        ),
-                      _MushafInlineText(
-                        refs: refs,
-                        text: text,
-                        appearance: appearance,
-                        marker: marker,
-                        numbering: numbering,
-                        similarIds: similarIds,
-                        onAyahTap: onAyahTap,
                       ),
-                      const Spacer(),
-                      const SizedBox(height: 15),
-                      MushafPageNumber(page: page),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -143,21 +190,26 @@ class _MushafRunningHead extends StatelessWidget {
     final TextStyle style = TextStyle(
       fontFamily: appearance.font.family,
       fontFamilyFallback: kQuranFallback,
-      fontSize: 14,
-      color: const Color(0xFF181818),
-      fontWeight: FontWeight.w500,
+      fontSize: 13,
+      color: const Color(0xFF315E42),
+      fontWeight: FontWeight.w700,
     );
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 7, 0, 8),
-        child: Row(
-          children: <Widget>[
-            Text('الجزء ' + part, style: style),
-            const Spacer(),
-            Text(surahName, style: style),
-          ],
-        ),
+      child: Row(
+        children: <Widget>[
+          Text('الجزء $part', style: style),
+          const Spacer(),
+          Flexible(
+            child: Text(
+              surahName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: style,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -220,7 +272,7 @@ class _MushafInlineTextState extends State<_MushafInlineText> {
         ayah: aref.ayah,
         appearance: widget.appearance,
         palette: widget.appearance.palette,
-        sizeFactor: 0.96,
+        sizeFactor: 0.98,
       );
       spans.add(
         TextSpan(
@@ -230,7 +282,7 @@ class _MushafInlineTextState extends State<_MushafInlineText> {
                 ? const Color(0xFF286B45)
                 : similar
                     ? const Color(0xFF426F56)
-                    : const Color(0xFF111111),
+                    : MushafPageView._ink,
             backgroundColor: marked ? const Color(0x1F5E9C6C) : null,
           ),
           children: <InlineSpan>[verse, const TextSpan(text: ' ')],
@@ -241,7 +293,7 @@ class _MushafInlineTextState extends State<_MushafInlineText> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 1),
         child: Text.rich(
           TextSpan(children: spans),
           textAlign: TextAlign.justify,
@@ -250,10 +302,9 @@ class _MushafInlineTextState extends State<_MushafInlineText> {
             fontFamily: widget.appearance.font.family,
             fontFamilyFallback: kQuranFallback,
             fontSize: widget.appearance.ayahSize *
-                widget.appearance.font.sizeFactor *
-                0.98,
-            height: 2.05,
-            color: const Color(0xFF111111),
+                widget.appearance.font.sizeFactor,
+            height: 2.02,
+            color: MushafPageView._ink,
             letterSpacing: 0,
           ),
         ),
@@ -269,43 +320,36 @@ class MushafSurahBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 58,
-      margin: const EdgeInsets.symmetric(horizontal: 1),
+      height: 57,
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F1E6),
-        border: Border.all(color: const Color(0xFF345C3E), width: 2),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x16000000),
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ],
+        color: const Color(0xFFF5F1E5),
+        border: Border.all(color: const Color(0xFF426B4C), width: 1.5),
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Stack(
         alignment: Alignment.center,
         children: <Widget>[
           Positioned.fill(child: CustomPaint(painter: _MushafBannerPainter())),
           Container(
-            margin: const EdgeInsets.symmetric(horizontal: 62, vertical: 5),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            margin: const EdgeInsets.symmetric(horizontal: 47, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 9),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8F6EC),
-              border: Border.all(color: const Color(0xFF587B54), width: 1.2),
-              borderRadius: BorderRadius.circular(18),
+              color: const Color(0xFFFFFEF8),
+              border: Border.all(color: const Color(0xFFB69A5B), width: 1),
+              borderRadius: BorderRadius.circular(20),
             ),
             alignment: Alignment.center,
             child: Text(
-              'سورة ' + surahName,
+              'سورة $surahName',
               maxLines: 1,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontFamily: 'AmiriQuran',
-                fontSize: 23,
-                height: 1.2,
-                color: Color(0xFF161616),
-                fontWeight: FontWeight.w600,
+                fontSize: 22,
+                height: 1.15,
+                color: Color(0xFF234B34),
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -318,50 +362,40 @@ class MushafSurahBanner extends StatelessWidget {
 class _MushafBannerPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final Paint green = Paint()
-      ..color = const Color(0xFF3E7046)
+    final Paint stroke = Paint()
+      ..color = const Color(0xFF66865E)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.1;
-    final Paint pink = Paint()
-      ..color = const Color(0xFFC65C8C)
+    final Paint gold = Paint()
+      ..color = const Color(0xFFB69A5B)
       ..style = PaintingStyle.fill;
-    final Paint leaf = Paint()
-      ..color = const Color(0xFF4F8756)
-      ..style = PaintingStyle.fill;
-    canvas.drawRect(
-      Rect.fromLTWH(4, 4, size.width - 8, size.height - 8),
-      green,
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(5, 5, size.width - 10, size.height - 10),
+        const Radius.circular(5),
+      ),
+      stroke,
     );
-    for (final double side in <double>[20, size.width - 20]) {
-      final Offset center = Offset(side, size.height / 2);
-      canvas.drawCircle(center, 7, green);
-      canvas.drawCircle(center, 4.2, pink);
-      canvas.drawCircle(Offset(center.dx, center.dy - 12), 3.1, pink);
-      canvas.drawCircle(Offset(center.dx, center.dy + 12), 3.1, pink);
-      canvas.drawCircle(Offset(center.dx - 11, center.dy), 3.1, pink);
-      canvas.drawCircle(Offset(center.dx + 11, center.dy), 3.1, pink);
-      for (int i = 0; i < 4; i++) {
-        final double y = 12 + i * 10;
-        final Path leafPath = Path()
-          ..moveTo(side < size.width / 2 ? 34 : size.width - 34, y)
-          ..quadraticBezierTo(
-            side < size.width / 2 ? 48 : size.width - 48,
-            y - 8,
-            side < size.width / 2 ? 58 : size.width - 58,
-            y,
-          );
-        canvas.drawPath(leafPath, green);
-        canvas.drawCircle(
-          Offset(side < size.width / 2 ? 47 : size.width - 47, y - 3),
-          2.2,
-          leaf,
-        );
-      }
+    for (final double x in <double>[19, size.width - 19]) {
+      final Offset center = Offset(x, size.height / 2);
+      canvas.drawCircle(center, 7, stroke);
+      canvas.drawCircle(center, 3.5, gold);
+      canvas.drawLine(
+        Offset(x - 12, center.dy),
+        Offset(x + 12, center.dy),
+        stroke,
+      );
+      canvas.drawLine(
+        Offset(x, center.dy - 12),
+        Offset(x, center.dy + 12),
+        stroke,
+      );
     }
     canvas.drawLine(
-      Offset(5, size.height - 5),
-      Offset(size.width - 5, size.height - 5),
-      green,
+      Offset(11, size.height - 9),
+      Offset(size.width - 11, size.height - 9),
+      stroke,
     );
   }
 
@@ -384,34 +418,27 @@ class MushafPageNumber extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerRight,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Container(
-            width: 58,
-            height: 28,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF0DF),
-              border: Border.all(color: const Color(0xFF3E7046), width: 1.4),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Text(
-              _digits(page),
-              style: const TextStyle(
-                fontFamily: 'AmiriQuran',
-                fontSize: 17,
-                color: Color(0xFF234F31),
-                height: 1.1,
-              ),
-            ),
+    return Center(
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 48),
+        height: 27,
+        padding: const EdgeInsets.symmetric(horizontal: 9),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F1E5),
+          border: Border.all(color: const Color(0xFFB69A5B), width: 1),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          _digits(page),
+          style: const TextStyle(
+            fontFamily: 'AmiriQuran',
+            fontSize: 16,
+            height: 1.1,
+            color: Color(0xFF315E42),
+            fontWeight: FontWeight.w700,
           ),
-          const SizedBox(width: 4),
-          const Icon(Icons.local_florist, size: 25, color: Color(0xFF4D8050)),
-          const Icon(Icons.filter_vintage, size: 18, color: Color(0xFFC65C8C)),
-        ],
+        ),
       ),
     );
   }

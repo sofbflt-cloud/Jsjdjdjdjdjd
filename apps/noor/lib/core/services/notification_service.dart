@@ -97,11 +97,17 @@ class NotificationService {
       );
     }
 
-    final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
-    tz.TZDateTime first = tz.TZDateTime(
-      tz.local, now.year, now.month, now.day, 9,
-    );
-    if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
+    // Do not move the reminder every time the app is reopened. The first
+    // notification is delivered 24 hours after setup, then repeats daily.
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    if (pending.any(
+      (PendingNotificationRequest item) =>
+          item.id == fatherReminderNotificationId,
+    )) {
+      return;
+    }
+    final tz.TZDateTime first =
+        tz.TZDateTime.now(tz.local).add(const Duration(hours: 24));
     await _plugin.zonedSchedule(
       fatherReminderNotificationId,
       'دعاء لوالد المطوّر',
@@ -264,9 +270,9 @@ class NotificationService {
     );
     await android.createNotificationChannel(
       const AndroidNotificationChannel(
-        'muslim.salawat.48h',
+        'muslim.salawat.12h',
         'الصلاة على النبي ﷺ',
-        description: 'تذكير هادئ كل 48 ساعة',
+        description: 'تذكير هادئ كل 12 ساعة',
         importance: Importance.defaultImportance,
         playSound: false,
         enableVibration: false,
@@ -570,17 +576,29 @@ class NotificationService {
         request.id <= _salawatReminderBaseId + _salawatAndroidSlots).length;
   }
 
-  /// A rolling horizon: 30 days on Android, eight days on iOS (which limits
-  /// an app to 64 pending notifications). Opening the app tops up the horizon.
+  /// A rolling horizon: about 7.5 days on Android and two days on iOS.
+  /// Opening the app tops up the horizon after older reminders have fired.
   Future<int> topUpSalawatReminders() async {
     await init();
-    final int existing = await pendingSalawatReminderCount();
-    if (existing >= 3) return existing;
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    final List<PendingNotificationRequest> scheduled = pending
+        .where((PendingNotificationRequest request) =>
+            request.id > _salawatReminderBaseId &&
+            request.id <= _salawatReminderBaseId + _salawatAndroidSlots)
+        .toList();
+    final bool alreadyOnTwelveHourCycle = scheduled.length >= 3 &&
+        scheduled.every(
+          (PendingNotificationRequest request) =>
+              request.payload == 'salawat:12h',
+        );
+    // Migrate older 48-hour reminders instead of leaving them active after
+    // installing this version.
+    if (alreadyOnTwelveHourCycle) return scheduled.length;
     await cancelSalawatReminders();
     final int slots = Platform.isIOS ? _salawatIosSlots : _salawatAndroidSlots;
     final DateTime now = DateTime.now();
     for (int index = 1; index <= slots; index++) {
-      final DateTime at = now.add(Duration(hours: 48 * index));
+      final DateTime at = now.add(Duration(hours: 12 * index));
       try {
         await _plugin.zonedSchedule(
           _salawatReminderBaseId + index,
@@ -589,9 +607,9 @@ class NotificationService {
           tz.TZDateTime.from(at, tz.local),
           const NotificationDetails(
             android: AndroidNotificationDetails(
-              'muslim.salawat.48h',
+              'muslim.salawat.12h',
               'الصلاة على النبي ﷺ',
-              channelDescription: 'تذكير هادئ كل 48 ساعة',
+              channelDescription: 'تذكير هادئ كل 12 ساعة',
               importance: Importance.defaultImportance,
               priority: Priority.defaultPriority,
               playSound: false,
@@ -608,7 +626,7 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
-          payload: 'salawat:48h',
+          payload: 'salawat:12h',
         );
       } catch (error) {
         _lastError = '$error';

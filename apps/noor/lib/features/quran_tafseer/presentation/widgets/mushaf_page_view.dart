@@ -53,7 +53,7 @@ class MushafPageView extends StatelessWidget {
               constraints: BoxConstraints(minHeight: constraints.maxHeight),
               child: IntrinsicHeight(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(15, 8, 15, 12),
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
@@ -63,9 +63,9 @@ class MushafPageView extends StatelessWidget {
                         appearance: appearance,
                       ),
                       if (startsSurah) ...<Widget>[
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 18),
                         MushafSurahBanner(surahName: surahName),
-                        const SizedBox(height: 36),
+                        const SizedBox(height: 26),
                       ] else
                         const SizedBox(height: 14),
                       if (showBasmala)
@@ -220,7 +220,7 @@ class _MushafInlineTextState extends State<_MushafInlineText> {
         ayah: aref.ayah,
         appearance: widget.appearance,
         palette: widget.appearance.palette,
-        sizeFactor: 0.96,
+        sizeFactor: 1.0,
       );
       spans.add(
         TextSpan(
@@ -249,10 +249,10 @@ class _MushafInlineTextState extends State<_MushafInlineText> {
             fontFamilyFallback: kQuranFallback,
             fontSize: widget.appearance.ayahSize *
                 widget.appearance.font.sizeFactor *
-                0.98,
+                1.03,
             height: widget.appearance.lineHeight,
             color: widget.appearance.palette.text,
-            letterSpacing: 0,
+            letterSpacing: 0.08,
           ),
         ),
       ),
@@ -267,7 +267,7 @@ class MushafSurahBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 58,
+      height: 64,
       margin: const EdgeInsets.symmetric(horizontal: 1),
       decoration: BoxDecoration(
         color: const Color(0xFFF4F1E6),

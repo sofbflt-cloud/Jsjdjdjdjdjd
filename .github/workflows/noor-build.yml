@@ -198,6 +198,9 @@ jobs:
       - name: Apply additional Rafeeqak features
         run: python3 tools/rafeeqak_features.py apps/noor
 
+      - name: Apply attached Quran icon and notification reliability fixes
+        run: python3 tools/rafeeqak_visual_notifications.py apps/noor
+
 
       - name: Commit the complete source tree to main
         shell: bash
