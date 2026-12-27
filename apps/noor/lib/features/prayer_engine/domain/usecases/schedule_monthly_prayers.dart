@@ -49,6 +49,7 @@ class ScheduleMonthlyPrayers {
     int days = AppConstants.notificationDaysAhead,
     String channelName = 'Adhan',
     int shiftMinutes = 0,
+    Map<String, DayPrayerTimes> dayOverrides = const <String, DayPrayerTimes>{},
     void Function(DayPrayerTimes day)? onDay,
   }) async {
     final List<PrayerName> prayers = <PrayerName>[
@@ -76,7 +77,9 @@ class ScheduleMonthlyPrayers {
       // this 30-day window — so this is not hypothetical: it was caught by the
       // 30-distinct-days assertion in `schedule_monthly_prayers_test.dart`.
       final DateTime date = DateTime(today.year, today.month, today.day + offset);
-      final DayPrayerTimes day = engine.forDate(date: date, spec: spec);
+      final DayPrayerTimes day =
+          dayOverrides[DayPrayerTimes.dayKey(date)] ??
+          engine.forDate(date: date, spec: spec);
       onDay?.call(day);
 
       // Friday is different in two ways, and both are the reader's own rules:
