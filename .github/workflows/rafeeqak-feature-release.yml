@@ -14,7 +14,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: rafeeqak-1-2-2-feature-release
+  # Give each QA attempt its own lock so a stuck legacy run cannot block
+  # the repaired emulator-and-release pipeline.
+  group: rafeeqak-1-2-2-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
