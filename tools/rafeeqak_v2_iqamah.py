@@ -141,7 +141,7 @@ write(settings_path, settings)
 
 # The repository fetches a month once, caches it in Isar, and keeps returning
 # that cache when offline. Any missing day is computed locally.
-repository_path = "features/prayer_engine/data/repositories/prayer_repository_impl.dart"
+repository_path = "lib/features/prayer_engine/data/repositories/prayer_repository_impl.dart"
 repository = read(repository_path)
 repository = replace_once(
     repository,
@@ -286,7 +286,7 @@ repository = replace_once(
 write(repository_path, repository)
 
 # Wire the new data source into the existing Riverpod composition root.
-providers_path = "features/prayer_engine/presentation/providers/prayer_providers.dart"
+providers_path = "lib/features/prayer_engine/presentation/providers/prayer_providers.dart"
 providers = read(providers_path)
 providers = replace_once(
     providers,
@@ -317,7 +317,7 @@ providers = replace_once(
 write(providers_path, providers)
 
 # The notification planner receives the exact same day map displayed by the UI.
-planner_path = "features/prayer_engine/domain/usecases/schedule_monthly_prayers.dart"
+planner_path = "lib/features/prayer_engine/domain/usecases/schedule_monthly_prayers.dart"
 planner = read(planner_path)
 planner = replace_once(
     planner,
@@ -339,7 +339,7 @@ planner = replace_once(
 write(planner_path, planner)
 
 # Let users switch the source, and keep the data provider's attribution visible.
-settings_path = "features/settings/presentation/screens/settings_screen.dart"
+settings_path = "lib/features/settings/presentation/screens/settings_screen.dart"
 settings_screen = read(settings_path)
 if "package:url_launcher/url_launcher.dart" not in settings_screen:
     settings_screen = replace_once(
@@ -409,7 +409,7 @@ settings_screen = replace_once(
 write(settings_path, settings_screen)
 
 # Show the attribution beside the prayer dashboard too, not only in settings.
-dashboard_path = "features/prayer_engine/presentation/screens/dashboard_screen.dart"
+dashboard_path = "lib/features/prayer_engine/presentation/screens/dashboard_screen.dart"
 dashboard = read(dashboard_path)
 if "package:url_launcher/url_launcher.dart" not in dashboard:
     dashboard = replace_once(

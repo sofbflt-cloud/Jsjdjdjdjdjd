@@ -366,7 +366,7 @@ write(shell_path, shell)
 
 # Let the reader enable or disable reminders later, even after declining on
 # first launch. Ask for permission only in response to that explicit action.
-settings_path = "features/settings/presentation/screens/settings_screen.dart"
+settings_path = "lib/features/settings/presentation/screens/settings_screen.dart"
 settings_screen = read(settings_path)
 settings_screen = replace_once(
     settings_screen,
