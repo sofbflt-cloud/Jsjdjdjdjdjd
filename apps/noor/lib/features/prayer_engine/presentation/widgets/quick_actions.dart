@@ -5,6 +5,8 @@ import 'package:awan/core/l10n/l10n.dart';
 import 'package:awan/features/mosque_radar/presentation/screens/radar_screen.dart';
 import 'package:awan/features/recitation/presentation/screens/recitation_screen.dart';
 import 'package:awan/features/adhkar/presentation/screens/adhkar_screen.dart';
+import 'package:awan/features/asma_ul_husna/presentation/screens/names_of_allah_screen.dart';
+import 'package:awan/features/dua/presentation/screens/dua_screen.dart';
 import 'package:awan/features/midad/presentation/screens/midad_screen.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/qibla_screen.dart';
 import 'package:awan/features/tasbih/presentation/screens/tasbih_screen.dart';
@@ -54,6 +56,16 @@ class QuickActions extends StatelessWidget {
         icon: Icons.wb_twilight_rounded,
         label: l10n.adhkarTitle,
         builder: () => const AdhkarScreen(),
+      ),
+      _Action(
+        icon: Icons.auto_awesome_rounded,
+        label: 'أسماء الله الحسنى',
+        builder: () => const NamesOfAllahScreen(),
+      ),
+      _Action(
+        icon: Icons.volunteer_activism_outlined,
+        label: 'الأدعية',
+        builder: () => const DuaScreen(),
       ),
     ];
 

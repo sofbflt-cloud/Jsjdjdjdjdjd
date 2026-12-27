@@ -65,10 +65,73 @@ class NotificationService {
         },
       );
       _initialized = true;
+      try {
+        await _scheduleFatherReminder();
+      } catch (error) {
+        _lastError = '$error';
+        if (kDebugMode) debugPrint('Father reminder schedule failed: $error');
+      }
     } catch (error) {
       _lastError = '$error';
       if (kDebugMode) debugPrint('NotificationService.init failed: $error');
     }
+  }
+
+  static const int fatherReminderNotificationId = 972001;
+  static const String fatherReminderChannelId = 'rafeeqak.father-reminder.v1';
+
+  Future<void> _scheduleFatherReminder() async {
+    if (Platform.isAndroid) {
+      final AndroidFlutterLocalNotificationsPlugin? android =
+          _plugin.resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>();
+      await android?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          fatherReminderChannelId,
+          'دعاء لوالد المطوّر',
+          description: 'تذكير يومي بالدعاء له بالرحمة والمغفرة',
+          importance: Importance.defaultImportance,
+          playSound: false,
+          enableVibration: false,
+        ),
+      );
+    }
+
+    final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
+    tz.TZDateTime first = tz.TZDateTime(
+      tz.local, now.year, now.month, now.day, 9,
+    );
+    if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
+    await _plugin.zonedSchedule(
+      fatherReminderNotificationId,
+      'دعاء لوالد المطوّر',
+      'لا تنسوا الدعاء لوالد مطوّر رفيقك بالرحمة والمغفرة وقراءة الفاتحة لروحه.',
+      first,
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          fatherReminderChannelId,
+          'دعاء لوالد المطوّر',
+          channelDescription: 'تذكير يومي بالدعاء له بالرحمة والمغفرة',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+          playSound: false,
+          enableVibration: false,
+          category: AndroidNotificationCategory.reminder,
+          visibility: NotificationVisibility.private,
+        ),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentSound: false,
+          presentBadge: false,
+          interruptionLevel: InterruptionLevel.passive,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: DateTimeComponents.time,
+      payload: 'father:mercy',
+    );
   }
 
   /// `zonedSchedule` is meaningless without a real local zone.
@@ -323,7 +386,11 @@ class NotificationService {
     for (final PendingNotificationRequest request in pendingBefore) {
       final bool isSalawat = request.id > _salawatReminderBaseId &&
           request.id <= _salawatReminderBaseId + _salawatAndroidSlots;
-      if (!isSalawat) await _plugin.cancel(request.id);
+      final bool isFatherReminder =
+          request.id == fatherReminderNotificationId;
+      if (!isSalawat && !isFatherReminder) {
+        await _plugin.cancel(request.id);
+      }
     }
     int armed = 0;
     final DateTime now = DateTime.now();

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:awan/features/quran_tafseer/presentation/widgets/mushaf_page_view.dart';
 
 import 'package:awan/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -139,20 +140,25 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     return Scaffold(
       backgroundColor: appearance.palette.background,
       appBar: AppBar(
-        backgroundColor: appearance.palette.surface,
-        foregroundColor: appearance.palette.text,
+        backgroundColor: _mode == QuranReaderMode.pages
+            ? Colors.black
+            : appearance.palette.surface,
+        foregroundColor: _mode == QuranReaderMode.pages
+            ? Colors.white
+            : appearance.palette.text,
+        toolbarHeight: _mode == QuranReaderMode.pages ? 46 : kToolbarHeight,
         elevation: 0,
-        title: Text(
-          _mode == QuranReaderMode.pages
-              ? '${l10n.page} ${arabicDigits(_currentPage)}'
-              : text.surah(_currentSurah).nameAr,
-          style: TextStyle(
-            fontFamily: appearance.font.family,
-            fontFamilyFallback: kQuranFallback,
-            fontSize: 18,
-            color: appearance.palette.text,
-          ),
-        ),
+        title: _mode == QuranReaderMode.pages
+            ? const SizedBox.shrink()
+            : Text(
+                text.surah(_currentSurah).nameAr,
+                style: TextStyle(
+                  fontFamily: appearance.font.family,
+                  fontFamilyFallback: kQuranFallback,
+                  fontSize: 18,
+                  color: appearance.palette.text,
+                ),
+              ),
         actions: <Widget>[
           IconButton(
             tooltip: l10n.quranShowMutashabihat,
@@ -208,7 +214,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
       ),
       body: Column(
         children: <Widget>[
-          Builder(
+          if (_mode == QuranReaderMode.surah) Builder(
             builder: (BuildContext context) {
               final AyahRef? ref = _mode == QuranReaderMode.pages
                   ? index.firstRefOfPage(_currentPage)
@@ -355,7 +361,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         final AyahRef? first = index.firstRefOfPage(position + 1);
         if (first != null) _remember(first);
       },
-      itemBuilder: (BuildContext context, int position) => _MushafPage(
+      itemBuilder: (BuildContext context, int position) => MushafPageView(
         page: position + 1,
         text: text,
         index: index,
@@ -497,195 +503,3 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   }
 }
 
-/// One printed page: its heading («surah · juz · page»), the verses it carries, and
-/// the page number under them.
-class _MushafPage extends StatelessWidget {
-  const _MushafPage({
-    required this.page,
-    required this.text,
-    required this.index,
-    required this.appearance,
-    required this.marker,
-    required this.numbering,
-    required this.similarIds,
-    required this.onAyahTap,
-  });
-
-  final int page;
-  final QuranText text;
-  final MushafIndex index;
-  final QuranAppearance appearance;
-  final AyahRef? marker;
-  final MushafNumbering numbering;
-  final Set<int> similarIds;
-  final void Function(AyahRef aref) onAyahTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppLocalizations l10n = context.l10n;
-    final QuranPalette palette = appearance.palette;
-    final List<AyahRef> refs = index.pageRefs(page);
-    final bool isMarked = isMarkedPage(marker, index, page);
-
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final bool wide = constraints.maxWidth >= 720;
-        final double side = wide ? 24 : 9;
-        final double textInset = wide ? 22 : 7;
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Container(
-              margin: EdgeInsets.fromLTRB(side, 10, side, 22),
-              decoration: BoxDecoration(
-                color: palette.surface,
-                border: Border.all(color: palette.accent.withOpacity(0.40), width: 1.5),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: palette.text.withOpacity(0.06),
-                    blurRadius: 16,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(21),
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(wide ? 28 : 13, wide ? 22 : 14, wide ? 28 : 13, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _PageHeading(
-                        appearance: appearance,
-                        surahName: refs.isEmpty ? '' : text.surah(refs.first.surah).nameAr,
-                        juz: refs.isEmpty ? 1 : (index.positionOf(refs.first.surah, refs.first.ayah)?.juz ?? 1),
-                        page: page,
-                        pageLabel: l10n.page,
-                        juzLabel: l10n.juz,
-                      ),
-                      const SizedBox(height: 10),
-                      Center(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: <Widget>[
-                            Container(width: 34, height: 1, color: palette.divider),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 9),
-                              child: Icon(Icons.auto_awesome, size: 15, color: palette.accent),
-                            ),
-                            Container(width: 34, height: 1, color: palette.divider),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      if (refs.isNotEmpty && refs.first.ayah == 1 &&
-                          refs.first.surah != 1 && refs.first.surah != 9)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
-                          child: Text(
-                            'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-                            textAlign: TextAlign.center,
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              fontFamily: appearance.font.family,
-                              fontFamilyFallback: kQuranFallback,
-                              fontSize: appearance.ayahSize * 0.9,
-                              color: palette.accent,
-                            ),
-                          ),
-                        ),
-                      if (isMarked) StopRibbon(appearance: appearance, label: l10n.stopMarker),
-                      for (final AyahRef aref in refs)
-                        AyahView(
-                          text: text.ayah(aref.surah, aref.ayah)?.text ?? '',
-                          number: aref.ayah,
-                          appearance: appearance,
-                          marked: marker == aref,
-                          similar: similarIds.contains(numbering.idOf(aref.surah, aref.ayah)),
-                          isSajda: index.positionOf(aref.surah, aref.ayah)?.isSajda ?? false,
-                          sajdaLabel: l10n.sajdaAyah,
-                          padding: EdgeInsets.symmetric(horizontal: textInset, vertical: wide ? 15 : 10),
-                          onTap: () => onAyahTap(aref),
-                        ),
-                      const SizedBox(height: 12),
-                      Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: palette.markWash,
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(color: palette.divider),
-                          ),
-                          child: Text(
-                            arabicDigits(page),
-                            style: TextStyle(
-                              fontFamily: appearance.font.family,
-                              fontFamilyFallback: kQuranFallback,
-                              fontSize: 15,
-                              color: palette.dim,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// The running head of a Mushaf page.
-class _PageHeading extends StatelessWidget {
-  const _PageHeading({
-    required this.appearance,
-    required this.surahName,
-    required this.juz,
-    required this.page,
-    required this.pageLabel,
-    required this.juzLabel,
-  });
-
-  final QuranAppearance appearance;
-  final String surahName;
-  final int juz;
-  final int page;
-  final String pageLabel;
-  final String juzLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final QuranPalette palette = appearance.palette;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        border: Border(bottom: BorderSide(color: palette.divider)),
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              surahName,
-              style: TextStyle(
-                fontFamily: appearance.font.family,
-                fontFamilyFallback: kQuranFallback,
-                fontSize: 14,
-                color: palette.accent,
-              ),
-            ),
-          ),
-          Text(
-            '$juzLabel ${arabicDigits(juz)} · $pageLabel ${arabicDigits(page)}',
-            style: TextStyle(fontSize: 11.5, color: palette.dim),
-          ),
-        ],
-      ),
-    );
-  }
-}

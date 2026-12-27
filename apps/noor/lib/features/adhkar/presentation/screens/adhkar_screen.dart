@@ -29,7 +29,7 @@ class AdhkarScreen extends ConsumerStatefulWidget {
 class _AdhkarScreenState extends ConsumerState<AdhkarScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(
-    length: 2,
+    length: 3,
     vsync: this,
     initialIndex: widget.session == AdhkarSession.evening ? 1 : 0,
   );
@@ -76,6 +76,7 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen>
           tabs: <Widget>[
             Tab(text: l10n.adhkarMorning),
             Tab(text: l10n.adhkarEvening),
+            const Tab(text: 'أذكار متنوعة'),
           ],
         ),
       ),
@@ -100,6 +101,7 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen>
               chapter: data,
               progress: progress.valueOrNull?[AdhkarSession.evening],
             ),
+            const _AdditionalAdhkarList(),
           ],
         ),
       ),
@@ -439,5 +441,86 @@ class _DhikrCardState extends ConsumerState<_DhikrCard> {
             Localizations.localeOf(context).languageCode,
           ).substring(0, 20),
         );
+  }
+}
+
+
+class _AdditionalAdhkarList extends StatelessWidget {
+  const _AdditionalAdhkarList();
+
+  static const List<({String title, String text, String source})> _items =
+      <({String title, String text, String source})>[
+    (title: 'الاستغفار', text: 'أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ', source: 'ذكر مطلق'),
+    (title: 'التسبيح', text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', source: 'صحيح مسلم'),
+    (title: 'كلمة التوحيد', text: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', source: 'صحيح البخاري وصحيح مسلم'),
+    (title: 'كنز من كنوز الجنة', text: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', source: 'صحيح البخاري وصحيح مسلم'),
+    (title: 'التسبيح والتحميد', text: 'سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ', source: 'ذكر مطلق'),
+    (title: 'الصلاة على النبي ﷺ', text: 'اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ', source: 'الصلاة على النبي من أفضل الذكر'),
+    (title: 'دعاء الكرب', text: 'لَا إِلَهَ إِلَّا اللَّهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ الْعَرْشِ الْعَظِيمِ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ السَّمَوَاتِ وَرَبُّ الْأَرْضِ وَرَبُّ الْعَرْشِ الْكَرِيمِ', source: 'صحيح البخاري وصحيح مسلم'),
+    (title: 'دعاء عند دخول المنزل', text: 'بِسْمِ اللَّهِ وَلَجْنَا، وَبِسْمِ اللَّهِ خَرَجْنَا، وَعَلَى رَبِّنَا تَوَكَّلْنَا', source: 'أبو داود'),
+    (title: 'دعاء بعد الطعام', text: 'الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ', source: 'أبو داود والترمذي'),
+    (title: 'دعاء لبس الثوب', text: 'الْحَمْدُ لِلَّهِ الَّذِي كَسَانِي هَذَا الثَّوْبَ وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ', source: 'أبو داود والترمذي'),
+    (title: 'دعاء دخول المسجد', text: 'اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ', source: 'صحيح مسلم'),
+    (title: 'دعاء الخروج من المسجد', text: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ', source: 'صحيح مسلم'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(13, 14, 13, 26),
+      children: <Widget>[
+        Card(
+          color: colors.primaryContainer,
+          child: const Padding(
+            padding: EdgeInsets.all(14),
+            child: Text(
+              'مجموعة من الأذكار اليومية وأذكار الأحوال المختلفة. يمكنك قراءتها في أي وقت.',
+              textAlign: TextAlign.center,
+              style: TextStyle(height: 1.7, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        for (final item in _items)
+          Card(
+            margin: const EdgeInsets.only(bottom: 9),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    item.title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w900,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    item.text,
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          height: 1.9,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    'المصدر: ' + item.source,
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
