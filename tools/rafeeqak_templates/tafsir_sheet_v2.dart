@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:awan/core/l10n/l10n.dart';
-import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/features/quran_tafseer/domain/entities/quran_entities.dart';
 import 'package:awan/features/quran_tafseer/presentation/providers/quran_providers.dart';
 import 'package:awan/features/quran_tafseer/presentation/quran_appearance.dart';
@@ -38,8 +37,8 @@ class _TafsirSheet extends ConsumerWidget {
     final QuranAppearance appearance = ref.watch(quranAppearanceProvider);
     final QuranPalette palette = appearance.palette;
     final AsyncValue<QuranText> quran = ref.watch(quranTextProvider);
-    final int tafsirId = ref.watch(settingsProvider).activeTafsirId;
-    final AsyncValue<TafsirText> tafsir = ref.watch(tafsirProvider(tafsirId));
+    // The bundled default edition (Al-Muyassar) is available offline.
+    final AsyncValue<TafsirText> tafsir = ref.watch(tafsirProvider(16));
 
     return DraggableScrollableSheet(
       expand: false,
