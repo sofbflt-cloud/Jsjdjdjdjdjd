@@ -422,10 +422,12 @@ if "package:url_launcher/url_launcher.dart" not in dashboard:
 dashboard = replace_once(
     dashboard,
     "    final AppLocalizations l10n = context.l10n;\n"
-    "    final AppUiSettings ui = ref.watch(appSettingsProvider);",
+    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
+    "    final AsyncValue<PrayerTimesEntity> today =",
     "    final AppLocalizations l10n = context.l10n;\n"
     "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
-    "    final AppSettings settings = ref.watch(settingsProvider);",
+    "    final AppSettings settings = ref.watch(settingsProvider);\n"
+    "    final AsyncValue<PrayerTimesEntity> today =",
     "read prayer source for dashboard attribution",
 )
 dashboard = replace_once(
