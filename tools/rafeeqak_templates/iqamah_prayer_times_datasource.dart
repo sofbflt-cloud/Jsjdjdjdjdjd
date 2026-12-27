@@ -32,7 +32,8 @@ class IqamahPrayerTimesDatasource {
           'User-Agent': 'RafeeqakPrayerTimes/1.0 (non-commercial Android app)',
           'Accept': 'application/json',
         },
-        receiveTimeout: const Duration(seconds: 20),
+        connectTimeout: const Duration(seconds: 8),
+        receiveTimeout: const Duration(seconds: 8),
       ),
     );
 
