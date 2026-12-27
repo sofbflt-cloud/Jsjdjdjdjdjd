@@ -22,7 +22,7 @@ extension QuranPaletteStyle on QuranPalette {
 
   /// The page itself.
   Color get background => switch (this) {
-        QuranPalette.paper => const Color(0xFFF1EBDD),
+        QuranPalette.paper => const Color(0xFFF5EFE4),
         QuranPalette.sepia => const Color(0xFFE9D9BD),
         QuranPalette.dark => const Color(0xFF1B211D),
         QuranPalette.oled => const Color(0xFF050706),
@@ -30,7 +30,7 @@ extension QuranPaletteStyle on QuranPalette {
 
   /// Cards, sheets and bars sitting on top of [background].
   Color get surface => switch (this) {
-        QuranPalette.paper => const Color(0xFFFAF7EF),
+        QuranPalette.paper => const Color(0xFFFCF9F2),
         QuranPalette.sepia => const Color(0xFFF4E8D2),
         QuranPalette.dark => const Color(0xFF242D26),
         QuranPalette.oled => const Color(0xFF0A0A0A),
@@ -153,7 +153,7 @@ class QuranAppearance {
   final double tafsirSize;
   final QuranPalette palette;
 
-  double get lineHeight => 1.88;
+  double get lineHeight => 1.95;
 }
 
 /// `7` → `٧` — the digits a Mushaf uses.
