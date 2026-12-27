@@ -398,12 +398,55 @@ write(settings_path, settings_screen)
 
 dashboard_path = "lib/features/prayer_engine/presentation/screens/dashboard_screen.dart"
 dashboard = read(dashboard_path)
-dashboard = dashboard.replace(
-    "import 'package:url_launcher/url_launcher.dart';\n",
-    "",
+if "package:url_launcher/url_launcher.dart" not in dashboard:
+    dashboard = replace_once(
+        dashboard,
+        "import 'package:flutter_riverpod/flutter_riverpod.dart';",
+        "import 'package:flutter_riverpod/flutter_riverpod.dart';\n"
+        "import 'package:url_launcher/url_launcher.dart';",
+        "compact Iqamah source-credit link import",
+    )
+dashboard = replace_once(
+    dashboard,
+    """      body: Column(
+        children: <Widget>[
+          const SilentNowBanner(),
+          Expanded(child: body),
+        ],
+      ),""",
+    """      body: Column(
+        children: <Widget>[
+          const SilentNowBanner(),
+          Expanded(child: body),
+          if (settings.prayerTimesSource == 'authority')
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 2),
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.outline,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                    minimumSize: const Size(0, 24),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
+                  child: Text(
+                    'Prayer times by Iqamah',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),""",
+    "replace prominent dashboard link with quiet source credit",
 )
-if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
-    raise SystemExit("Unexpected Iqamah outbound link remains on dashboard")
+if "Prayer times by Iqamah" not in dashboard or "https://iqamah.org" not in dashboard:
+    raise SystemExit("Required Iqamah attribution link is missing from dashboard")
+if "Icons.public_outlined" in dashboard:
+    raise SystemExit("Prominent Iqamah globe button must not remain")
 write(dashboard_path, dashboard)
 
 about_path = "lib/features/settings/presentation/screens/about_screen.dart"
