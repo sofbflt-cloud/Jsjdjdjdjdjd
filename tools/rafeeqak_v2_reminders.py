@@ -112,7 +112,7 @@ community_block = r'''  static const int fatherReminderNotificationId = 972001;
     final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
     int scheduled = 0;
     final int fatherSlots = Platform.isIOS ? 15 : _fatherReminderSlots;
-    final int salawatSlots = Platform.isIOS ? 15 : _salawatReminderSlots;
+    final int salawatSlots = _salawatReminderSlots;
 
     for (int index = 1; index <= fatherSlots; index++) {
       final tz.TZDateTime at = now.add(Duration(hours: 24 * index));
