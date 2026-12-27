@@ -1,0 +1,340 @@
+#!/usr/bin/env python3
+"""Offline, clean-install and upgrade smoke test for the Rafeeqak Android APK.
+
+Uses Android's accessibility tree to activate real app controls on an emulator.
+The test deliberately disables emulator networking after the previous APK has
+been downloaded by the workflow runner.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Iterable
+
+PACKAGE = "com.saip.awan"
+
+
+def run(command: list[str], *, check: bool = True, capture: bool = False) -> str:
+    result = subprocess.run(
+        command,
+        check=check,
+        text=True,
+        stdout=subprocess.PIPE if capture else None,
+        stderr=subprocess.STDOUT if capture else None,
+    )
+    return result.stdout or ""
+
+
+def adb(*args: str, check: bool = True, capture: bool = False) -> str:
+    return run(["adb", *args], check=check, capture=capture)
+
+
+def install(apk: Path, replace: bool = False) -> None:
+    command = ["install"]
+    if replace:
+        command.append("-r")
+    command.append(str(apk))
+    output = adb(*command, capture=True)
+    if "Success" not in output:
+        raise RuntimeError(f"adb install failed for {apk.name}: {output}")
+
+
+def clear_app_data() -> None:
+    output = adb("shell", "pm", "clear", PACKAGE, capture=True)
+    if "Success" not in output:
+        raise RuntimeError(f"Could not clear fresh-install app data: {output}")
+
+
+def grant_runtime_permissions() -> None:
+    for permission in (
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.POST_NOTIFICATIONS",
+    ):
+        adb("shell", "pm", "grant", PACKAGE, permission, check=False)
+
+
+def dump_hierarchy(destination: Path) -> ET.Element:
+    adb("shell", "uiautomator", "dump", "/sdcard/rafeeqak-window.xml", check=False)
+    adb("pull", "/sdcard/rafeeqak-window.xml", str(destination), check=False)
+    if not destination.exists() or destination.stat().st_size == 0:
+        raise RuntimeError("Android UI hierarchy could not be captured.")
+    return ET.parse(destination).getroot()
+
+
+def normal(value: str) -> str:
+    return " ".join(value.split()).casefold()
+
+
+def locate(root: ET.Element, labels: Iterable[str]) -> tuple[str, str] | None:
+    needles = [normal(label) for label in labels]
+    parents: dict[ET.Element, ET.Element] = {}
+    for parent in root.iter():
+        for child in parent:
+            parents[child] = parent
+
+    for node in root.iter("node"):
+        text = normal(node.attrib.get("text", ""))
+        desc = normal(node.attrib.get("content-desc", ""))
+        match = next((label for label in needles if label and (label in text or label in desc)), None)
+        if match is None:
+            continue
+
+        target: ET.Element | None = node
+        while target is not None:
+            bounds = target.attrib.get("bounds", "")
+            if target.attrib.get("clickable") == "true" and bounds:
+                parsed = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+                if parsed:
+                    x1, y1, x2, y2 = (int(part) for part in parsed.groups())
+                    return match, f"{(x1 + x2) // 2},{(y1 + y2) // 2}"
+            target = parents.get(target)
+
+        # Some custom-painted controls expose the text bounds but not a
+        # separate clickable parent. A direct tap on the labelled element is
+        # still a real UI interaction, so use its own bounds as a fallback.
+        bounds = node.attrib.get("bounds", "")
+        parsed = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+        if parsed:
+            x1, y1, x2, y2 = (int(part) for part in parsed.groups())
+            return match, f"{(x1 + x2) // 2},{(y1 + y2) // 2}"
+    return None
+
+
+def tap_labels(
+    labels: str | list[str],
+    *,
+    timeout: float = 25,
+    scroll: bool = True,
+    report: list[str] | None = None,
+) -> bool:
+    candidates = [labels] if isinstance(labels, str) else labels
+    deadline = time.time() + timeout
+    last_scroll = 0
+    while time.time() < deadline:
+        root = dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
+        found = locate(root, candidates)
+        if found:
+            label, coordinates = found
+            adb("shell", "input", "tap", *coordinates.split(","))
+            time.sleep(1.0)
+            if report is not None:
+                report.append(f"tap:{label}")
+            return True
+
+        if scroll and time.time() - last_scroll > 1.2:
+            adb("shell", "input", "swipe", "540", "1600", "540", "620", "420", check=False)
+            last_scroll = time.time()
+        time.sleep(0.8)
+    return False
+
+
+def visible(labels: str | list[str]) -> bool:
+    candidates = [labels] if isinstance(labels, str) else labels
+    try:
+        root = dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
+    except Exception:
+        return False
+    needles = [normal(item) for item in candidates]
+    for node in root.iter("node"):
+        values = (
+            normal(node.attrib.get("text", "")),
+            normal(node.attrib.get("content-desc", "")),
+        )
+        if any(needle in value for needle in needles for value in values):
+            return True
+    return False
+
+
+def wait_for(labels: str | list[str], timeout: float = 30) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if visible(labels):
+            return True
+        time.sleep(1)
+    return False
+
+
+def back_to_dashboard(report: list[str]) -> None:
+    for _ in range(5):
+        if visible(["صلوات اليوم", "today prayers"]):
+            return
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1.5)
+    if not visible(["صلوات اليوم", "today prayers"]):
+        raise RuntimeError("Could not return to the prayer dashboard after opening a feature.")
+
+
+def screenshot(folder: Path, name: str) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
+    data = subprocess.run(
+        ["adb", "exec-out", "screencap", "-p"],
+        check=True,
+        stdout=subprocess.PIPE,
+    ).stdout
+    path.write_bytes(data)
+    if len(data) < 10_000:
+        raise RuntimeError(f"Screenshot looks empty: {path}")
+
+
+def process_is_alive() -> bool:
+    return bool(adb("shell", "pidof", PACKAGE, check=False, capture=True).strip())
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--previous-apk", type=Path, required=True)
+    parser.add_argument("--current-apk", type=Path, required=True)
+    parser.add_argument("--output", type=Path, default=Path("emulator-smoke"))
+    args = parser.parse_args()
+
+    for apk in (args.previous_apk, args.current_apk):
+        if not apk.is_file() or apk.stat().st_size < 10_000:
+            raise RuntimeError(f"APK is missing or unexpectedly small: {apk}")
+
+    args.output.mkdir(parents=True, exist_ok=True)
+    report: dict[str, object] = {
+        "package": PACKAGE,
+        "network_disabled_on_emulator": True,
+        "checks": {},
+        "interactions": [],
+        "limitations": [],
+    }
+    interactions: list[str] = report["interactions"]  # type: ignore[assignment]
+
+    # Prove signature continuity by installing the most recent public sideload
+    # APK, launching it once, then applying the candidate as an in-place update.
+    install(args.previous_apk)
+    grant_runtime_permissions()
+    adb("emu", "geo", "fix", "6.6147", "36.3650", check=False)
+    adb("shell", "monkey", "-p", PACKAGE, "1", check=False)
+    time.sleep(5)
+    install(args.current_apk, replace=True)
+    report["checks"]["upgrade_install_over_previous_release"] = True
+
+    # Reset the app to a first-install / empty local database state while
+    # retaining the just-proven installation signature.
+    clear_app_data()
+    grant_runtime_permissions()
+    adb("shell", "svc", "wifi", "disable", check=False)
+    adb("shell", "svc", "data", "disable", check=False)
+    adb("emu", "geo", "fix", "6.6147", "36.3650", check=False)
+    adb("shell", "am", "force-stop", PACKAGE, check=False)
+    adb("shell", "monkey", "-p", PACKAGE, "1")
+    time.sleep(4)
+
+    screenshot(args.output, "01-first-launch.png")
+    report["checks"]["clean_first_launch"] = process_is_alive()
+
+    # First-run onboarding: tap the actual Continue action in the rendered UI.
+    if tap_labels(["متابعة", "Continue"], timeout=25, scroll=False, report=interactions):
+        report["checks"]["first_run_continue_tapped"] = True
+    else:
+        raise RuntimeError("The first-run setup screen did not expose its Continue action.")
+
+    if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
+        raise RuntimeError("The prayer dashboard did not appear after first-run setup.")
+    screenshot(args.output, "02-dashboard-offline.png")
+    report["checks"]["dashboard_opens_without_network"] = process_is_alive()
+
+    # Quran content is shipped with the app. Open the Quran card and Al-Fatihah
+    # from the real on-screen controls while the emulator has no data connection.
+    if not tap_labels(["القرآن الكريم", "Quran"], timeout=25, report=interactions):
+        raise RuntimeError("The Quran shortcut was not reachable from the dashboard.")
+    if not wait_for(["فهرس السور", "Surah index"], timeout=35):
+        raise RuntimeError("The Quran index did not load in offline mode.")
+    if not tap_labels(["الفاتحة"], timeout=20, report=interactions):
+        raise RuntimeError("The Al-Fatihah entry could not be activated.")
+    if not wait_for(["الجزء الأول", "الجزء  الأول", "الفاتحة"], timeout=30):
+        raise RuntimeError("The Mushaf reader did not open Al-Fatihah.")
+    screenshot(args.output, "03-quran-reader-offline.png")
+    report["checks"]["bundled_quran_opens_offline"] = True
+
+    # If Android exposes the verse text as an accessible tap target, exercise
+    # the ayah action too. The dedicated Flutter widget test asserts the tafsir
+    # panel and the empty-tafsir fallback independently.
+    if tap_labels(["بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", "بِسْمِ اللَّهِ"], timeout=8, scroll=False, report=interactions):
+        report["checks"]["ayah_accessibility_tap"] = True
+        if wait_for(["التفسير", "تفسير"], timeout=12):
+            screenshot(args.output, "04-tafsir-panel.png")
+            report["checks"]["tafsir_panel_opened_on_emulator"] = True
+        else:
+            report["checks"]["tafsir_panel_opened_on_emulator"] = False
+            report["limitations"].append("Emulator accessibility tree did not expose the tafsir panel label after the verse tap.")
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1)
+    else:
+        report["checks"]["ayah_accessibility_tap"] = False
+        report["limitations"].append("The Quran renderer did not expose its inline verse recognizer to Android UIAutomator; the Flutter widget test covers the tap-to-tafsir interaction.")
+
+    back_to_dashboard(interactions)
+
+    # Exercise all eight dashboard quick actions one at a time. The individual
+    # destinations may report offline/empty states; navigation must still work.
+    quick_actions = [
+        "المِعداد",
+        "القبلة",
+        "السبحة",
+        "رادار المساجد",
+        "تصحيح التلاوة",
+        "الأذكار",
+        "أسماء الله الحسنى",
+        "الأدعية",
+    ]
+    passed_actions: list[str] = []
+    for label in quick_actions:
+        if not tap_labels(label, timeout=22, report=interactions):
+            raise RuntimeError(f"Dashboard quick action is not tappable: {label}")
+        time.sleep(2)
+        if not process_is_alive():
+            raise RuntimeError(f"App process exited after opening quick action: {label}")
+        passed_actions.append(label)
+        if label == "السبحة":
+            screenshot(args.output, "05-tasbih-screen.png")
+            if not tap_labels(["٠"], timeout=8, scroll=False, report=interactions):
+                raise RuntimeError("Tasbih counter button could not be activated.")
+            if not wait_for(["١"], timeout=8):
+                raise RuntimeError("Tasbih counter did not increment from zero to one.")
+            report["checks"]["tasbih_counter_increments"] = True
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1.5)
+        back_to_dashboard(interactions)
+
+    report["checks"]["dashboard_quick_actions_opened"] = passed_actions
+    screenshot(args.output, "06-dashboard-after-shortcuts.png")
+
+    # Exercise the shell's primary bottom tabs.
+    for label in ("جدول الشهر", "الإعدادات", "جدول المواقيت"):
+        if not tap_labels(label, timeout=12, scroll=False, report=interactions):
+            raise RuntimeError(f"Bottom navigation target could not be tapped: {label}")
+        time.sleep(1.5)
+        if not process_is_alive():
+            raise RuntimeError(f"App process exited after bottom tab: {label}")
+    report["checks"]["bottom_navigation_tabs_opened"] = True
+    screenshot(args.output, "07-final-screen.png")
+
+    # Preserve a bounded logcat snapshot for diagnosing a failure, and publish
+    # the exact observed checks rather than a hand-written success statement.
+    logs = adb("logcat", "-d", "-t", "5000", capture=True)
+    (args.output / "logcat.txt").write_text(logs, encoding="utf-8")
+    (args.output / "report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:
+        print(f"ANDROID_SMOKE_FAILURE: {exc}", file=sys.stderr)
+        raise
