@@ -62,19 +62,19 @@ void main() {
 
   group('channel ids', () {
     test('a bundled clip gets its own channel, so changing it can take effect', () {
-      expect(AdhanSound.adhanOne.adhanChannelId(), 'awan.adhan.s-adhan1');
-      expect(AdhanSound.tanbihTwo.adhanChannelId(), 'awan.adhan.s-tanbih2');
+      expect(AdhanSound.adhanOne.adhanChannelId(), 'awan.adhan.s-adhan1-v3');
+      expect(AdhanSound.tanbihTwo.adhanChannelId(), 'awan.adhan.s-tanbih2-v3');
       expect(AdhanSound.tanbihThree.reminderChannelId(),
-          'awan.adhan.reminder.s-tanbih3');
+          'awan.adhan.reminder.s-tanbih3-v3');
     });
 
     test('the two non-bundled choices keep the ids already in use', () {
       // Renaming these would abandon channels that devices already have, and a
       // channel that exists is what fixes an alert's sound.
-      expect(AdhanSound.system.adhanChannelId(), 'awan.adhan-v2');
-      expect(AdhanSound.system.reminderChannelId(), 'awan.adhan.reminder.sound');
+      expect(AdhanSound.system.adhanChannelId(), 'awan.adhan-v3');
+      expect(AdhanSound.system.reminderChannelId(), 'awan.adhan.reminder.sound-v3');
       expect(AdhanSound.silent.adhanChannelId(), AdhanSound.quietChannelId);
-      expect(AdhanSound.silent.reminderChannelId(), 'awan.adhan.reminder-v2');
+      expect(AdhanSound.silent.reminderChannelId(), 'awan.adhan.reminder-v3');
     });
 
     test('the adhan and the reminder never share a channel', () {

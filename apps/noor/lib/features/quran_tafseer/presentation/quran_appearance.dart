@@ -22,40 +22,40 @@ extension QuranPaletteStyle on QuranPalette {
 
   /// The page itself.
   Color get background => switch (this) {
-        QuranPalette.paper => const Color(0xFFFBF7EE),
-        QuranPalette.sepia => const Color(0xFFF2E4CB),
-        QuranPalette.dark => const Color(0xFF15171A),
-        QuranPalette.oled => const Color(0xFF000000),
+        QuranPalette.paper => const Color(0xFFF1EBDD),
+        QuranPalette.sepia => const Color(0xFFE9D9BD),
+        QuranPalette.dark => const Color(0xFF1B211D),
+        QuranPalette.oled => const Color(0xFF050706),
       };
 
   /// Cards, sheets and bars sitting on top of [background].
   Color get surface => switch (this) {
-        QuranPalette.paper => const Color(0xFFFFFFFF),
-        QuranPalette.sepia => const Color(0xFFFBF0DC),
-        QuranPalette.dark => const Color(0xFF1F2226),
+        QuranPalette.paper => const Color(0xFFFAF7EF),
+        QuranPalette.sepia => const Color(0xFFF4E8D2),
+        QuranPalette.dark => const Color(0xFF242D26),
         QuranPalette.oled => const Color(0xFF0A0A0A),
       };
 
   /// The ayah text: near-black brown on paper, warm off-white on dark.
   Color get text => switch (this) {
-        QuranPalette.paper => const Color(0xFF2A241C),
-        QuranPalette.sepia => const Color(0xFF3A2E1E),
-        QuranPalette.dark => const Color(0xFFF0EAE0),
-        QuranPalette.oled => const Color(0xFFF5F5F5),
+        QuranPalette.paper => const Color(0xFF30291F),
+        QuranPalette.sepia => const Color(0xFF392C1F),
+        QuranPalette.dark => const Color(0xFFF1EBDD),
+        QuranPalette.oled => const Color(0xFFF1EEE6),
       };
 
   /// Tafsir, secondary labels.
   Color get dim => switch (this) {
-        QuranPalette.paper => const Color(0xFF5C5347),
-        QuranPalette.sepia => const Color(0xFF6B5A42),
-        QuranPalette.dark => const Color(0xFFA9A49B),
-        QuranPalette.oled => const Color(0xFF9E9E9E),
+        QuranPalette.paper => const Color(0xFF746A59),
+        QuranPalette.sepia => const Color(0xFF79684E),
+        QuranPalette.dark => const Color(0xFFB7BCAF),
+        QuranPalette.oled => const Color(0xFFA9ADA5),
       };
 
   /// Surah headers, the ayah ornament, the stop ribbon — the house green.
   Color get accent => switch (this) {
-        QuranPalette.paper || QuranPalette.sepia => const Color(0xFF2F6A4F),
-        QuranPalette.dark || QuranPalette.oled => const Color(0xFF7FC0A0),
+        QuranPalette.paper || QuranPalette.sepia => const Color(0xFF496B4F),
+        QuranPalette.dark || QuranPalette.oled => const Color(0xFFA4C69A),
       };
 
   /// A translucent wash behind the verse the reader stopped on.
@@ -153,7 +153,7 @@ class QuranAppearance {
   final double tafsirSize;
   final QuranPalette palette;
 
-  double get lineHeight => 1.95;
+  double get lineHeight => 1.88;
 }
 
 /// `7` → `٧` — the digits a Mushaf uses.

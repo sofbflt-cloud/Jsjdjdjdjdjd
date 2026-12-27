@@ -138,7 +138,7 @@ class _TasbihScreenState extends State<TasbihScreen> with TickerProviderStateMix
   Widget build(BuildContext context) {
     final AppLocalizations l10n = context.l10n;
     final ThemeData theme = Theme.of(context);
-    const Color green = Color(0xFF0C7257);
+    const Color green = Color(0xFF174B3A);
     const Color paper = Color(0xFFF7F5EF);
     final List<String> labels = _labels(l10n);
     final int target = _targets[_selected];
@@ -334,31 +334,44 @@ class _TasbihBeadsPainter extends CustomPainter {
       height: ry * 2,
     );
     final Paint thread = Paint()
-      ..color = color.withOpacity(0.48)
+      ..color = color.withOpacity(0.28)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4;
+      ..strokeWidth = 3.0;
     canvas.drawOval(loop, thread);
 
+    final Paint progressArc = Paint()
+      ..color = const Color(0xFFC6A15A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(loop, -math.pi / 2,
+        2 * math.pi * progress.clamp(0.0, 1.0).toDouble(), false, progressArc);
+
+    final double movement = math.sin(phase * math.pi);
     final int activeIndex = completedCount <= 0
         ? 0
-        : completedCount >= beadCount
-            ? beadCount - 1
-            : completedCount;
+        : (completedCount - 1).clamp(0, beadCount - 1).toInt();
     for (int i = 0; i < beadCount; i++) {
+      final double localWave = math.sin(phase * math.pi + i * 0.43);
       final double angle = -math.pi / 2 +
           i * spacing +
-          math.sin(phase * math.pi * 2 + i * 0.21) * 0.018;
+          movement * 0.12 +
+          localWave * 0.025;
+      final double radial = 1 + localWave * movement * 0.018;
       final Offset centre = Offset(
-        cx + rx * math.cos(angle),
-        cy + ry * math.sin(angle),
+        cx + rx * math.cos(angle) * radial,
+        cy + ry * math.sin(angle) * radial - localWave * movement * 4.2,
       );
       final bool completed = i < completedCount;
-      final bool active = i == activeIndex && completedCount > 0;
-      final double radius = active ? beadRadius * 1.28 : beadRadius;
+      final bool active = i == activeIndex;
+      final double pulse = active ? movement * 0.24 : 0;
+      final double radius = beadRadius * (active ? 1.18 + pulse : 1.0);
       final Rect beadRect = Rect.fromCircle(center: centre, radius: radius);
-      final Color base = completed
-          ? Color.lerp(color, const Color(0xFFE1B95A), 0.42)!
-          : color;
+      final Color base = active
+          ? const Color(0xFFC6A15A)
+          : completed
+              ? Color.lerp(color, const Color(0xFFC6A15A), 0.35)!
+              : color;
       final Paint bead = Paint()
         ..shader = RadialGradient(
           center: const Alignment(-0.35, -0.42),

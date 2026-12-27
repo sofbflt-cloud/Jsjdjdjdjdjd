@@ -140,12 +140,8 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     return Scaffold(
       backgroundColor: appearance.palette.background,
       appBar: AppBar(
-        backgroundColor: _mode == QuranReaderMode.pages
-            ? Colors.black
-            : appearance.palette.surface,
-        foregroundColor: _mode == QuranReaderMode.pages
-            ? Colors.white
-            : appearance.palette.text,
+        backgroundColor: appearance.palette.surface,
+        foregroundColor: appearance.palette.text,
         toolbarHeight: _mode == QuranReaderMode.pages ? 46 : kToolbarHeight,
         elevation: 0,
         title: _mode == QuranReaderMode.pages

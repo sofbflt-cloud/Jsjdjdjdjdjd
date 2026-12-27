@@ -308,31 +308,64 @@ object AdhanNotification {
     ): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return channelId
         if (manager.getNotificationChannel(channelId) != null) return channelId
-        if (manager.getNotificationChannel(FALLBACK_CHANNEL) == null) {
-            val sound = Uri.parse(
-                "android.resource://${context.packageName}/" +
-                    context.resources.getIdentifier(
-                        "adhan_1",
-                        "raw",
-                        context.packageName
+
+        // Normally Flutter creates these channels before planning alarms. This
+        // native fallback recreates the requested clip if that call was delayed.
+        val rawName = when {
+            channelId.contains("s-adhan2") -> "adhan_2"
+            channelId.contains("s-tanbih1") -> "tanbih_1"
+            channelId.contains("s-tanbih2") -> "tanbih_2"
+            channelId.contains("s-tanbih3") -> "tanbih_3"
+            channelId.contains("s-adhan1") -> "adhan_1"
+            else -> null
+        }
+        if (rawName != null) {
+            val rawId = context.resources.getIdentifier(rawName, "raw", context.packageName)
+            if (rawId != 0) {
+                val sound = Uri.parse("android.resource://" + context.packageName + "/" + rawId)
+                val channel = NotificationChannel(
+                    channelId,
+                    "الأذان",
+                    NotificationManager.IMPORTANCE_MAX
+                ).apply {
+                    description = "تنبيه وقت الصلاة"
+                    enableVibration(true)
+                    setSound(
+                        sound,
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
                     )
-            )
-            val channel = NotificationChannel(
-                FALLBACK_CHANNEL,
-                "الأذان",
-                NotificationManager.IMPORTANCE_MAX
-            ).apply {
-                description = "تنبيه وقت الصلاة"
-                enableVibration(true)
-                setSound(
-                    sound,
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
+                }
+                manager.createNotificationChannel(channel)
+                return channelId
             }
-            manager.createNotificationChannel(channel)
+        }
+
+        if (manager.getNotificationChannel(FALLBACK_CHANNEL) == null) {
+            val soundId = context.resources.getIdentifier(
+                "adhan_1", "raw", context.packageName
+            )
+            if (soundId != 0) {
+                val sound = Uri.parse("android.resource://" + context.packageName + "/" + soundId)
+                val fallback = NotificationChannel(
+                    FALLBACK_CHANNEL,
+                    "الأذان",
+                    NotificationManager.IMPORTANCE_MAX
+                ).apply {
+                    description = "تنبيه وقت الصلاة"
+                    enableVibration(true)
+                    setSound(
+                        sound,
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                }
+                manager.createNotificationChannel(fallback)
+            }
         }
         return FALLBACK_CHANNEL
     }

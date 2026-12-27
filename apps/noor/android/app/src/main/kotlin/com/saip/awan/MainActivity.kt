@@ -577,17 +577,32 @@ class MainActivity : FlutterActivity() {
         stopPreview()
         if (name == null) return
         val id = resources.getIdentifier(name, "raw", packageName)
-        if (id == 0) return
-        val player = MediaPlayer.create(this, id) ?: return
-        player.setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-        )
-        player.setOnCompletionListener { stopPreview() }
-        previewPlayer = player
-        player.start()
+        if (id == 0) throw IllegalArgumentException("Missing bundled sound: $name")
+
+        // Configure alarm audio before prepare. MediaPlayer.create() prepares
+        // internally, making a later attributes change fragile on some devices.
+        val player = MediaPlayer()
+        try {
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            player.setDataSource(
+                this,
+                android.net.Uri.parse("android.resource://" + packageName + "/" + id)
+            )
+            player.setVolume(1.0f, 1.0f)
+            player.setOnCompletionListener { stopPreview() }
+            player.prepare()
+            previewPlayer = player
+            player.start()
+        } catch (error: Exception) {
+            try { player.release() } catch (_: Exception) {}
+            if (previewPlayer === player) previewPlayer = null
+            throw error
+        }
     }
 
     /** The phone's own alarm tone, the one `system` means in the picker. */

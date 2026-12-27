@@ -84,23 +84,23 @@ enum AdhanSound {
   /// These are the ids the app has always used; the `-v2` suffixes are
   /// load-bearing, because Android freezes a channel's sound at creation (see
   /// [NotificationService]).
-  static const String systemAdhanChannelId = 'awan.adhan-v2';
-  static const String systemReminderChannelId = 'awan.adhan.reminder.sound';
-  static const String silentReminderChannelId = 'awan.adhan.reminder-v2';
-  static const String vibrateChannelId = 'awan.adhan.vibrate-v2';
-  static const String quietChannelId = 'awan.adhan.quiet-v2';
+  static const String systemAdhanChannelId = 'awan.adhan-v3';
+  static const String systemReminderChannelId = 'awan.adhan.reminder.sound-v3';
+  static const String silentReminderChannelId = 'awan.adhan.reminder-v3';
+  static const String vibrateChannelId = 'awan.adhan.vibrate-v3';
+  static const String quietChannelId = 'awan.adhan.quiet-v3';
 
   /// The channel that plays this clip for the adhan itself.
   String adhanChannelId() => rawResource == null
       ? (this == AdhanSound.silent ? quietChannelId : systemAdhanChannelId)
-      : 'awan.adhan.s-$key';
+      : 'awan.adhan.s-$key-v3';
 
   /// The channel that plays this clip for the reminder before the adhan.
   String reminderChannelId() => rawResource == null
       ? (this == AdhanSound.silent
           ? silentReminderChannelId
           : systemReminderChannelId)
-      : 'awan.adhan.reminder.s-$key';
+      : 'awan.adhan.reminder.s-$key-v3';
 
   /// Every channel this enum can ask for, so they can be created up front.
   static Set<String> get allChannelIds => <String>{

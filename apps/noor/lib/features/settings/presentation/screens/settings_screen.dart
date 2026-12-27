@@ -489,8 +489,7 @@ class SettingsScreen extends ConsumerWidget {
       );
       return;
     }
-    // The engine keys its cache on the coordinates, so refreshing is enough.
-    ref.invalidate(monthPrayerTimesProvider);
+    await _reschedule(context, ref);
   }
 
   Future<void> _pickCity(BuildContext context, WidgetRef ref) async {
@@ -510,7 +509,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           method: preset.method,
         );
-    ref.invalidate(monthPrayerTimesProvider);
+    await _reschedule(context, ref);
   }
 
   /// Summer/winter time. Shown as a sheet with the device's own behaviour spelled
@@ -721,6 +720,10 @@ Future<void> _reschedule(BuildContext context, WidgetRef ref) async {
   final AppLocalizations l10n = context.l10n;
   final AppSettings settings = ref.read(settingsProvider);
   final PrayerRepository repository = ref.read(prayerRepositoryProvider);
+
+  ref.invalidate(dayPrayerTimesProvider(ref.read(todayProvider)));
+  ref.invalidate(monthPrayerTimesProvider);
+  ref.invalidate(nextPrayerProvider);
 
   final int armed = settings.isAdhanEnabled
       ? await repository.scheduleNotifications(

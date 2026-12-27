@@ -44,7 +44,6 @@ class _AppShellState extends ConsumerState<AppShell>
   int _index = 0;
 
   /// Five prayers a day, so 25 pending notifications is a week of runway.
-  static const int _minimumRunway = 25;
   static const MethodChannel _prayerFocusChannel = MethodChannel('muslim/prayer_focus');
   final PrayerConfirmationStore _confirmationStore = const PrayerConfirmationStore();
   Timer? _focusPollTimer;
@@ -78,10 +77,22 @@ class _AppShellState extends ConsumerState<AppShell>
   }
 
   Future<void> _requestFirstRunPermissions() async {
-    if (ref.read(settingsProvider).onboardingSeen) return;
-    try {
-      await ref.read(locationActionProvider.notifier).detect();
-    } catch (_) {}
+    final AppSettings initialSettings = ref.read(settingsProvider);
+    final bool firstRun = !initialSettings.onboardingSeen;
+
+    // Retry automatic location recovery on later launches only when permission
+    // is already granted. A declined permission must never trigger a prompt loop.
+    if (initialSettings.locationMode == 'auto') {
+      try {
+        final service = ref.read(locationServiceProvider);
+        final bool canRefresh = firstRun ||
+            (await service.hasPermission() && await service.isServiceEnabled());
+        if (canRefresh) {
+          await ref.read(locationActionProvider.notifier).detect();
+        }
+      } catch (_) {}
+    }
+    if (!firstRun) return;
     try {
       await ref.read(notificationServiceProvider).requestPermissions();
     } catch (_) {}
@@ -325,10 +336,8 @@ class _AppShellState extends ConsumerState<AppShell>
 
       if (!settings.isAdhanEnabled) return;
 
-      final int pending =
-          await ref.read(notificationServiceProvider).pendingCount();
-      if (pending >= _minimumRunway) return;
-
+      // Rebuild the OS-owned plan on every launch. Pending alarms may still be
+      // numerous while referring to an old city or an old clock/timezone.
       await repository.scheduleNotifications(
         days: AppConstants.notificationDaysAhead,
       );

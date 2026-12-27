@@ -47,7 +47,7 @@ class MushafPageView extends StatelessWidget {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         return ColoredBox(
-          color: Colors.white,
+          color: appearance.palette.background,
           child: SingleChildScrollView(
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: constraints.maxHeight),
@@ -81,7 +81,7 @@ class MushafPageView extends StatelessWidget {
                               fontSize: appearance.ayahSize *
                                   appearance.font.sizeFactor,
                               height: 1.9,
-                              color: const Color(0xFF151515),
+                              color: appearance.palette.text,
                             ),
                           ),
                         ),
@@ -144,7 +144,7 @@ class _MushafRunningHead extends StatelessWidget {
       fontFamily: appearance.font.family,
       fontFamilyFallback: kQuranFallback,
       fontSize: 14,
-      color: const Color(0xFF181818),
+      color: appearance.palette.dim,
       fontWeight: FontWeight.w500,
     );
     return Directionality(
@@ -226,12 +226,10 @@ class _MushafInlineTextState extends State<_MushafInlineText> {
         TextSpan(
           recognizer: recognizer,
           style: TextStyle(
-            color: marked
-                ? const Color(0xFF286B45)
-                : similar
-                    ? const Color(0xFF426F56)
-                    : const Color(0xFF111111),
-            backgroundColor: marked ? const Color(0x1F5E9C6C) : null,
+            color: marked || similar
+                ? widget.appearance.palette.accent
+                : widget.appearance.palette.text,
+            backgroundColor: marked ? widget.appearance.palette.markWash : null,
           ),
           children: <InlineSpan>[verse, const TextSpan(text: ' ')],
         ),
@@ -252,8 +250,8 @@ class _MushafInlineTextState extends State<_MushafInlineText> {
             fontSize: widget.appearance.ayahSize *
                 widget.appearance.font.sizeFactor *
                 0.98,
-            height: 2.05,
-            color: const Color(0xFF111111),
+            height: widget.appearance.lineHeight,
+            color: widget.appearance.palette.text,
             letterSpacing: 0,
           ),
         ),
