@@ -520,7 +520,7 @@ jobs:
       - name: Publish GitHub Release packages
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: rafeeqak-v1.1.1-ci.${{ github.run_number }}
+          tag_name: rafeeqak-v1.2.0-ci.${{ github.run_number }}
           name: رفيقك Android build ${{ github.run_number }}
           body: |
             رفيقك Android release-mode build from the assembled source tree.
