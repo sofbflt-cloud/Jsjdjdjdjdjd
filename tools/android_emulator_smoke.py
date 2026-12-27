@@ -18,21 +18,30 @@ from pathlib import Path
 from typing import Iterable
 
 PACKAGE = "com.saip.awan"
+FAILURE_OUTPUT = Path("emulator-smoke")
+FAILURE_REPORT: dict[str, object] | None = None
 
 
-def run(command: list[str], *, check: bool = True, capture: bool = False) -> str:
+def run(
+    command: list[str], *, check: bool = True, capture: bool = False,
+    timeout: float = 90,
+) -> str:
     result = subprocess.run(
         command,
         check=check,
         text=True,
         stdout=subprocess.PIPE if capture else None,
         stderr=subprocess.STDOUT if capture else None,
+        timeout=timeout,
     )
     return result.stdout or ""
 
 
-def adb(*args: str, check: bool = True, capture: bool = False) -> str:
-    return run(["adb", *args], check=check, capture=capture)
+def adb(
+    *args: str, check: bool = True, capture: bool = False,
+    timeout: float = 90,
+) -> str:
+    return run(["adb", *args], check=check, capture=capture, timeout=timeout)
 
 
 def install(apk: Path, replace: bool = False) -> None:
@@ -68,19 +77,30 @@ def dump_hierarchy(destination: Path) -> ET.Element:
     # first boot. Retry the actual accessibility dump instead of treating one
     # transient framework failure as an app failure.
     for attempt in range(4):
-        adb("shell", "rm", "-f", remote, check=False)
-        output = adb("shell", "uiautomator", "dump", "--compressed", remote,
-                     check=False, capture=True)
-        pulled = adb("pull", remote, str(destination), check=False, capture=True)
-        if destination.exists() and destination.stat().st_size > 0:
-            try:
-                return ET.parse(destination).getroot()
-            except ET.ParseError as exc:
-                last_error = f"invalid UI hierarchy XML: {exc}"
-        else:
-            last_error = f"{output.strip()} {pulled.strip()}".strip()
+        # Never parse a hierarchy from a previous screen. A failed adb pull must
+        # not leave stale coordinates that could tap the wrong control.
+        destination.unlink(missing_ok=True)
+        adb("shell", "rm", "-f", remote, check=False, timeout=10)
+        try:
+            output = adb(
+                "shell", "uiautomator", "dump", "--compressed", remote,
+                check=False, capture=True, timeout=25,
+            )
+            pulled = adb(
+                "pull", remote, str(destination), check=False, capture=True,
+                timeout=15,
+            )
+            if destination.is_file() and destination.stat().st_size > 0:
+                root = ET.parse(destination).getroot()
+                if root.tag == "hierarchy":
+                    return root
+                last_error = f"unexpected root element: {root.tag}"
+            else:
+                last_error = f"{output.strip()} {pulled.strip()}".strip()
+        except (OSError, ET.ParseError, subprocess.SubprocessError) as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
         if attempt < 3:
-            time.sleep(2.0 + attempt)
+            time.sleep(1.25)
     raise RuntimeError(f"Android UI hierarchy could not be captured after retries: {last_error}")
 
 
@@ -135,8 +155,15 @@ def tap_labels(
     candidates = [labels] if isinstance(labels, str) else labels
     deadline = time.time() + timeout
     last_scroll = 0
+    last_hierarchy_error: str | None = None
     while time.time() < deadline:
-        root = dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
+        try:
+            root = dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
+            last_hierarchy_error = None
+        except RuntimeError as exc:
+            last_hierarchy_error = str(exc)
+            time.sleep(1.0)
+            continue
         found = locate(root, candidates)
         if found:
             label, coordinates = found
@@ -150,6 +177,8 @@ def tap_labels(
             adb("shell", "input", "swipe", "540", "1600", "540", "620", "420", check=False)
             last_scroll = time.time()
         time.sleep(0.8)
+    if last_hierarchy_error is not None:
+        raise RuntimeError(last_hierarchy_error)
     return False
 
 
@@ -215,12 +244,31 @@ def process_is_alive() -> bool:
     return bool(adb("shell", "pidof", PACKAGE, check=False, capture=True).strip())
 
 
+def launch_app() -> None:
+    # Start the exact launcher activity. Monkey adds a random injected event and
+    # is unnecessary for launching the app under test.
+    output = adb(
+        "shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity",
+        check=False, capture=True, timeout=75,
+    )
+    if "Error:" in output or "Exception" in output:
+        raise RuntimeError(f"Android could not launch {PACKAGE}: {output[-1200:]}")
+    deadline = time.time() + 40
+    while time.time() < deadline:
+        if process_is_alive():
+            return
+        time.sleep(1)
+    raise RuntimeError("The app process did not start after am start.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--previous-apk", type=Path, required=True)
     parser.add_argument("--current-apk", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("emulator-smoke"))
     args = parser.parse_args()
+    global FAILURE_OUTPUT, FAILURE_REPORT
+    FAILURE_OUTPUT = args.output
 
     for apk in (args.previous_apk, args.current_apk):
         if not apk.is_file() or apk.stat().st_size < 10_000:
@@ -235,27 +283,27 @@ def main() -> int:
         "limitations": [],
     }
     interactions: list[str] = report["interactions"]  # type: ignore[assignment]
+    FAILURE_REPORT = report
 
-    # Prove signature continuity by installing the most recent public sideload
-    # APK, launching it once, then applying the candidate as an in-place update.
+    # Install the previous public APK, then update it in place. Android rejects
+    # an APK with a different signing identity, so a successful replacement
+    # checks upgrade compatibility without launching the old app unnecessarily.
     install(args.previous_apk)
-    grant_runtime_permissions()
-    adb("emu", "geo", "fix", "6.6147", "36.3650", check=False)
-    adb("shell", "monkey", "-p", PACKAGE, "1", check=False)
-    time.sleep(5)
     install(args.current_apk, replace=True)
     report["checks"]["upgrade_install_over_previous_release"] = True
 
-    # Reset the app to a first-install / empty local database state while
-    # retaining the just-proven installation signature.
+    # Begin from empty app data. Disable network and device location before the
+    # first launch: the prayer dashboard must work from its bundled/default data
+    # without waking Play Services, reverse geocoding or a location provider.
     clear_app_data()
     grant_runtime_permissions()
     adb("shell", "svc", "wifi", "disable", check=False)
     adb("shell", "svc", "data", "disable", check=False)
-    adb("emu", "geo", "fix", "6.6147", "36.3650", check=False)
+    adb("shell", "cmd", "location", "set-location-enabled", "false", check=False)
+    adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
     adb("shell", "am", "force-stop", PACKAGE, check=False)
-    adb("shell", "monkey", "-p", PACKAGE, "1")
-    time.sleep(4)
+    launch_app()
+    time.sleep(8)
 
     screenshot(args.output, "01-first-launch.png")
     report["checks"]["clean_first_launch"] = process_is_alive()
@@ -364,4 +412,30 @@ if __name__ == "__main__":
         raise SystemExit(main())
     except Exception as exc:
         print(f"ANDROID_SMOKE_FAILURE: {exc}", file=sys.stderr)
+        # Keep the failed run's evidence. Do not swallow the exception or turn
+        # a failed customer flow into a passing smoke test.
+        try:
+            FAILURE_OUTPUT.mkdir(parents=True, exist_ok=True)
+            captured = subprocess.run(
+                ["adb", "exec-out", "screencap", "-p"],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                timeout=20, check=False,
+            ).stdout
+            if len(captured) > 10_000:
+                (FAILURE_OUTPUT / "failure-screen.png").write_bytes(captured)
+            logs = subprocess.run(
+                ["adb", "logcat", "-d", "-t", "8000"],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                timeout=30, check=False,
+            ).stdout
+            if logs:
+                (FAILURE_OUTPUT / "failure-logcat.txt").write_bytes(logs)
+            if FAILURE_REPORT is not None:
+                FAILURE_REPORT["failure"] = f"{type(exc).__name__}: {exc}"
+                (FAILURE_OUTPUT / "report.json").write_text(
+                    json.dumps(FAILURE_REPORT, ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
+        except Exception as evidence_error:
+            print(f"Could not capture failure evidence: {evidence_error}", file=sys.stderr)
         raise
