@@ -11,6 +11,7 @@ import 'package:awan/core/utils/clock_shift.dart';
 import 'package:awan/features/adhkar/data/adhkar_reminders.dart';
 import 'package:awan/features/prayer_engine/data/datasources/aladhan_remote_datasource.dart';
 import 'package:awan/features/prayer_engine/data/datasources/prayer_local_datasource.dart';
+import 'package:awan/features/prayer_engine/data/datasources/iqamah_prayer_times_datasource.dart';
 import 'package:awan/features/prayer_engine/domain/entities/adhan_sound.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_times_entity.dart';
@@ -49,6 +50,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
     required PrayerLocalDatasource local,
     required AladhanRemoteDatasource remote,
     required NetworkInfo network,
+    IqamahPrayerTimesDatasource? authorityTimes,
     required NotificationService notifications,
     required AudioManagerService silentMode,
     required AppSettings Function() settings,
@@ -62,6 +64,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
   })  : _local = local,
         _remote = remote,
         _network = network,
+        _authorityTimes = authorityTimes,
         _notifications = notifications,
         _silentMode = silentMode,
         _settings = settings,
@@ -76,6 +79,9 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
   final PrayerLocalDatasource _local;
   final AladhanRemoteDatasource _remote;
   final NetworkInfo _network;
+  final IqamahPrayerTimesDatasource? _authorityTimes;
+  final Map<String, DateTime> _authorityAttemptedAt = <String, DateTime>{};
+  final Map<String, DateTime> _authorityFetchedAt = <String, DateTime>{};
   final NotificationService _notifications;
   final AudioManagerService _silentMode;
   final AppSettings Function() _settings;
@@ -108,13 +114,46 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
       madhab: AsrMadhab.fromKey(s.madhab),
       highLatitude: HighLatitude.fromKey(s.highLatitudeRule),
       adjustments: s.adjustments,
+      sourceKey: s.prayerTimesSource == 'authority' ? 'iqamah-authority' : 'calculated',
     );
+  }
+
+  /// Fetch one official/country-default month at most twice a day. Successful
+  /// days are cached locally, so offline launches continue using the last
+  /// published schedule; absent days fall back to the local calculation.
+  Future<void> _ensureAuthorityMonth(DateTime date) async {
+    final AppSettings settings = _settings();
+    final IqamahPrayerTimesDatasource? source = _authorityTimes;
+    if (settings.prayerTimesSource != 'authority' || source == null) return;
+    final String key = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}';
+    final DateTime now = DateTime.now();
+    final DateTime? success = _authorityFetchedAt[key];
+    if (success != null && now.difference(success) < const Duration(hours: 12)) return;
+    final DateTime? attempted = _authorityAttemptedAt[key];
+    if (attempted != null && now.difference(attempted) < const Duration(minutes: 15)) return;
+    if (!await _network.isConnected) return;
+    _authorityAttemptedAt[key] = now;
+    try {
+      final Map<String, DayPrayerTimes> days = await source.fetchMonth(
+        year: date.year,
+        month: date.month,
+        spec: spec,
+        language: settings.localeCode,
+      );
+      if (days.isNotEmpty) {
+        await _local.storeAll(days.values);
+        _authorityFetchedAt[key] = DateTime.now();
+      }
+    } catch (error) {
+      if (kDebugMode) debugPrint('Iqamah month fetch failed; using cached/offline times: $error');
+    }
   }
 
   @override
   Future<DayPrayerTimes> day(DateTime date, {bool forceRecompute = false}) async {
     final PrayerCalcSpec current = spec;
     final DateTime day = DateTime(date.year, date.month, date.day);
+    await _ensureAuthorityMonth(day);
 
     if (!forceRecompute) {
       final DayPrayerTimes? hit = await _local.cached(day, current);
@@ -129,6 +168,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
   @override
   Future<List<DayPrayerTimes>> month(int year, int month) async {
     final PrayerCalcSpec current = spec;
+    await _ensureAuthorityMonth(DateTime(year, month, 1));
     final Map<String, DayPrayerTimes> cached =
         await _local.cachedMonth(year, month, current);
 
@@ -175,6 +215,14 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
     DateTime date,
   ) async {
     final AppSettings s = _settings();
+    if (s.prayerTimesSource == 'authority' &&
+        (lat - s.latitude).abs() < 0.00001 &&
+        (lng - s.longitude).abs() < 0.00001) {
+      final DayPrayerTimes officialOrFallback = await day(date);
+      return right<Failure, PrayerTimesEntity>(
+        PrayerTimesEntity.fromDay(officialOrFallback),
+      );
+    }
     final Either<Failure, PrayerTimesEntity> outcome = await _offline(
       OfflinePrayerParams(
         latitude: lat,
@@ -276,6 +324,17 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
       eidText: _eidText,
     );
 
+    final Map<String, DayPrayerTimes> dayOverrides = <String, DayPrayerTimes>{};
+    if (s.prayerTimesSource == 'authority') {
+      final DateTime today = DateTime.now();
+      for (int offset = 0; offset < days; offset++) {
+        final DateTime date = DateTime(today.year, today.month, today.day + offset);
+        await _ensureAuthorityMonth(date);
+        final DayPrayerTimes? official = await _local.cached(date, spec);
+        if (official != null) dayOverrides[DayPrayerTimes.dayKey(date)] = official;
+      }
+    }
+
     final List<DayPrayerTimes> computed = <DayPrayerTimes>[];
     final int armed = await planner(
       settings: s,
@@ -286,6 +345,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
       // The adhan must ring at the clock the app shows, so the manual
       // summer/winter correction is handed to the planner as well.
       shiftMinutes: resolveDstMinutes(s.dstMode),
+      dayOverrides: dayOverrides,
       onDay: computed.add,
     );
 
