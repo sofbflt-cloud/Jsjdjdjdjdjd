@@ -147,15 +147,41 @@ class _TafsirSheet extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  value.textFor(aref.surah, aref.ayah) ?? '',
-                  textDirection: TextDirection.rtl,
-                  textAlign: TextAlign.justify,
-                  style: TextStyle(
-                    fontSize: appearance.tafsirSize,
-                    height: 1.85,
-                    color: palette.text,
-                  ),
+                Builder(
+                  builder: (BuildContext context) {
+                    final String commentary =
+                        value.textFor(aref.surah, aref.ayah)?.trim() ?? '';
+                    if (commentary.isEmpty) {
+                      final bool isArabic =
+                          Localizations.localeOf(context).languageCode == 'ar';
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          isArabic
+                              ? 'لا يتوفر تفسير لهذه الآية ضمن النسخة المحمّلة.'
+                              : 'No tafsir is available for this verse in the downloaded edition.',
+                          textDirection:
+                              isArabic ? TextDirection.rtl : TextDirection.ltr,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: appearance.tafsirSize * 0.88,
+                            height: 1.7,
+                            color: palette.dim,
+                          ),
+                        ),
+                      );
+                    }
+                    return Text(
+                      commentary,
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.justify,
+                      style: TextStyle(
+                        fontSize: appearance.tafsirSize,
+                        height: 1.85,
+                        color: palette.text,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
