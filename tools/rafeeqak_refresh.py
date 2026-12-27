@@ -40,12 +40,12 @@ replace_once(
     "pubspec description",
 )
 pubspec = read("pubspec.yaml")
-version_match = re.search(r"(?m)^version:\\s*1\\.1\\.0\\+(\\d+)\\s*$", pubspec)
+version_match = re.search(r"(?m)^version:\s*1\.1\.0\+(\d+)\s*$", pubspec)
 if version_match is None:
     raise SystemExit("Expected CI-prepared version 1.1.0+N in pubspec.yaml")
-run_number = re.sub(r"\\D", "", os.environ.get("GITHUB_RUN_NUMBER", "")) or version_match.group(1)
+run_number = re.sub(r"\D", "", os.environ.get("GITHUB_RUN_NUMBER", "")) or version_match.group(1)
 pubspec, count = re.subn(
-    r"(?m)^version:\\s*1\\.1\\.0\\+\\d+\\s*$",
+    r"(?m)^version:\s*1\.1\.0\+\d+\s*$",
     f"version: 1.1.1+{run_number}",
     pubspec,
     count=1,
