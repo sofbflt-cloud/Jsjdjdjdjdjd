@@ -61,11 +61,27 @@ def grant_runtime_permissions() -> None:
 
 
 def dump_hierarchy(destination: Path) -> ET.Element:
-    adb("shell", "uiautomator", "dump", "/sdcard/rafeeqak-window.xml", check=False)
-    adb("pull", "/sdcard/rafeeqak-window.xml", str(destination), check=False)
-    if not destination.exists() or destination.stat().st_size == 0:
-        raise RuntimeError("Android UI hierarchy could not be captured.")
-    return ET.parse(destination).getroot()
+    remote = "/sdcard/rafeeqak-window.xml"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    last_error = ""
+    # UIAutomator can briefly return a null root while Android is settling after
+    # first boot. Retry the actual accessibility dump instead of treating one
+    # transient framework failure as an app failure.
+    for attempt in range(4):
+        adb("shell", "rm", "-f", remote, check=False)
+        output = adb("shell", "uiautomator", "dump", "--compressed", remote,
+                     check=False, capture=True)
+        pulled = adb("pull", remote, str(destination), check=False, capture=True)
+        if destination.exists() and destination.stat().st_size > 0:
+            try:
+                return ET.parse(destination).getroot()
+            except ET.ParseError as exc:
+                last_error = f"invalid UI hierarchy XML: {exc}"
+        else:
+            last_error = f"{output.strip()} {pulled.strip()}".strip()
+        if attempt < 3:
+            time.sleep(2.0 + attempt)
+    raise RuntimeError(f"Android UI hierarchy could not be captured after retries: {last_error}")
 
 
 def normal(value: str) -> str:
