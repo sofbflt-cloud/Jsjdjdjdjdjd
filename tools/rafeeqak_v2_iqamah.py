@@ -363,8 +363,8 @@ settings_screen = replace_once(
                 subtitle: Text(
                   settings.prayerTimesSource == 'authority'
                       ? (ui.isArabic
-                          ? 'الجدول الرسمي حسب موقعك، مع حفظ آخر جدول للعمل دون إنترنت'
-                          : 'Official local timetable, cached for offline use')
+                          ? 'مواقيت حسب موقعك وطريقة البلد، مع حفظ آخر جدول للعمل دون إنترنت'
+                          : 'Country/authority timetable for your location, cached for offline use')
                       : (ui.isArabic
                           ? 'حساب محلي يعمل دون إنترنت'
                           : 'On-device calculation, works offline'),
@@ -375,7 +375,7 @@ settings_screen = replace_once(
                   items: <DropdownMenuItem<String>>[
                     DropdownMenuItem<String>(
                       value: 'authority',
-                      child: Text(ui.isArabic ? 'رسمي' : 'Authority'),
+                      child: Text(ui.isArabic ? 'حسب البلد' : 'Country method'),
                     ),
                     DropdownMenuItem<String>(
                       value: 'calculated',
