@@ -25,12 +25,13 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
 
 path = "lib/core/services/notification_service.dart"
 service = read(path)
-service = replace_once(
-    service,
-    "import 'dart:io';",
-    "import 'dart:io';\n\nimport 'package:shared_preferences/shared_preferences.dart';",
-    "SharedPreferences import",
-)
+if "package:shared_preferences/shared_preferences.dart" not in service:
+    service = replace_once(
+        service,
+        "import 'dart:io';",
+        "import 'dart:io';\n\nimport 'package:shared_preferences/shared_preferences.dart';",
+        "SharedPreferences import",
+    )
 old_init = """      _initialized = true;
       try {
         await _scheduleFatherReminder();
