@@ -338,131 +338,73 @@ planner = replace_once(
 )
 write(planner_path, planner)
 
-# Let users switch the source, and keep the data provider's attribution visible.
+# Keep the authority/local source selector, but do not expose an outbound Iqamah link.
 settings_path = "lib/features/settings/presentation/screens/settings_screen.dart"
 settings_screen = read(settings_path)
-if "package:url_launcher/url_launcher.dart" not in settings_screen:
-    settings_screen = replace_once(
-        settings_screen,
-        "import 'package:flutter_riverpod/flutter_riverpod.dart';",
-        "import 'package:flutter_riverpod/flutter_riverpod.dart';\n"
-        "import 'package:url_launcher/url_launcher.dart';",
-        "source attribution link import",
-    )
-settings_screen = replace_once(
-    settings_screen,
-    """            children: <Widget>[
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.schedule_outlined),""",
-    """            children: <Widget>[
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.public_outlined),
-                title: Text(ui.isArabic ? 'مصدر مواقيت الصلاة' : 'Prayer time source'),
-                subtitle: Text(
-                  settings.prayerTimesSource == 'authority'
-                      ? (ui.isArabic
-                          ? 'مواقيت حسب موقعك وطريقة البلد، مع حفظ آخر جدول للعمل دون إنترنت'
-                          : 'Country/authority timetable for your location, cached for offline use')
-                      : (ui.isArabic
-                          ? 'حساب محلي يعمل دون إنترنت'
-                          : 'On-device calculation, works offline'),
-                ),
-                trailing: DropdownButton<String>(
-                  value: settings.prayerTimesSource,
-                  underline: const SizedBox.shrink(),
-                  items: <DropdownMenuItem<String>>[
-                    DropdownMenuItem<String>(
-                      value: 'authority',
-                      child: Text(ui.isArabic ? 'حسب البلد' : 'Country method'),
-                    ),
-                    DropdownMenuItem<String>(
-                      value: 'calculated',
-                      child: Text(ui.isArabic ? 'محلي' : 'Calculated'),
-                    ),
-                  ],
-                  onChanged: (String? source) async {
-                    if (source == null || source == settings.prayerTimesSource) return;
-                    await ref.read(settingsControllerProvider.notifier).mutate(
-                      (AppSettings current) =>
-                          current.copyWith(prayerTimesSource: source),
-                    );
-                    if (context.mounted) await _reschedule(context, ref);
-                  },
-                ),
-              ),
-              if (settings.prayerTimesSource == 'authority')
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
-                    icon: const Icon(Icons.open_in_new, size: 15),
-                    label: const Text('Prayer times by Iqamah'),
-                  ),
-                ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.schedule_outlined),""",
-    "settings source selector and Iqamah attribution",
+settings_screen = settings_screen.replace(
+    "import 'package:url_launcher/url_launcher.dart';\\n",
+    "",
 )
+if "Prayer times by Iqamah" in settings_screen or "https://iqamah.org" in settings_screen:
+    raise SystemExit("Unexpected Iqamah outbound link remains in settings")
 write(settings_path, settings_screen)
 
-# Show the attribution beside the prayer dashboard too, not only in settings.
 dashboard_path = "lib/features/prayer_engine/presentation/screens/dashboard_screen.dart"
 dashboard = read(dashboard_path)
-if "package:url_launcher/url_launcher.dart" not in dashboard:
-    dashboard = replace_once(
-        dashboard,
-        "import 'package:flutter_riverpod/flutter_riverpod.dart';",
-        "import 'package:flutter_riverpod/flutter_riverpod.dart';\n"
-        "import 'package:url_launcher/url_launcher.dart';",
-        "dashboard attribution link import",
-    )
-dashboard = replace_once(
-    dashboard,
-    "    final AppLocalizations l10n = context.l10n;\n"
-    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
-    "    final AsyncValue<PrayerTimesEntity> today =",
-    "    final AppLocalizations l10n = context.l10n;\n"
-    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
-    "    final AppSettings settings = ref.watch(settingsProvider);\n"
-    "    final AsyncValue<PrayerTimesEntity> today =",
-    "read prayer source for dashboard attribution",
+dashboard = dashboard.replace(
+    "import 'package:url_launcher/url_launcher.dart';\\n",
+    "",
 )
 dashboard = replace_once(
     dashboard,
-    """      body: Column(
-        children: <Widget>[
-          const SilentNowBanner(),
-          Expanded(child: body),
-        ],
-      ),""",
-    """      body: Column(
-        children: <Widget>[
-          const SilentNowBanner(),
-          if (settings.prayerTimesSource == 'authority')
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 16, end: 16, top: 3),
-                child: TextButton.icon(
-                  onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
-                  icon: const Icon(Icons.public_outlined, size: 14),
-                  label: const Text('Prayer times by Iqamah'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
-              ),
-            ),
-          Expanded(child: body),
-        ],
-      ),""",
-    "show Iqamah attribution on prayer dashboard",
+    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\\n"
+    "    final AppSettings settings = ref.watch(settingsProvider);\\n"
+    "    final AsyncValue<PrayerTimesEntity> today =",
+    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\\n"
+    "    final AsyncValue<PrayerTimesEntity> today =",
+    "remove settings-only Iqamah attribution state",
 )
+if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
+    raise SystemExit("Unexpected Iqamah outbound link remains on dashboard")
 write(dashboard_path, dashboard)
 
-print("Authority prayer times, Isar cache, schedule overrides and source attribution applied.")
+# Separate the developer/rights card from the support card on the About page.
+about_path = "lib/features/settings/presentation/screens/about_screen.dart"
+about = read(about_path)
+about = replace_once(
+    about,
+    "          const SizedBox(height: 14),\\n"
+    "          const SizedBox(height: 14),\\n"
+    "          Card(\\n"
+    "            clipBehavior: Clip.antiAlias,",
+    "          const SizedBox(height: 14),\\n"
+    "          Card(\\n"
+    "            clipBehavior: Clip.antiAlias,",
+    "remove duplicate About screen spacer",
+)
+about = replace_once(
+    about,
+    "          ),\\n"
+    "          Card(\\n"
+    "            child: Column(\\n"
+    "              children: <Widget>[\\n"
+    "                ListTile(\\n"
+    "                  leading: const Icon(Icons.support_agent_outlined),",
+    "          ),\\n"
+    "          const SizedBox(height: 16),\\n"
+    "          Card(\\n"
+    "            child: Column(\\n"
+    "              children: <Widget>[\\n"
+    "                ListTile(\\n"
+    "                  leading: const Icon(Icons.support_agent_outlined),",
+    "add clear gap before support card",
+)
+write(about_path, about)
+
+if "https://iqamah.org" in settings_screen or "https://iqamah.org" in dashboard:
+    raise SystemExit("Iqamah attribution link removal verification failed")
+if "const SizedBox(height: 16)" not in about or "https://t.me/mouhamed_ma" not in about:
+    raise SystemExit("About screen gap/support link verification failed")
+
+print("Authority prayer source retained; outbound Iqamah link removed; About cards separated.")
+
