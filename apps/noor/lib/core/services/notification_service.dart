@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -65,12 +67,6 @@ class NotificationService {
         },
       );
       _initialized = true;
-      try {
-        await _scheduleFatherReminder();
-      } catch (error) {
-        _lastError = '$error';
-        if (kDebugMode) debugPrint('Father reminder schedule failed: $error');
-      }
     } catch (error) {
       _lastError = '$error';
       if (kDebugMode) debugPrint('NotificationService.init failed: $error');
@@ -78,9 +74,43 @@ class NotificationService {
   }
 
   static const int fatherReminderNotificationId = 972001;
-  static const String fatherReminderChannelId = 'rafeeqak.father-reminder.v1';
+  static const int _fatherReminderSlots = 15;
+  static const String fatherReminderChannelId = 'rafeeqak.father-reminder.v2';
+  static const String _communityRemindersEnabledKey =
+      'rafeeqak.community_reminders_enabled.v1';
+  static const int _salawatReminderBaseId = 970000;
+  static const int _salawatReminderSlots = 30;
+  static const String _salawatChannelId = 'muslim.salawat.12h.v2';
 
-  Future<void> _scheduleFatherReminder() async {
+  /// Called only after the first-run notification permission has been granted.
+  /// The first message is deliberately delayed by the requested interval.
+  Future<int> enableCommunityReminders() async {
+    await init();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_communityRemindersEnabledKey, true);
+    return topUpCommunityReminders(force: true);
+  }
+
+  /// A rolling horizon keeps the reminders queued by Android/iOS even while the
+  /// application is closed. Replenish only when the horizon is nearly empty, so
+  /// opening the app repeatedly does not postpone the next notification.
+  Future<int> topUpCommunityReminders({bool force = false}) async {
+    await init();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!prefs.getBool(_communityRemindersEnabledKey).asBool) return 0;
+
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    final int fatherCount = pending.where((PendingNotificationRequest request) =>
+        request.id >= fatherReminderNotificationId &&
+        request.id < fatherReminderNotificationId + _fatherReminderSlots).length;
+    final int salawatCount = pending.where((PendingNotificationRequest request) =>
+        request.id > _salawatReminderBaseId &&
+        request.id <= _salawatReminderBaseId + _salawatReminderSlots).length;
+    if (!force && fatherCount >= 3 && salawatCount >= 3) {
+      return fatherCount + salawatCount;
+    }
+
+    await _cancelCommunityReminderIds(pending);
     if (Platform.isAndroid) {
       final AndroidFlutterLocalNotificationsPlugin? android =
           _plugin.resolvePlatformSpecificImplementation<
@@ -88,8 +118,18 @@ class NotificationService {
       await android?.createNotificationChannel(
         const AndroidNotificationChannel(
           fatherReminderChannelId,
-          'دعاء لوالد المطوّر',
-          description: 'تذكير يومي بالدعاء له بالرحمة والمغفرة',
+          'دعاء لوالد مطوّر رفيقك',
+          description: 'تذكير كل 24 ساعة بالدعاء له بالرحمة والمغفرة',
+          importance: Importance.defaultImportance,
+          playSound: false,
+          enableVibration: false,
+        ),
+      );
+      await android?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          _salawatChannelId,
+          'الصلاة على النبي ﷺ',
+          description: 'تذكير هادئ كل 12 ساعة بالصلاة على النبي',
           importance: Importance.defaultImportance,
           playSound: false,
           enableVibration: false,
@@ -98,40 +138,128 @@ class NotificationService {
     }
 
     final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
-    tz.TZDateTime first = tz.TZDateTime(
-      tz.local, now.year, now.month, now.day, 9,
-    );
-    if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
-    await _plugin.zonedSchedule(
-      fatherReminderNotificationId,
-      'دعاء لوالد المطوّر',
-      'لا تنسوا الدعاء لوالد مطوّر رفيقك بالرحمة والمغفرة وقراءة الفاتحة لروحه.',
-      first,
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          fatherReminderChannelId,
-          'دعاء لوالد المطوّر',
-          channelDescription: 'تذكير يومي بالدعاء له بالرحمة والمغفرة',
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-          playSound: false,
-          enableVibration: false,
-          category: AndroidNotificationCategory.reminder,
-          visibility: NotificationVisibility.private,
-        ),
-        iOS: DarwinNotificationDetails(
-          presentAlert: true,
-          presentSound: false,
-          presentBadge: false,
-          interruptionLevel: InterruptionLevel.passive,
-        ),
-      ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: DateTimeComponents.time,
-      payload: 'father:mercy',
-    );
+    int scheduled = 0;
+    final int slots = Platform.isIOS ? 15 : _salawatReminderSlots;
+    final int fatherSlots = Platform.isIOS ? 15 : _fatherReminderSlots;
+
+    for (int index = 1; index <= fatherSlots; index++) {
+      final tz.TZDateTime at = now.add(Duration(hours: 24 * index));
+      try {
+        await _plugin.zonedSchedule(
+          fatherReminderNotificationId + index - 1,
+          'دعاء لوالد مطوّر رفيقك',
+          'اللهم اغفر لوالد مطوّر رفيقك وارحمه، وعافه واعف عنه، وأكرم نزله ووسّع مدخله.',
+          at,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              fatherReminderChannelId,
+              'دعاء لوالد مطوّر رفيقك',
+              channelDescription: 'تذكير كل 24 ساعة بالدعاء له بالرحمة والمغفرة',
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
+              playSound: false,
+              enableVibration: false,
+              category: AndroidNotificationCategory.reminder,
+              visibility: NotificationVisibility.private,
+            ),
+            iOS: DarwinNotificationDetails(
+              presentAlert: true,
+              presentSound: false,
+              presentBadge: false,
+              interruptionLevel: InterruptionLevel.passive,
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          payload: 'father:mercy',
+        );
+        scheduled++;
+      } catch (error) {
+        _lastError = '$error';
+        if (kDebugMode) debugPrint('Father reminder schedule failed: $error');
+      }
+    }
+
+    for (int index = 1; index <= slots; index++) {
+      final tz.TZDateTime at = now.add(Duration(hours: 12 * index));
+      try {
+        await _plugin.zonedSchedule(
+          _salawatReminderBaseId + index,
+          'الصلاة على النبي ﷺ',
+          'اللهم صلِّ وسلم وبارك على نبينا محمد ﷺ.',
+          at,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              _salawatChannelId,
+              'الصلاة على النبي ﷺ',
+              channelDescription: 'تذكير هادئ كل 12 ساعة بالصلاة على النبي',
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
+              playSound: false,
+              enableVibration: false,
+              category: AndroidNotificationCategory.reminder,
+            ),
+            iOS: DarwinNotificationDetails(
+              presentAlert: true,
+              presentSound: false,
+              presentBadge: false,
+              interruptionLevel: InterruptionLevel.passive,
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          payload: 'salawat:12h',
+        );
+        scheduled++;
+      } catch (error) {
+        _lastError = '$error';
+        if (kDebugMode) debugPrint('Salawat reminder schedule failed: $error');
+      }
+    }
+    return scheduled;
+  }
+
+  Future<void> _cancelCommunityReminderIds(
+    List<PendingNotificationRequest> pending,
+  ) async {
+    for (final PendingNotificationRequest request in pending) {
+      final bool father = request.id >= fatherReminderNotificationId &&
+          request.id < fatherReminderNotificationId + _fatherReminderSlots;
+      final bool salawat = request.id > _salawatReminderBaseId &&
+          request.id <= _salawatReminderBaseId + _salawatReminderSlots;
+      if (father || salawat) await _plugin.cancel(request.id);
+    }
+  }
+
+  Future<void> cancelCommunityReminders() async {
+    await init();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_communityRemindersEnabledKey, false);
+    await _cancelCommunityReminderIds(await _pendingOrEmpty());
+  }
+
+  Future<int> pendingSalawatReminderCount() async {
+    await init();
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    return pending.where((PendingNotificationRequest request) =>
+        request.id > _salawatReminderBaseId &&
+        request.id <= _salawatReminderBaseId + _salawatReminderSlots).length;
+  }
+
+  /// Backward-compatible entry point used by earlier release patches.
+  Future<int> topUpSalawatReminders() => topUpCommunityReminders();
+
+  Future<void> cancelSalawatReminders() async {
+    await init();
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    for (final PendingNotificationRequest request in pending) {
+      if (request.id > _salawatReminderBaseId &&
+          request.id <= _salawatReminderBaseId + _salawatReminderSlots) {
+        await _plugin.cancel(request.id);
+      }
+    }
   }
 
   /// `zonedSchedule` is meaningless without a real local zone.
@@ -414,9 +542,10 @@ class NotificationService {
     final List<PendingNotificationRequest> pendingBefore = await _pendingOrEmpty();
     for (final PendingNotificationRequest request in pendingBefore) {
       final bool isSalawat = request.id > _salawatReminderBaseId &&
-          request.id <= _salawatReminderBaseId + _salawatAndroidSlots;
+          request.id <= _salawatReminderBaseId + _salawatReminderSlots;
       final bool isFatherReminder =
-          request.id == fatherReminderNotificationId;
+          request.id >= fatherReminderNotificationId &&
+          request.id < fatherReminderNotificationId + _fatherReminderSlots;
       if (!isSalawat && !isFatherReminder) {
         await _plugin.cancel(request.id);
       }
