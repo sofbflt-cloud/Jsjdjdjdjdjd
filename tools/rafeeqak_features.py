@@ -514,6 +514,16 @@ notification = replace_once(
 )
 write(notification_path, notification)
 
+notification = replace_once(
+    notification,
+    """      final bool granted =
+          await android?.requestNotificationsPermission() ?? false;""",
+    """      final bool granted =
+          await android?.requestNotificationsPermission() ?? false;
+      if (granted) await _scheduleFatherReminder();""",
+    "Reschedule father reminder after notification permission grant",
+)
+
 # Set version 1.2.0 after the original Rafeeqak patch set 1.1.1.
 pubspec_path = "pubspec.yaml"
 pubspec = read(pubspec_path)
