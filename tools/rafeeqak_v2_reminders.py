@@ -307,6 +307,14 @@ shell = shell[:start] + """  Future<void> _requestFirstRunPermissions() async {
       try {
         await ref.read(notificationServiceProvider).enableCommunityReminders();
       } catch (_) {}
+    } else {
+      // Keep the settings switch truthful; the user can enable it later.
+      try {
+        await ref.read(settingsControllerProvider.notifier).mutate(
+          (AppSettings current) =>
+              current.copyWith(salawatReminderEnabled: false),
+        );
+      } catch (_) {}
     }
 
     try {
