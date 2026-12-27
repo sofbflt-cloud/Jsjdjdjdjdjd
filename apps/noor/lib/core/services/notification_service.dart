@@ -576,8 +576,8 @@ class NotificationService {
         request.id <= _salawatReminderBaseId + _salawatAndroidSlots).length;
   }
 
-  /// A rolling horizon: 30 days on Android, eight days on iOS (which limits
-  /// an app to 64 pending notifications). Opening the app tops up the horizon.
+  /// A rolling horizon: about 7.5 days on Android and two days on iOS.
+  /// Opening the app tops up the horizon after older reminders have fired.
   Future<int> topUpSalawatReminders() async {
     await init();
     final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
