@@ -110,7 +110,7 @@ quran = replace_once(quran,
             : Text(""",
     """        title: _mode == QuranReaderMode.pages
             ? Text(
-                '\${l10n.page} \${arabicDigits(_currentPage)}',
+                '${l10n.page} ${arabicDigits(_currentPage)}',
                 style: TextStyle(
                   fontFamily: appearance.font.family,
                   fontFamilyFallback: kQuranFallback,
@@ -129,8 +129,8 @@ notification_path = "lib/core/services/notification_service.dart"
 notifications = read(notification_path)
 notifications = replace_once(notifications,
     "          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,",
-    "          // Reminders must remain deliverable when Android exact-alarm\\n"
-    "          // access is denied. Native prayer alarms keep their own fallback.\\n"
+    "          // Reminders must remain deliverable when Android exact-alarm\n"
+    "          // access is denied. Native prayer alarms keep their own fallback.\n"
     "          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,",
     "avoid dropping pre-adhan reminders when exact access is denied")
 old_permissions = """  Future<bool> requestPermissions() async {
