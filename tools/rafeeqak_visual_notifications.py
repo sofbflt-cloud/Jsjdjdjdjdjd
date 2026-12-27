@@ -116,7 +116,7 @@ quran = replace_once(quran,
                   fontFamilyFallback: kQuranFallback,
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                  color: appearance.palette.text,
                 ),
               )
             : Text(""",
