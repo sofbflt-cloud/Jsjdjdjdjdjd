@@ -588,6 +588,7 @@ rights = '''          const SizedBox(height: 14),
               ),
             ),
           ),
+          const SizedBox(height: 16),
 '''
 about = about.replace(anchor, rights + anchor, 1)
 write("lib/features/settings/presentation/screens/about_screen.dart", about)
