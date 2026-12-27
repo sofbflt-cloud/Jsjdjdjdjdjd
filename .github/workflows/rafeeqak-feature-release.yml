@@ -208,35 +208,84 @@ jobs:
           EOF
           cd ..
 
-      - name: Install the release over the previous public version and test customer flows offline
-        timeout-minutes: 30
+      - name: Upload Android release packages for emulator QA
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.2-APK-build
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Flutter analysis log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.2-analysis-log
+          path: ${{ runner.temp }}/flutter-analyze.log
+          if-no-files-found: warn
+          retention-days: 30
+  emulator-smoke:
+    name: Install, launch and exercise Android app offline
+    needs: android
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - name: Check out the exact feature branch commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Download release APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: RAFIQAK-1.2.2-APK-build
+          path: release
+
+      - name: Download previous public release
+        run: |
+          curl -fL --retry 4 --retry-delay 2 \
+            "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.1-ci.103/RAFIQAK-Android-x86_64.apk" \
+            -o "$RUNNER_TEMP/RAFIQAK-Android-previous.apk"
+
+      - name: Install previous version and exercise current release on Android 14
+        timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # Emulator 37 rejects -accel off unless explicit TCG software
-          # emulation is enabled on hosted Linux runners without KVM access.
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
-          # AOSP image avoids Google Play Services ANRs on the TCG-only hosted runner.
           target: default
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-boot-timeout: 600
           script: |
             set -euo pipefail
-            python3 tools/android_emulator_smoke.py --current-apk "apps/noor/build/app/outputs/flutter-apk/app-x86_64-release.apk" --output "emulator-smoke"
+            python3 tools/android_emulator_smoke.py \
+              --previous-apk "$RUNNER_TEMP/RAFIQAK-Android-previous.apk" \
+              --current-apk "release/RAFIQAK-Android-x86_64.apk" \
+              --output "emulator-smoke"
 
-      - name: Upload APKs, test screenshots, logs and smoke report
+      - name: Upload emulator screenshots, interactions and failure report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-QA-evidence
-          path: |
-            release/*
-            emulator-smoke/*
-            ${{ runner.temp }}/flutter-analyze.log
+          name: RAFIQAK-1.2.2-Android-emulator-evidence
+          path: emulator-smoke/*
           if-no-files-found: warn
           retention-days: 30
+
+  publish-release:
+    name: Publish verified Android release
+    needs: [android, emulator-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified Android packages
+        uses: actions/download-artifact@v4
+        with:
+          name: RAFIQAK-1.2.2-APK-build
+          path: release
 
       - name: Publish the verified Android release
         uses: softprops/action-gh-release@v2
@@ -250,7 +299,7 @@ jobs:
             - Flutter static analysis and complete Flutter test suite.
             - Universal and ABI-specific release APK builds.
             - Signature verification against the existing public sideload certificate.
-            - In-place installation over the previous public APK on an Android 14 emulator.
+            - In-place installation over the previous public APK on an accelerated Android 14 emulator.
             - Clean first-run setup and offline navigation smoke tests.
             - Quran assets and core shortcut destinations opened with emulator Wi-Fi and mobile data disabled.
 
