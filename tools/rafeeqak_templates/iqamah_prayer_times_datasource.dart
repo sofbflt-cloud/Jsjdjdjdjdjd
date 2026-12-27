@@ -14,18 +14,16 @@ class IqamahPrayerTimesDatasource {
   static const String _baseUrl = 'https://api.iqamah.net';
   static final RegExp _clock = RegExp(r'^(\d{1,2}):(\d{2})');
 
-  Future<Map<String, DayPrayerTimes>> fetchMonth({
+  Future<Map<String, DayPrayerTimes>> fetchYear({
     required int year,
-    required int month,
     required PrayerCalcSpec spec,
     String language = 'ar',
   }) async {
-    final String monthKey =
-        '\${year.toString().padLeft(4, '0')}-\${month.toString().padLeft(2, '0')}';
+    final String yearKey = year.toString().padLeft(4, '0');
     final String coordinates =
         '\${spec.latitude.toStringAsFixed(5)},\${spec.longitude.toStringAsFixed(5)}';
     final Response<dynamic> response = await _client.dio.get<dynamic>(
-      '$_baseUrl/v1/times/$coordinates/$monthKey.json',
+      '$_baseUrl/v1/times/$coordinates/$yearKey.json',
       // Let the service select the authority/country timetable for the
       // supplied coordinates (dz_marw in Algeria when a local table exists).
       queryParameters: <String, Object>{'lang': language},
@@ -40,7 +38,7 @@ class IqamahPrayerTimesDatasource {
 
     final Object? payload = response.data;
     if (payload is! Map || payload['days'] is! List) {
-      throw const FormatException('Iqamah returned an invalid month payload');
+      throw const FormatException('Iqamah returned an invalid annual payload');
     }
 
     final Map<String, DayPrayerTimes> result = <String, DayPrayerTimes>{};
@@ -81,7 +79,7 @@ class IqamahPrayerTimesDatasource {
     }
 
     if (result.isEmpty) {
-      throw const FormatException('Iqamah returned no complete prayer days');
+      throw const FormatException('Iqamah returned no complete annual prayer days');
     }
     return result;
   }
