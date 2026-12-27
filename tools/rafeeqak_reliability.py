@@ -381,18 +381,18 @@ write(appearance_path, appearance)
 
 mushaf_path = "lib/features/quran_tafseer/presentation/widgets/mushaf_page_view.dart"
 mushaf = read(mushaf_path)
-mushaf = once(mushaf, "          color: Colors.white,\n",
+mushaf = once(mushaf, "          color: _backdrop,\n",
                "          color: appearance.palette.background,\n",
                "use reader palette for Mushaf page")
 mushaf = once(
     mushaf,
-    "                              color: const Color(0xFF151515),",
+    "                                    color: _ink,",
     "                              color: appearance.palette.text,",
     "use reader ink for basmala",
 )
 mushaf = once(
     mushaf,
-    "      color: const Color(0xFF181818),",
+    "      color: const Color(0xFF315E42),",
     "      color: appearance.palette.dim,",
     "use reader palette for running header",
 )
@@ -402,7 +402,7 @@ mushaf = once(
                 ? const Color(0xFF286B45)
                 : similar
                     ? const Color(0xFF426F56)
-                    : const Color(0xFF111111),
+                    : MushafPageView._ink,
             backgroundColor: marked ? const Color(0x1F5E9C6C) : null,""",
     """            color: marked || similar
                 ? widget.appearance.palette.accent
@@ -412,7 +412,7 @@ mushaf = once(
 )
 mushaf = once(
     mushaf,
-    "            height: 2.05,\n            color: const Color(0xFF111111),",
+    "            height: 2.02,\n            color: MushafPageView._ink,",
     "            height: widget.appearance.lineHeight,\n            color: widget.appearance.palette.text,",
     "improve Quran line spacing and contrast",
 )
