@@ -70,9 +70,6 @@ class _AppShellState extends ConsumerState<AppShell>
 
   Future<void> _startup() async {
     await _requestFirstRunPermissions();
-    // Community reminders are opt-in after the notification permission succeeds.
-    // Replenish their rolling schedule on later launches without resetting it
-    // while several days of notifications are still pending.
     try {
       await ref.read(notificationServiceProvider).topUpCommunityReminders();
     } catch (_) {}
@@ -86,8 +83,8 @@ class _AppShellState extends ConsumerState<AppShell>
     final AppSettings initialSettings = ref.read(settingsProvider);
     final bool firstRun = !initialSettings.onboardingSeen;
 
-    // Refresh automatic location only on first run or when permission is already
-    // granted. A declined location request must never trigger a prompt loop.
+    // Refresh automatic location on first run, then only when access already
+    // exists. A declined location permission must not trigger a prompt loop.
     if (initialSettings.locationMode == 'auto') {
       try {
         final service = ref.read(locationServiceProvider);
@@ -100,9 +97,8 @@ class _AppShellState extends ConsumerState<AppShell>
     }
     if (!firstRun) return;
 
-    // Ask only for the permission that makes the core adhan feature work.
-    // Overlay, battery-optimization and Do-Not-Disturb access are requested
-    // later, at the moment the user enables the feature that needs them.
+    // Notifications are the only essential first-run prompt. Overlay, full
+    // screen, DND and battery access are requested later by their own features.
     bool notificationsGranted = false;
     try {
       notificationsGranted =
@@ -112,6 +108,14 @@ class _AppShellState extends ConsumerState<AppShell>
     if (notificationsGranted) {
       try {
         await ref.read(notificationServiceProvider).enableCommunityReminders();
+      } catch (_) {}
+    } else {
+      // Keep the settings switch truthful; the user can enable it later.
+      try {
+        await ref.read(settingsControllerProvider.notifier).mutate(
+          (AppSettings current) =>
+              current.copyWith(salawatReminderEnabled: false),
+        );
       } catch (_) {}
     }
 
@@ -262,9 +266,9 @@ class _AppShellState extends ConsumerState<AppShell>
       await repository.refreshLockScreenCard();
       final notificationService = ref.read(notificationServiceProvider);
       if (settings.salawatReminderEnabled) {
-        await notificationService.topUpSalawatReminders();
+        await notificationService.ensureCommunityRemindersEnabled();
       } else {
-        await notificationService.cancelSalawatReminders();
+        await notificationService.cancelCommunityReminders();
       }
 
       if (!settings.isAdhanEnabled) return;

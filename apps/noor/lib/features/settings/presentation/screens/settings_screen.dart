@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:awan/core/constants/app_constants.dart';
 import 'package:awan/core/error/failures.dart';
@@ -222,14 +223,12 @@ class SettingsScreen extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.public_outlined),
-                title: Text(
-                  ui.isArabic ? 'مصدر مواقيت الصلاة' : 'Prayer time source',
-                ),
+                title: Text(ui.isArabic ? 'مصدر مواقيت الصلاة' : 'Prayer time source'),
                 subtitle: Text(
                   settings.prayerTimesSource == 'authority'
                       ? (ui.isArabic
-                          ? 'جدول الجهة الدينية حسب موقعك، مع حفظ آخر جدول للعمل دون إنترنت'
-                          : 'Authority timetable for your location, cached for offline use')
+                          ? 'مواقيت حسب موقعك وطريقة البلد، مع حفظ آخر جدول للعمل دون إنترنت'
+                          : 'Country/authority timetable for your location, cached for offline use')
                       : (ui.isArabic
                           ? 'حساب محلي يعمل دون إنترنت'
                           : 'On-device calculation, works offline'),
@@ -240,7 +239,7 @@ class SettingsScreen extends ConsumerWidget {
                   items: <DropdownMenuItem<String>>[
                     DropdownMenuItem<String>(
                       value: 'authority',
-                      child: Text(ui.isArabic ? 'رسمي' : 'Authority'),
+                      child: Text(ui.isArabic ? 'حسب البلد' : 'Country method'),
                     ),
                     DropdownMenuItem<String>(
                       value: 'calculated',
@@ -248,8 +247,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ],
                   onChanged: (String? source) async {
-                    if (source == null ||
-                        source == settings.prayerTimesSource) return;
+                    if (source == null || source == settings.prayerTimesSource) return;
                     await ref.read(settingsControllerProvider.notifier).mutate(
                       (AppSettings current) =>
                           current.copyWith(prayerTimesSource: source),
@@ -258,6 +256,15 @@ class SettingsScreen extends ConsumerWidget {
                   },
                 ),
               ),
+              if (settings.prayerTimesSource == 'authority')
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
+                    icon: const Icon(Icons.open_in_new, size: 15),
+                    label: const Text('Prayer times by Iqamah'),
+                  ),
+                ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.schedule_outlined),
@@ -310,6 +317,35 @@ class SettingsScreen extends ConsumerWidget {
                 value: settings.isAdhanEnabled,
                 onChanged: (bool value) =>
                     _setAdhanEnabled(context, ref, value),
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.volunteer_activism_outlined),
+                title: Text(Localizations.localeOf(context).languageCode == 'ar'
+                    ? 'تذكيرات الدعاء والصلاة على النبي'
+                    : 'Du’a and salawat reminders'),
+                subtitle: Text(Localizations.localeOf(context).languageCode == 'ar'
+                    ? 'دعاء لوالد المطوّر كل 24 ساعة، والصلاة على النبي كل 12 ساعة'
+                    : 'Prayer for the developer’s father every 24h and salawat every 12h'),
+                value: settings.salawatReminderEnabled,
+                onChanged: (bool value) async {
+                  final service = ref.read(notificationServiceProvider);
+                  if (value) {
+                    final bool granted = await service.requestPermissions();
+                    if (!granted) {
+                      if (context.mounted) {
+                        _toast(context, l10n.notificationsDenied);
+                      }
+                      return;
+                    }
+                    await service.enableCommunityReminders();
+                  } else {
+                    await service.cancelCommunityReminders();
+                  }
+                  await ref.read(settingsControllerProvider.notifier).mutate(
+                    (AppSettings current) =>
+                        current.copyWith(salawatReminderEnabled: value),
+                  );
+                },
               ),
               SwitchListTile(
                 secondary: const Icon(Icons.volume_off_outlined),

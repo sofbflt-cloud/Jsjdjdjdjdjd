@@ -82,8 +82,7 @@ class NotificationService {
   static const int _salawatReminderSlots = 30;
   static const String _salawatChannelId = 'muslim.salawat.12h.v2';
 
-  /// Called only after the first-run notification permission has been granted.
-  /// The first message is deliberately delayed by the requested interval.
+  /// Called only after the user grants notification permission.
   Future<int> enableCommunityReminders() async {
     await init();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -91,9 +90,20 @@ class NotificationService {
     return topUpCommunityReminders(force: true);
   }
 
-  /// A rolling horizon keeps the reminders queued by Android/iOS even while the
-  /// application is closed. Replenish only when the horizon is nearly empty, so
-  /// opening the app repeatedly does not postpone the next notification.
+  /// Migrate users from the previous release's salawat toggle. This enables
+  /// the new preference only once; later launches preserve the current cadence.
+  Future<int> ensureCommunityRemindersEnabled() async {
+    await init();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_communityRemindersEnabledKey) != true) {
+      await prefs.setBool(_communityRemindersEnabledKey, true);
+      return topUpCommunityReminders(force: true);
+    }
+    return topUpCommunityReminders();
+  }
+
+  /// OS-owned rolling schedules continue while the application is closed.
+  /// Reopening the app does not reset the cadence while several alerts remain.
   Future<int> topUpCommunityReminders({bool force = false}) async {
     await init();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -139,8 +149,8 @@ class NotificationService {
 
     final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
     int scheduled = 0;
-    final int slots = Platform.isIOS ? 15 : _salawatReminderSlots;
     final int fatherSlots = Platform.isIOS ? 15 : _fatherReminderSlots;
+    final int salawatSlots = _salawatReminderSlots;
 
     for (int index = 1; index <= fatherSlots; index++) {
       final tz.TZDateTime at = now.add(Duration(hours: 24 * index));
@@ -181,7 +191,7 @@ class NotificationService {
       }
     }
 
-    for (int index = 1; index <= slots; index++) {
+    for (int index = 1; index <= salawatSlots; index++) {
       final tz.TZDateTime at = now.add(Duration(hours: 12 * index));
       try {
         await _plugin.zonedSchedule(
@@ -248,7 +258,6 @@ class NotificationService {
         request.id <= _salawatReminderBaseId + _salawatReminderSlots).length;
   }
 
-  /// Backward-compatible entry point used by earlier release patches.
   Future<int> topUpSalawatReminders() => topUpCommunityReminders();
 
   Future<void> cancelSalawatReminders() async {
@@ -262,7 +271,6 @@ class NotificationService {
     }
   }
 
-  /// `zonedSchedule` is meaningless without a real local zone.
   Future<void> _initTimeZone() async {
     tz_data.initializeTimeZones();
     String? id;
@@ -308,15 +316,9 @@ class NotificationService {
           _lastError = 'notifications_permission_denied';
           return false;
         }
-        try {
-          final bool? exactGranted =
-              await android.requestExactAlarmsPermission();
-          if (exactGranted == false) {
-            _lastError = 'exact_alarm_not_granted_using_inexact_fallback';
-          }
-        } catch (error) {
-          _lastError = 'exact_alarm_permission:$error';
-        }
+        // Do not open Android's exact-alarm special-access screen during
+        // onboarding. The adhan and community reminders retain their safe
+        // inexactAllowWhileIdle delivery path without this permission.
         return true;
       } catch (error) {
         _lastError = 'notification_permission:$error';
@@ -718,4 +720,146 @@ class NotificationService {
   }
 
   static const String kPrayerFocusChannelId = 'muslim.prayer-focus';
+  // The native side is absent on a platform without it; nothing to undo.
+      }
+    }
+  }
+
+  /// Puts the *next* prayer on the lock screen as one silent, ongoing card with
+  /// the system's own ticking chronometer — clock, hourglass and the time left,
+  /// all day, with nothing of ours awake.
+  ///
+  /// The card is a single fixed id, so each call replaces the previous one
+  /// instead of stacking. [target] is the adhan instant the system counts down
+  /// to; once it arrives the chronometer sits at zero until the next refresh.
+  /// [enabled] false removes the card outright.
+  Future<bool> showNextPrayerCard({
+    required bool enabled,
+    required String title,
+    required String body,
+    required DateTime? target,
+    DateTime? since,
+    bool countUp = false,
+    DateTime? switchAt,
+    String? afterTitle,
+    String? afterBody,
+    DateTime? afterWhen,
+  }) async {
+    await init();
+    if (!Platform.isAndroid && !Platform.isIOS) return false;
+    if (!enabled || target == null) {
+      await cancelNextPrayerCard();
+      return false;
+    }
+    // Android: posted natively, because the card must be *dismissed* by a tap
+    // rather than opening the app, and the system chronometer has to run in both
+    // directions — down to the adhan, up from it in the twenty minutes after.
+    if (Platform.isAndroid) {
+      try {
+        await _cardChannel.invokeMethod<void>('postCard', <String, Object?>{
+          'title': title,
+          'body': body,
+          'when': (since ?? target).millisecondsSinceEpoch,
+          'countUp': countUp,
+          // A count-up is only meaningful for the twenty minutes after the
+          // adhan; the native side re-posts this text at [switchAt] by alarm.
+          if (switchAt != null)
+            'switchAt': switchAt.millisecondsSinceEpoch,
+          if (afterTitle != null) 'afterTitle': afterTitle,
+          if (afterBody != null) 'afterBody': afterBody,
+          if (afterWhen != null)
+            'afterWhen': afterWhen.millisecondsSinceEpoch,
+        });
+        return true;
+      } catch (error) {
+        _lastError = '$error';
+        if (kDebugMode) debugPrint('postCard failed: $error');
+        return false;
+      }
+    }
+    try {
+      await _plugin.show(
+        NotificationIds.lockScreenCard,
+        title,
+        body,
+        const NotificationDetails(
+          iOS: DarwinNotificationDetails(
+            presentAlert: false,
+            presentSound: false,
+          ),
+        ),
+        payload: 'lockscreen:next',
+      );
+      return true;
+    } catch (error) {
+      _lastError = '$error';
+      if (kDebugMode) debugPrint('showNextPrayerCard failed: $error');
+      return false;
+    }
+  }
+
+  Future<void> cancelNextPrayerCard() async {
+    await init();
+    try {
+      if (Platform.isAndroid) {
+        await _cardChannel.invokeMethod<void>('cancelCard');
+      } else {
+        await _plugin.cancel(NotificationIds.lockScreenCard);
+      }
+    } catch (error) {
+      _lastError = '$error';
+    }
+  }
+
+  /// How many adhan notifications the OS currently holds — the settings screen
+  /// shows it, so "no adhan today" can never be a silent failure.
+  Future<int> pendingCount() async {
+    await init();
+    if (Platform.isAndroid) {
+      // The adhan plan lives in AlarmManager now, not in the plugin's store, so
+      // asking the plugin alone would always answer zero.
+      try {
+        final int? armed = await _adhanAlarms.invokeMethod<int>('count');
+        if (armed != null) return armed;
+      } catch (_) {
+        // Fall through to the plugin's own count.
+      }
+    }
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    return pending
+        .where((PendingNotificationRequest r) => NotificationIds.isAdhanId(r.id))
+        .length;
+  }
+
+  /// The plugin's cache load can fail on the platform side (it is a known
+  /// release-build fragility in flutter_local_notifications + Gson). Reporting
+  /// adhan state is not worth crashing a settings screen over, so a failure
+  /// here reads as "nothing pending" and is recorded in [_lastError].
+  Future<List<PendingNotificationRequest>> _pendingOrEmpty() async {
+    try {
+      return await _plugin.pendingNotificationRequests();
+    } catch (error) {
+      _lastError = '$error';
+      if (kDebugMode) {
+        debugPrint('pendingNotificationRequests failed: $error');
+      }
+      return const <PendingNotificationRequest>[];
+    }
+  }
+
+  // The `-v2` suffix is load-bearing, not cosmetic: Android freezes a channel's
+  // sound at creation. A device that first created `awan.adhan` without a sound
+  // keeps it silent for the life of the install, so fixing the sound means a new
+  // channel id — the old one is simply abandoned.
+  /// The Eid takbir channel: `takbirat.mp3`, created once at init.
+  static const String kEidChannelId = 'awan.eid.takbirat';
+
+  static const String kAdhanChannelId = AdhanSound.systemAdhanChannelId;
+  static const String kAdhanVibrateChannelId = AdhanSound.vibrateChannelId;
+  static const String kAdhanQuietChannelId = AdhanSound.quietChannelId;
+  static const String kReminderChannelId = AdhanSound.silentReminderChannelId;
+  static const String kLockScreenChannelId = 'awan.lockscreen-v2';
+  static const String kReminderSoundChannelId =
+      AdhanSound.systemReminderChannelId;
+  static const String kFridayChannelId = 'awan.friday';
 }

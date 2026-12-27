@@ -159,7 +159,7 @@ class PrayerCalcSpec extends Equatable {
   final HighLatitude highLatitude;
   final Map<String, int> adjustments;
 
-  /// Cache identity for an external authority timetable versus the local engine.
+  /// Distinguishes an official timetable from the local calculation cache.
   final String sourceKey;
 
   static PrayerCalcSpec fallback({

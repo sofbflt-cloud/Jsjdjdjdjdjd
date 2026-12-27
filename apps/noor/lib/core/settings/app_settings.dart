@@ -118,8 +118,7 @@ class AppSettings {
 
   // ------------------------------------------------------- prayer engine
   final String calcMethod;
-  /// 'authority' uses Iqamah's official national timetable/country default;
-  /// 'calculated' uses the device's offline calculation method.
+  /// 'authority' = Iqamah country/authority schedule; 'calculated' = offline engine.
   final String prayerTimesSource;
   final String madhab; // 'shafi' | 'hanafi'
   final String highLatitudeRule;

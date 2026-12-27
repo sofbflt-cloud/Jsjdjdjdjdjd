@@ -12,6 +12,7 @@ import 'package:awan/features/adhkar/data/adhkar_reminders.dart';
 import 'package:awan/features/prayer_engine/data/datasources/aladhan_remote_datasource.dart';
 import 'package:awan/features/prayer_engine/data/datasources/prayer_local_datasource.dart';
 import 'package:awan/features/prayer_engine/data/datasources/iqamah_prayer_times_datasource.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:awan/features/prayer_engine/domain/entities/adhan_sound.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_times_entity.dart';
@@ -118,34 +119,37 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
     );
   }
 
-  /// Fetch one official/country-default month at most twice a day. Successful
-  /// days are cached locally, so offline launches continue using the last
-  /// published schedule; absent days fall back to the local calculation.
-  Future<void> _ensureAuthorityMonth(DateTime date) async {
+  /// Fetch the annual authority file once and retain it locally. Iqamah
+  /// asks clients to cache year files rather than re-requesting each launch.
+  Future<void> _ensureAuthorityYear(DateTime date) async {
     final AppSettings settings = _settings();
     final IqamahPrayerTimesDatasource? source = _authorityTimes;
     if (settings.prayerTimesSource != 'authority' || source == null) return;
-    final String key = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}';
+    final String key = '${date.year}|${spec.latitude.toStringAsFixed(3)}|${spec.longitude.toStringAsFixed(3)}';
     final DateTime now = DateTime.now();
+    final String successKey = 'iqamah.authority.year.success.' + key;
+    final String attemptKey = 'iqamah.authority.year.attempt.' + key;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
     final DateTime? success = _authorityFetchedAt[key];
-    if (success != null && now.difference(success) < const Duration(hours: 12)) return;
-    final DateTime? attempted = _authorityAttemptedAt[key];
-    if (attempted != null && now.difference(attempted) < const Duration(minutes: 15)) return;
+    if (success != null || prefs.getInt(successKey) != null) return;
+    final int? attemptedMs = prefs.getInt(attemptKey);
+    if (attemptedMs != null && now.difference(DateTime.fromMillisecondsSinceEpoch(attemptedMs)) < const Duration(hours: 6)) return;
     if (!await _network.isConnected) return;
+    await prefs.setInt(attemptKey, now.millisecondsSinceEpoch);
     _authorityAttemptedAt[key] = now;
     try {
-      final Map<String, DayPrayerTimes> days = await source.fetchMonth(
+      final Map<String, DayPrayerTimes> days = await source.fetchYear(
         year: date.year,
-        month: date.month,
         spec: spec,
         language: settings.localeCode,
-      );
+      ).timeout(const Duration(seconds: 8));
       if (days.isNotEmpty) {
         await _local.storeAll(days.values);
         _authorityFetchedAt[key] = DateTime.now();
+        await prefs.setInt(successKey, DateTime.now().millisecondsSinceEpoch);
       }
     } catch (error) {
-      if (kDebugMode) debugPrint('Iqamah month fetch failed; using cached/offline times: $error');
+      if (kDebugMode) debugPrint('Iqamah annual file failed; using cached/offline times: $error');
     }
   }
 
@@ -153,7 +157,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
   Future<DayPrayerTimes> day(DateTime date, {bool forceRecompute = false}) async {
     final PrayerCalcSpec current = spec;
     final DateTime day = DateTime(date.year, date.month, date.day);
-    await _ensureAuthorityMonth(day);
+    await _ensureAuthorityYear(day);
 
     if (!forceRecompute) {
       final DayPrayerTimes? hit = await _local.cached(day, current);
@@ -168,7 +172,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
   @override
   Future<List<DayPrayerTimes>> month(int year, int month) async {
     final PrayerCalcSpec current = spec;
-    await _ensureAuthorityMonth(DateTime(year, month, 1));
+    await _ensureAuthorityYear(DateTime(year, month, 1));
     final Map<String, DayPrayerTimes> cached =
         await _local.cachedMonth(year, month, current);
 
@@ -329,7 +333,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
       final DateTime today = DateTime.now();
       for (int offset = 0; offset < days; offset++) {
         final DateTime date = DateTime(today.year, today.month, today.day + offset);
-        await _ensureAuthorityMonth(date);
+        await _ensureAuthorityYear(date);
         final DayPrayerTimes? official = await _local.cached(date, spec);
         if (official != null) dayOverrides[DayPrayerTimes.dayKey(date)] = official;
       }

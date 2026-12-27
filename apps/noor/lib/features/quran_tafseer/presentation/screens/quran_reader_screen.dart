@@ -460,7 +460,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     );
   }
 
-  /// Tapping any verse opens its commentary in a compact panel over the page.
+  /// Tapping any verse opens its commentary over the page being read.
   void _openAyah(AyahRef aref) {
     _remember(aref);
     showTafsirSheet(context, ref, aref);
