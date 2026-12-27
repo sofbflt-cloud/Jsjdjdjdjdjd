@@ -359,43 +359,15 @@ if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
     raise SystemExit("Unexpected Iqamah outbound link remains on dashboard")
 write(dashboard_path, dashboard)
 
-# Separate the developer/rights card from the support card on the About page.
 about_path = "lib/features/settings/presentation/screens/about_screen.dart"
 about = read(about_path)
-about = replace_once(
-    about,
-    "          const SizedBox(height: 14),\n"
-    "          const SizedBox(height: 14),\n"
-    "          Card(\n"
-    "            clipBehavior: Clip.antiAlias,",
-    "          const SizedBox(height: 14),\n"
-    "          Card(\n"
-    "            clipBehavior: Clip.antiAlias,",
-    "remove duplicate About screen spacer",
-)
-about = replace_once(
-    about,
-    "          ),\n"
-    "          Card(\n"
-    "            child: Column(\n"
-    "              children: <Widget>[\n"
-    "                ListTile(\n"
-    "                  leading: const Icon(Icons.support_agent_outlined),",
-    "          ),\n"
-    "          const SizedBox(height: 16),\n"
-    "          Card(\n"
-    "            child: Column(\n"
-    "              children: <Widget>[\n"
-    "                ListTile(\n"
-    "                  leading: const Icon(Icons.support_agent_outlined),",
-    "add clear gap before support card",
-)
-write(about_path, about)
 
 if "https://iqamah.org" in settings_screen or "https://iqamah.org" in dashboard:
     raise SystemExit("Iqamah attribution link removal verification failed")
+if "Prayer times by Iqamah" in settings_screen or "Prayer times by Iqamah" in dashboard:
+    raise SystemExit("Iqamah attribution label removal verification failed")
 if "const SizedBox(height: 16)" not in about or "https://t.me/mouhamed_ma" not in about:
-    raise SystemExit("About screen gap/support link verification failed")
+    raise SystemExit("About screen spacing/support contact verification failed")
 
 print("Authority prayer source retained; outbound Iqamah link removed; About cards separated.")
 
