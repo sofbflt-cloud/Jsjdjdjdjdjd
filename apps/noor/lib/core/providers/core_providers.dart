@@ -135,6 +135,56 @@ class LocationUiState {
       );
 }
 
+/// Maps a detected country to its customary calculation authority.
+String? calculationMethodForCountryCode(String? countryCode) {
+  switch (countryCode?.trim().toLowerCase()) {
+    case 'dz':
+      return 'algerian';
+    case 'eg':
+      return 'egyptian';
+    case 'sa':
+      return 'ummAlQura';
+    case 'ma':
+      return 'morocco';
+    case 'tn':
+      return 'tunisia';
+    case 'tr':
+      return 'turkiye';
+    case 'id':
+      return 'indonesian';
+    case 'fr':
+      return 'france';
+    case 'us':
+    case 'ca':
+      return 'northAmerica';
+    case 'pk':
+    case 'in':
+    case 'bd':
+    case 'af':
+      return 'karachi';
+    case 'sg':
+    case 'my':
+      return 'singapore';
+    case 'qa':
+      return 'qatar';
+    case 'kw':
+      return 'kuwait';
+    case 'ae':
+      return 'dubai';
+    case 'bh':
+    case 'om':
+      return 'gulfRegion';
+    case 'jo':
+      return 'jordan';
+    case 'ir':
+      return 'tehran';
+    case 'gb':
+      return 'moonsightingCommittee';
+    default:
+      return null;
+  }
+}
+
 /// Drives "detect my location" and writes the outcome into the settings.
 class LocationController extends StateNotifier<LocationUiState> {
   LocationController(this._service, this._settings)
@@ -161,6 +211,11 @@ class LocationController extends StateNotifier<LocationUiState> {
       cityEn: located.cityEn ?? '',
       mode: 'auto',
     );
+    final String? detectedMethod =
+        calculationMethodForCountryCode(located.countryCode);
+    if (detectedMethod != null) {
+      await _settings.setCalculationMethod(detectedMethod);
+    }
     state = LocationUiState(busy: false, resolved: located);
   }
 

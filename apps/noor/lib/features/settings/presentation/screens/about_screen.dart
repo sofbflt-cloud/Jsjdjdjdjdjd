@@ -21,7 +21,7 @@ class AboutScreen extends StatelessWidget {
           Center(
             child: Column(
               children: <Widget>[
-                Image.asset('assets/images/muslim_mark.png', width: 112, height: 112),
+                Image.asset('assets/images/rafiqak_logo.png', width: 112, height: 112, fit: BoxFit.contain),
                 const SizedBox(height: 12),
                 Text(l10n.appFullName, style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 6),
@@ -79,6 +79,47 @@ class AboutScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
+          const SizedBox(height: 14),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Icon(Icons.code, color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '</> المطور والحقوق',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'الصانع منتظر يوسف علي بثواب والدي نسألكم الدعاء وقراءة الفاتحة لروح والدي',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.8),
+                    ),
+                    const SizedBox(height: 14),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    Text(
+                      'جميع البيانات والتعديلات محفوظة تلقائياً داخل جهازك بدون الحاجة لنسخة احتياطية، ولكن إذا مسحت التطبيق أو مسحت بياناته قد تنحذف محفوظاتك؛ أما عند التحديث فوق نفس الإصدار وبنفس التوقيع فتبقى بياناتك كما هي بإذن الله.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.8),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           Card(
             child: Column(
               children: <Widget>[

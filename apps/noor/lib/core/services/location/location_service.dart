@@ -47,7 +47,7 @@ class LocationService {
                 receiveTimeout: const Duration(seconds: 20),
                 headers: const <String, String>{
                   // Nominatim (and Overpass) reject anonymous clients.
-                  'User-Agent': 'AwanApp/1.0 (prayer times & quran)',
+                  'User-Agent': 'Rafeeqak/1.1 (prayer times & quran)',
                   'Accept-Language': 'ar,en',
                 },
               ),
@@ -82,10 +82,25 @@ class LocationService {
       final Object? lat = raw['latitude'];
       final Object? lng = raw['longitude'];
       if (lat is! num || lng is! num) return null;
+      final double latitude = lat.toDouble();
+      final double longitude = lng.toDouble();
+      final Object? rawAccuracy = raw['accuracy'];
+      final double? accuracy =
+          rawAccuracy is num ? rawAccuracy.toDouble() : null;
+      if (!latitude.isFinite ||
+          !longitude.isFinite ||
+          latitude < -90 ||
+          latitude > 90 ||
+          longitude < -180 ||
+          longitude > 180 ||
+          (accuracy != null &&
+              (!accuracy.isFinite || accuracy < 0 || accuracy > 10000))) {
+        return null;
+      }
       return DeviceFix(
-        latitude: lat.toDouble(),
-        longitude: lng.toDouble(),
-        accuracyMeters: (raw['accuracy'] as num?)?.toDouble(),
+        latitude: latitude,
+        longitude: longitude,
+        accuracyMeters: accuracy,
       );
     } on PlatformException {
       return null;
@@ -96,9 +111,6 @@ class LocationService {
 
   /// Fills in a human-readable city name (best effort, skipped when offline).
   Future<AppLocation> withCityName(AppLocation location) async {
-    if ((location.cityAr ?? '').isNotEmpty || (location.cityEn ?? '').isNotEmpty) {
-      return location;
-    }
     try {
       final Response<dynamic> response = await _dio.get<dynamic>(
         'https://nominatim.openstreetmap.org/reverse',
@@ -112,17 +124,35 @@ class LocationService {
       );
       final Object? data = response.data;
       if (data is Map) {
-        final Object? address = data['address'];
-        final String? city = (data['name'] as String?) ??
-            (address is Map
-                ? (address['city'] ??
-                        address['town'] ??
-                        address['state'] ??
-                        address['country']) as String?
-                : null);
-        if (city != null && city.trim().isNotEmpty) {
-          return location.copyWith(cityAr: city.trim(), cityEn: city.trim());
+        final Object? addressValue = data['address'];
+        final Map? address = addressValue is Map ? addressValue : null;
+        String? firstText(List<String> keys) {
+          for (final String key in keys) {
+            final Object? value = address?[key];
+            if (value is String && value.trim().isNotEmpty) return value.trim();
+          }
+          return null;
         }
+
+        final String? city = firstText(<String>[
+              'city',
+              'town',
+              'municipality',
+              'village',
+              'county',
+              'state',
+            ]) ??
+            (data['name'] is String ? (data['name'] as String).trim() : null);
+        final Object? codeValue = address?['country_code'];
+        final String? countryCode =
+            codeValue is String && codeValue.trim().isNotEmpty
+                ? codeValue.trim().toLowerCase()
+                : null;
+        return location.copyWith(
+          cityAr: city,
+          cityEn: city,
+          countryCode: countryCode,
+        );
       }
     } catch (_) {
       // Offline or rate-limited: coordinates are enough for prayer times.

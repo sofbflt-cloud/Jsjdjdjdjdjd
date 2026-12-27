@@ -5,13 +5,13 @@
 class AppConstants {
   AppConstants._();
 
-  static const String appNameAr = 'م | مسلم';
-  static const String appNameEn = 'M | Muslim';
+  static const String appNameAr = 'رفيقك';
+  static const String appNameEn = 'Rafeeqak';
   static const String packageId = 'com.saip.awan';
 
   /// The version the app reports, in one place: `pubspec.yaml`'s version line.
   /// `test/about_version_test.dart` keeps the two from drifting apart.
-  static const String appVersion = '1.1.0';
+  static const String appVersion = '1.1.1';
 
   /// `owner/repo` of the project the manual update button asks for a release.
   ///

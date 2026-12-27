@@ -6,6 +6,7 @@ class AppLocation {
     this.accuracyMeters,
     this.cityAr,
     this.cityEn,
+    this.countryCode,
     this.fromDevice = false,
   });
 
@@ -14,6 +15,9 @@ class AppLocation {
   final double? accuracyMeters;
   final String? cityAr;
   final String? cityEn;
+
+  /// ISO 3166-1 alpha-2 code returned by reverse geocoding, when available.
+  final String? countryCode;
 
   /// True when it came from the device sensor rather than manual selection.
   final bool fromDevice;
@@ -30,6 +34,7 @@ class AppLocation {
   AppLocation copyWith({
     String? cityAr,
     String? cityEn,
+    String? countryCode,
     double? accuracyMeters,
     bool? fromDevice,
   }) =>
@@ -39,6 +44,7 @@ class AppLocation {
         accuracyMeters: accuracyMeters ?? this.accuracyMeters,
         cityAr: cityAr ?? this.cityAr,
         cityEn: cityEn ?? this.cityEn,
+        countryCode: countryCode ?? this.countryCode,
         fromDevice: fromDevice ?? this.fromDevice,
       );
 }

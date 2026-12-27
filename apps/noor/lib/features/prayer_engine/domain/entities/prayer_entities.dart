@@ -172,7 +172,7 @@ class PrayerCalcSpec extends Equatable {
 
   String get cacheKeyPart =>
       '${latitude.toStringAsFixed(4)}|${longitude.toStringAsFixed(4)}'
-      '|${method.key}|${madhab.key}'
+      '|${method.key}|${madhab.key}|${highLatitude.key}'
       '|${adjustments.entries.map((MapEntry<String, int> e) => '${e.key}:${e.value}').join(',')}';
 
   @override

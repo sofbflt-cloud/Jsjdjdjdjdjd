@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Arabic is the default UI language. -->
-    <string name="app_name">أَوَان</string>
+    <string name="app_name">رفيقك</string>
 </resources>

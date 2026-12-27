@@ -109,6 +109,7 @@ class MainActivity : FlutterActivity() {
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingFixResult: MethodChannel.Result? = null
     private var fixListener: LocationListener? = null
+    private var bestPendingFix: Location? = null
     private val handler = Handler(Looper.getMainLooper())
 
     /** Calendar access: one bridge, so its pending permission answer is kept. */
@@ -621,8 +622,11 @@ class MainActivity : FlutterActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         calendarBridge?.onRequestPermissionsResult(requestCode, grantResults)
         if (requestCode != PERMISSION_REQUEST) return
-        val granted = grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
+        val granted = permissions.indices.any { index ->
+            grantResults.getOrNull(index) == PackageManager.PERMISSION_GRANTED &&
+                    (permissions[index] == Manifest.permission.ACCESS_FINE_LOCATION ||
+                            permissions[index] == Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
         pendingPermissionResult?.success(granted)
         pendingPermissionResult = null
     }
@@ -654,31 +658,49 @@ class MainActivity : FlutterActivity() {
             result.success(null)
             return
         }
+
+        bestPendingFix = null
         pendingFixResult = result
         val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val listener = LocationListener { location -> finishFix(location) }
+        val listener = LocationListener { location ->
+            if (isUsableLocation(location, 2 * 60 * 1000L, 2500f)) {
+                finishFix(location)
+            } else if (bestPendingFix == null ||
+                location.time > (bestPendingFix?.time ?: 0L)) {
+                bestPendingFix = location
+            }
+        }
         fixListener = listener
-        try {
-            manager.requestLocationUpdates(
-                LocationManager.GPS_PROVIDER, 0L, 0f, listener, Looper.getMainLooper()
-            )
-            manager.requestLocationUpdates(
-                LocationManager.NETWORK_PROVIDER, 0L, 0f, listener, Looper.getMainLooper()
-            )
-        } catch (_: SecurityException) {
-            finishFix(null)
-            return
-        } catch (_: IllegalArgumentException) {
+        var requested = false
+        for (provider in listOf(
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.GPS_PROVIDER
+        )) {
+            try {
+                if (!manager.isProviderEnabled(provider)) continue
+                manager.requestLocationUpdates(
+                    provider, 0L, 0f, listener, Looper.getMainLooper()
+                )
+                requested = true
+            } catch (_: SecurityException) {
+                // Try the other provider; approximate permission can still work.
+            } catch (_: IllegalArgumentException) {
+                // A missing provider must not prevent using the available one.
+            }
+        }
+        if (!requested) {
             finishFix(null)
             return
         }
-        // Never leave the caller hanging on a fix that will not arrive indoors.
-        handler.postDelayed({ finishFix(null) }, FIX_TIMEOUT_MS)
+        // Accept a bounded best-effort fix if indoor GPS cannot become precise.
+        handler.postDelayed({ finishFix(bestPendingFix) }, FIX_TIMEOUT_MS)
     }
 
     private fun finishFix(location: Location?) {
         val result = pendingFixResult ?: return
         pendingFixResult = null
+        val chosen = location ?: bestPendingFix
+        bestPendingFix = null
         fixListener?.let {
             val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
             try {
@@ -688,7 +710,17 @@ class MainActivity : FlutterActivity() {
             }
         }
         fixListener = null
-        result.success(location?.let { fixMap(it) })
+        result.success(chosen?.let { fixMap(it) })
+    }
+
+    private fun isUsableLocation(
+        location: Location,
+        maxAgeMs: Long,
+        maxAccuracyMeters: Float
+    ): Boolean {
+        val ageMs = System.currentTimeMillis() - location.time
+        return ageMs in 0..maxAgeMs &&
+                (!location.hasAccuracy() || location.accuracy <= maxAccuracyMeters)
     }
 
     private fun fixMap(location: Location): Map<String, Any> = mapOf(
@@ -712,6 +744,8 @@ class MainActivity : FlutterActivity() {
             } catch (_: IllegalArgumentException) {
                 null
             } ?: continue
+            // A fix from yesterday or the previous city is worse than no fix.
+            if (!isUsableLocation(candidate, 10 * 60 * 1000L, 5000f)) continue
             if (best == null || candidate.time > best!!.time) best = candidate
         }
         return best
