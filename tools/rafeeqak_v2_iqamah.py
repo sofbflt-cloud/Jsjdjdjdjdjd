@@ -147,7 +147,8 @@ repository = replace_once(
     repository,
     "import 'package:awan/features/prayer_engine/data/datasources/prayer_local_datasource.dart';",
     "import 'package:awan/features/prayer_engine/data/datasources/prayer_local_datasource.dart';\n"
-    "import 'package:awan/features/prayer_engine/data/datasources/iqamah_prayer_times_datasource.dart';",
+    "import 'package:awan/features/prayer_engine/data/datasources/iqamah_prayer_times_datasource.dart';\n"
+    "import 'package:shared_preferences/shared_preferences.dart';",
     "Iqamah repository import",
 )
 repository = replace_once(
@@ -182,33 +183,37 @@ repository = replace_once(
     "      adjustments: s.adjustments,\n"
     "      sourceKey: s.prayerTimesSource == 'authority' ? 'iqamah-authority' : 'calculated',\n"
     "    );\n  }\n\n"
-    "  /// Fetch one location-specific month at most twice a day. A successful\n"
-    "  /// response is persisted, so the last schedule remains available offline.\n"
-    "  Future<void> _ensureAuthorityMonth(DateTime date) async {\n"
+    "  /// Fetch the annual authority file once and retain it locally. Iqamah\n"
+    "  /// asks clients to cache year files rather than re-requesting each launch.\n"
+    "  Future<void> _ensureAuthorityYear(DateTime date) async {\n"
     "    final AppSettings settings = _settings();\n"
     "    final IqamahPrayerTimesDatasource? source = _authorityTimes;\n"
     "    if (settings.prayerTimesSource != 'authority' || source == null) return;\n"
-    "    final String key = '" + INTERP + "date.year.toString().padLeft(4, '0')}-" + INTERP + "date.month.toString().padLeft(2, '0')}';\n"
+    "    final String key = '" + INTERP + "date.year}|" + INTERP + "spec.latitude.toStringAsFixed(3)}|" + INTERP + "spec.longitude.toStringAsFixed(3)}';\n"
     "    final DateTime now = DateTime.now();\n"
+    "    final String successKey = 'iqamah.authority.year.success.' + key;\n"
+    "    final String attemptKey = 'iqamah.authority.year.attempt.' + key;\n"
+    "    final SharedPreferences prefs = await SharedPreferences.getInstance();\n"
     "    final DateTime? success = _authorityFetchedAt[key];\n"
-    "    if (success != null && now.difference(success) < const Duration(hours: 12)) return;\n"
-    "    final DateTime? attempted = _authorityAttemptedAt[key];\n"
-    "    if (attempted != null && now.difference(attempted) < const Duration(minutes: 15)) return;\n"
+    "    if (success != null || prefs.getInt(successKey) != null) return;\n"
+    "    final int? attemptedMs = prefs.getInt(attemptKey);\n"
+    "    if (attemptedMs != null && now.difference(DateTime.fromMillisecondsSinceEpoch(attemptedMs)) < const Duration(hours: 6)) return;\n"
     "    if (!await _network.isConnected) return;\n"
+    "    await prefs.setInt(attemptKey, now.millisecondsSinceEpoch);\n"
     "    _authorityAttemptedAt[key] = now;\n"
     "    try {\n"
-    "      final Map<String, DayPrayerTimes> days = await source.fetchMonth(\n"
+    "      final Map<String, DayPrayerTimes> days = await source.fetchYear(\n"
     "        year: date.year,\n"
-    "        month: date.month,\n"
     "        spec: spec,\n"
     "        language: settings.localeCode,\n"
-    "      );\n"
+    "      ).timeout(const Duration(seconds: 8));\n"
     "      if (days.isNotEmpty) {\n"
     "        await _local.storeAll(days.values);\n"
     "        _authorityFetchedAt[key] = DateTime.now();\n"
+    "        await prefs.setInt(successKey, DateTime.now().millisecondsSinceEpoch);\n"
     "      }\n"
     "    } catch (error) {\n"
-    "      if (kDebugMode) debugPrint('Iqamah month fetch failed; using cached/offline times: $error');\n"
+    "      if (kDebugMode) debugPrint('Iqamah annual file failed; using cached/offline times: $error');\n"
     "    }\n"
     "  }\n\n"
     "  @override\n"
@@ -222,7 +227,7 @@ repository = replace_once(
     "    if (!forceRecompute) {",
     "    final PrayerCalcSpec current = spec;\n"
     "    final DateTime day = DateTime(date.year, date.month, date.day);\n"
-    "    await _ensureAuthorityMonth(day);\n\n"
+    "    await _ensureAuthorityYear(day);\n\n"
     "    if (!forceRecompute) {",
     "load authority month before day cache",
 )
@@ -231,7 +236,7 @@ repository = replace_once(
     "    final PrayerCalcSpec current = spec;\n"
     "    final Map<String, DayPrayerTimes> cached =",
     "    final PrayerCalcSpec current = spec;\n"
-    "    await _ensureAuthorityMonth(DateTime(year, month, 1));\n"
+    "    await _ensureAuthorityYear(DateTime(year, month, 1));\n"
     "    final Map<String, DayPrayerTimes> cached =",
     "load authority month before month cache",
 )
@@ -260,7 +265,7 @@ repository = replace_once(
     "      final DateTime today = DateTime.now();\n"
     "      for (int offset = 0; offset < days; offset++) {\n"
     "        final DateTime date = DateTime(today.year, today.month, today.day + offset);\n"
-    "        await _ensureAuthorityMonth(date);\n"
+    "        await _ensureAuthorityYear(date);\n"
     "        final DayPrayerTimes? official = await _local.cached(date, spec);\n"
     "        if (official != null) dayOverrides[DayPrayerTimes.dayKey(date)] = official;\n"
     "      }\n"
