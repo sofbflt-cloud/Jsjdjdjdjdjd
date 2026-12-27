@@ -65,6 +65,18 @@ community_block = r'''  static const int fatherReminderNotificationId = 972001;
     return topUpCommunityReminders(force: true);
   }
 
+  /// Migrate users from the previous release's salawat toggle. This enables
+  /// the new preference only once; later launches preserve the current cadence.
+  Future<int> ensureCommunityRemindersEnabled() async {
+    await init();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_communityRemindersEnabledKey) != true) {
+      await prefs.setBool(_communityRemindersEnabledKey, true);
+      return topUpCommunityReminders(force: true);
+    }
+    return topUpCommunityReminders();
+  }
+
   /// OS-owned rolling schedules continue while the application is closed.
   /// Reopening the app does not reset the cadence while several alerts remain.
   Future<int> topUpCommunityReminders({bool force = false}) async {
@@ -355,7 +367,7 @@ shell = replace_once(
 """,
     """      final notificationService = ref.read(notificationServiceProvider);
       if (settings.salawatReminderEnabled) {
-        await notificationService.topUpCommunityReminders();
+        await notificationService.ensureCommunityRemindersEnabled();
       } else {
         await notificationService.cancelCommunityReminders();
       }
