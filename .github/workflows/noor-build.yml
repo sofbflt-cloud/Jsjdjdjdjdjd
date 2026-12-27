@@ -394,79 +394,12 @@ jobs:
         working-directory: apps/noor
         run: flutter build appbundle --release
 
-      - name: Verify, align and sign all Android APK variants
-        timeout-minutes: 30
+      - name: Sign and verify APKs with legacy-compatible certificate lineage
         working-directory: apps/noor
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK_DIR="build/app/outputs/flutter-apk"
-          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          APK_FILES=(
-            "$APK_DIR/app-release.apk"
-            "$APK_DIR/app-arm64-v8a-release.apk"
-            "$APK_DIR/app-armeabi-v7a-release.apk"
-            "$APK_DIR/app-x86_64-release.apk"
-          )
-          EXPECTED_CERT=""
+        run: python3 ../../tools/sign_android_apks.py
 
-          for APK in "${APK_FILES[@]}"; do
-            test -s "$APK"
-            BASE="$(basename "$APK")"
-            ALIGNED_APK="$RUNNER_TEMP/${BASE%.apk}-aligned.apk"
-            SIGNED_APK="$RUNNER_TEMP/${BASE%.apk}-signed.apk"
-            REPORT="$RUNNER_TEMP/${BASE%.apk}-signature.txt"
-
-            "$BUILD_TOOLS/zipalign" -P 16 -f 4 "$APK" "$ALIGNED_APK"
-            "$BUILD_TOOLS/apksigner" sign               --ks "$ANDROID_SIDELOAD_KEYSTORE_PATH"               --ks-key-alias "$ANDROID_SIDELOAD_KEY_ALIAS"               --ks-pass env:ANDROID_SIDELOAD_KEYSTORE_PASSWORD               --key-pass env:ANDROID_SIDELOAD_KEY_PASSWORD               --min-sdk-version 23               --v1-signing-enabled true               --v2-signing-enabled true               --out "$SIGNED_APK" "$ALIGNED_APK"
-            mv "$SIGNED_APK" "$APK"
-
-            "$BUILD_TOOLS/apksigner" verify --min-sdk-version 23 --verbose --print-certs "$APK" | tee "$REPORT"
-            grep -Fq "Verified using v1 scheme (JAR signing): true" "$REPORT"
-            grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$REPORT"
-
-            CERT_SHA256="$(awk -F': ' '/certificate SHA-256 digest:/ { print tolower($NF); exit }' "$REPORT")"
-            test -n "$CERT_SHA256"
-            if [ -z "$EXPECTED_CERT" ]; then
-              EXPECTED_CERT="$CERT_SHA256"
-            elif [ "$CERT_SHA256" != "$EXPECTED_CERT" ]; then
-              echo "APK variants were signed with different certificates."
-              exit 1
-            fi
-            if [ "$CERT_SHA256" != "$ANDROID_SIDELOAD_CERT_SHA256" ]; then
-              echo "APK signer does not match the pinned sideload keystore."
-              exit 1
-            fi
-
-            "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$APK"
-            BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
-            printf '%s\n' "$BADGING" | grep -Fq "package: name='com.saip.awan'"
-            printf '%s\n' "$BADGING" | grep -Fq "targetSdkVersion:'36'"
-            printf '%s\n' "$BADGING" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:"
-            python3 - "$APK" <<'PY'
-          from pathlib import Path
-          from zipfile import ZipFile
-          import sys
-          apk = Path(sys.argv[1])
-          with ZipFile(apk) as archive:
-              broken = archive.testzip()
-              if broken:
-                  raise SystemExit(f"Corrupt APK entry: {broken}")
-              names = set(archive.namelist())
-              required = {"AndroidManifest.xml", "classes.dex", "resources.arsc"}
-              missing = sorted(required - names)
-              if missing:
-                  raise SystemExit(f"APK is missing required package entries: {missing}")
-          print(f"APK integrity check passed: {apk.name} ({apk.stat().st_size} bytes)")
-          PY
-          done
-
-          echo "APK_SIGNING_CERT_SHA256=$EXPECTED_CERT" >> "$GITHUB_ENV"
-          echo "All four APK variants passed V1/V2 signing, 16 KB page alignment, package and SDK checks."
-
-      - name: Install APK on Android 16 emulator
-        timeout-minutes: 3
-        continue-on-error: true
+      - name: Test legacy-to-current APK update on Android 16 emulator
+        timeout-minutes: 5
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -475,7 +408,10 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: |
-            adb install -r apps/noor/build/app/outputs/flutter-apk/app-x86_64-release.apk
+            # Install a copy signed with the previous public certificate first,
+            # then update it in place with the new APK carrying the v3 lineage.
+            adb install apps/noor/build/verification/RAFIQAK-legacy-signed-baseline.apk
+            adb install -r apps/noor/build/app/outputs/flutter-apk/app-release.apk
             adb shell monkey -p com.saip.awan 1
             sleep 8
             adb shell pidof com.saip.awan
@@ -498,12 +434,12 @@ jobs:
             SIGNING_MODE="CI sideload key; not a Google Play upload signature"
           fi
           cat > BUILD-INFO.txt <<EOF
-          Application: م | مسلم
+          Application: رفيقك
           Repository: sofbflt-cloud/Jsjdjdjdjdjd
           Source branch: main
           Source commit: ${GITHUB_SHA}
           Flutter channel: stable
-          Version: 1.2.0+${GITHUB_RUN_NUMBER}
+          Version: 1.2.1+${GITHUB_RUN_NUMBER}
           Signing: ${SIGNING_MODE}
           Signing certificate SHA-256: ${APK_SIGNING_CERT_SHA256}
           Signing compatibility: ${ANDROID_SIDELOAD_COMPATIBILITY}
@@ -524,7 +460,7 @@ jobs:
       - name: Publish GitHub Release packages
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: rafeeqak-v1.2.0-ci.${{ github.run_number }}
+          tag_name: rafeeqak-v1.2.1-ci.${{ github.run_number }}
           name: رفيقك Android build ${{ github.run_number }}
           body: |
             رفيقك Android release-mode build from the assembled source tree.
