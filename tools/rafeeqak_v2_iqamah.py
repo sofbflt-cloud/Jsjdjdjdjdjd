@@ -345,6 +345,53 @@ settings_screen = settings_screen.replace(
     "import 'package:url_launcher/url_launcher.dart';\n",
     "",
 )
+settings_screen = replace_once(
+    settings_screen,
+    """            children: <Widget>[
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.schedule_outlined),""",
+    """            children: <Widget>[
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.public_outlined),
+                title: Text(ui.isArabic ? 'مصدر مواقيت الصلاة' : 'Prayer time source'),
+                subtitle: Text(
+                  settings.prayerTimesSource == 'authority'
+                      ? (ui.isArabic
+                          ? 'مواقيت حسب موقعك وطريقة البلد، مع حفظ آخر جدول للعمل دون إنترنت'
+                          : 'Country/authority timetable for your location, cached for offline use')
+                      : (ui.isArabic
+                          ? 'حساب محلي يعمل دون إنترنت'
+                          : 'On-device calculation, works offline'),
+                ),
+                trailing: DropdownButton<String>(
+                  value: settings.prayerTimesSource,
+                  underline: const SizedBox.shrink(),
+                  items: <DropdownMenuItem<String>>[
+                    DropdownMenuItem<String>(
+                      value: 'authority',
+                      child: Text(ui.isArabic ? 'حسب البلد' : 'Country method'),
+                    ),
+                    DropdownMenuItem<String>(
+                      value: 'calculated',
+                      child: Text(ui.isArabic ? 'محلي' : 'Calculated'),
+                    ),
+                  ],
+                  onChanged: (String? source) async {
+                    if (source == null || source == settings.prayerTimesSource) return;
+                    await ref.read(settingsControllerProvider.notifier).mutate(
+                      (AppSettings current) => current.copyWith(prayerTimesSource: source),
+                    );
+                    if (context.mounted) await _reschedule(context, ref);
+                  },
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.schedule_outlined),""",
+    "retain the authority/local prayer source selector without an external link",
+)
 if "Prayer times by Iqamah" in settings_screen or "https://iqamah.org" in settings_screen:
     raise SystemExit("Unexpected Iqamah outbound link remains in settings")
 write(settings_path, settings_screen)
