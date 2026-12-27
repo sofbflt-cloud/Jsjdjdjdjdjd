@@ -168,75 +168,35 @@ class _TasbihScreenState extends State<TasbihScreen> with TickerProviderStateMix
             return Column(
               children: <Widget>[
                 SizedBox(
-                  height: 88 * scale,
+                  height: 96 * scale,
                   child: ListView.separated(
                     reverse: true,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 14 * scale,
-                      vertical: 8,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 14 * scale, vertical: 8),
                     scrollDirection: Axis.horizontal,
                     itemCount: 4,
                     separatorBuilder: (_, __) => SizedBox(width: 8 * scale),
                     itemBuilder: (BuildContext context, int index) {
                       final bool active = _selected == index;
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(22 * scale),
+                      return GestureDetector(
                         onTap: () => _select(index),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          width: 112 * scale,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 8 * scale,
-                            vertical: 9 * scale,
-                          ),
+                          duration: const Duration(milliseconds: 180),
+                          width: 116 * scale,
+                          padding: EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 10),
                           decoration: BoxDecoration(
-                            color: active
-                                ? green
-                                : theme.colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(22 * scale),
-                            border: Border.all(
-                              color: active
-                                  ? const Color(0xFFC6A15A)
-                                  : green.withOpacity(0.10),
-                              width: active ? 1.6 : 1,
-                            ),
-                            boxShadow: active
-                                ? <BoxShadow>[
-                                    BoxShadow(
-                                      color: green.withOpacity(0.16),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ]
-                                : const <BoxShadow>[],
+                            color: active ? green : theme.colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(20 * scale),
                           ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: <Widget>[
-                              Text(
-                                labels[index],
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: active
-                                      ? Colors.white
-                                      : theme.colorScheme.onSurface,
-                                  fontSize: 12.5 * scale,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                              SizedBox(height: 5 * scale),
-                              Text(
-                                _arabicNumber(_targets[index]) + ' مرة',
-                                style: TextStyle(
-                                  color: active
-                                      ? Colors.white70
-                                      : theme.colorScheme.onSurfaceVariant,
-                                  fontSize: 10.5 * scale,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                              Text(labels[index], maxLines: 2, textAlign: TextAlign.center,
+                                style: TextStyle(color: active ? Colors.white : theme.colorScheme.onSurface,
+                                  fontSize: 13 * scale, fontWeight: FontWeight.w900)),
+                              const SizedBox(height: 6),
+                              Text(_arabicNumber(_targets[index]) + ' مرة',
+                                style: TextStyle(color: active ? Colors.white70 : theme.colorScheme.onSurfaceVariant,
+                                  fontSize: 11 * scale, fontWeight: FontWeight.w700)),
                             ],
                           ),
                         ),
@@ -245,176 +205,66 @@ class _TasbihScreenState extends State<TasbihScreen> with TickerProviderStateMix
                   ),
                 ),
                 Expanded(
-                  child: Column(
-                    children: <Widget>[
-                      Expanded(
-                        child: Center(
-                          child: LayoutBuilder(
-                            builder: (
-                              BuildContext context,
-                              BoxConstraints dialConstraints,
-                            ) {
-                              final double dialSize = math.min(
-                                248 * scale,
-                                math.min(
-                                  dialConstraints.maxWidth - 28 * scale,
-                                  dialConstraints.maxHeight - 8 * scale,
-                                ),
-                              ).clamp(132 * scale, 248 * scale).toDouble();
-                              return SizedBox(
-                                width: dialSize,
-                                height: dialSize,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: <Widget>[
-                                    SizedBox.expand(
-                                      child: CircularProgressIndicator(
-                                        value: target == 0
-                                            ? 0
-                                            : _counts[_selected] / target,
-                                        strokeWidth: 8 * scale,
-                                        strokeCap: StrokeCap.round,
-                                        backgroundColor:
-                                            green.withOpacity(0.13),
-                                        valueColor:
-                                            const AlwaysStoppedAnimation<Color>(
-                                          Color(0xFFC6A15A),
-                                        ),
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: EdgeInsets.all(17 * scale),
-                                      child: Material(
-                                        color: theme.brightness == Brightness.dark
-                                            ? theme.colorScheme.surface
-                                            : const Color(0xFFFCF9F2),
-                                        elevation: 3,
-                                        shape: CircleBorder(
-                                          side: BorderSide(
-                                            color: green.withOpacity(0.20),
-                                            width: 1.2,
-                                          ),
-                                        ),
-                                        clipBehavior: Clip.antiAlias,
-                                        child: InkWell(
-                                          customBorder: const CircleBorder(),
-                                          onTap: _increment,
-                                          child: SizedBox.expand(
-                                            child: Center(
-                                              child: Padding(
-                                                padding: EdgeInsets.all(12 * scale),
-                                                child: Column(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.center,
-                                                  children: <Widget>[
-                                                    Text(
-                                                      labels[_selected],
-                                                      textAlign: TextAlign.center,
-                                                      maxLines: 2,
-                                                      style: TextStyle(
-                                                        fontSize: 17 * scale,
-                                                        height: 1.35,
-                                                        fontWeight:
-                                                            FontWeight.w900,
-                                                        color: theme.colorScheme
-                                                            .onSurface,
-                                                      ),
-                                                    ),
-                                                    SizedBox(height: 5 * scale),
-                                                    AnimatedSwitcher(
-                                                      duration: const Duration(
-                                                        milliseconds: 160,
-                                                      ),
-                                                      child: Text(
-                                                        _arabicNumber(
-                                                          _counts[_selected],
-                                                        ),
-                                                        key: ValueKey<String>(
-                                                          '$_selected:${_counts[_selected]}',
-                                                        ),
-                                                        style: TextStyle(
-                                                          fontSize: 54 * scale,
-                                                          height: 1.05,
-                                                          color: green,
-                                                          fontWeight:
-                                                              FontWeight.w900,
-                                                          fontFeatures:
-                                                              const <FontFeature>[
-                                                            FontFeature
-                                                                .tabularFigures(),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    SizedBox(height: 4 * scale),
-                                                    Text(
-                                                      'من ' + _arabicNumber(target),
-                                                      style: TextStyle(
-                                                        fontSize: 12 * scale,
-                                                        color: theme.colorScheme
-                                                            .onSurfaceVariant,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                      ),
-                                                    ),
-                                                    SizedBox(height: 7 * scale),
-                                                    Icon(
-                                                      Icons.touch_app_rounded,
-                                                      size: 19 * scale,
-                                                      color: const Color(
-                                                        0xFFC6A15A,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _increment,
+                    child: Column(
+                      children: <Widget>[
+                        const Spacer(flex: 2),
+                        Container(
+                          margin: EdgeInsets.symmetric(horizontal: 18 * scale),
+                          width: double.infinity,
+                          constraints: BoxConstraints(minHeight: 132 * scale),
+                          padding: EdgeInsets.symmetric(horizontal: 18 * scale, vertical: 28 * scale),
+                          decoration: BoxDecoration(
+                            color: theme.brightness == Brightness.dark ? theme.colorScheme.surface : const Color(0xFFF8F7F2),
+                            border: Border.all(color: green.withOpacity(0.22), width: 1.3),
+                            borderRadius: BorderRadius.circular(28 * scale),
+                          ),
+                          alignment: Alignment.center,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            child: Text(labels[_selected], key: ValueKey<int>(_selected),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 29 * scale, height: 1.5,
+                                fontWeight: FontWeight.w900, color: theme.colorScheme.onSurface)),
                           ),
                         ),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.only(
-                          top: 2 * scale,
-                          bottom: 4 * scale,
+                        SizedBox(height: 24 * scale),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 120),
+                          child: Text(_arabicNumber(_counts[_selected]),
+                            key: ValueKey<String>(_selected.toString() + ':' + _counts[_selected].toString()),
+                            style: TextStyle(fontSize: 88 * scale, height: 1, color: green,
+                              fontWeight: FontWeight.w900,
+                              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()])),
                         ),
-                        child: Text(
-                          l10n.tasbihTapHint,
-                          style: TextStyle(
-                            fontSize: 13 * scale,
-                            color: green,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        height: 112 * scale,
-                        width: double.infinity,
-                        child: AnimatedBuilder(
-                          animation: _beadMotion,
-                          builder: (BuildContext context, Widget? child) =>
-                              CustomPaint(
-                            painter: _TasbihBeadsPainter(
-                              color: green,
-                              progress: target == 0
-                                  ? 0
-                                  : _counts[_selected] / target,
-                              beadCount: target,
-                              completedCount: _counts[_selected],
-                              phase: _beadMotion.value,
+                        SizedBox(height: 10 * scale),
+                        Text(l10n.tasbihTargetLabel + ': ' + _arabicNumber(target),
+                          style: TextStyle(fontSize: 18 * scale,
+                            color: theme.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w800)),
+                        SizedBox(height: 10 * scale),
+                        Text(l10n.tasbihTapHint,
+                          style: TextStyle(fontSize: 15 * scale, color: green, fontWeight: FontWeight.w800)),
+                        const Spacer(flex: 2),
+                        SizedBox(
+                          height: 172 * scale,
+                          width: double.infinity,
+                          child: AnimatedBuilder(
+                            animation: _beadMotion,
+                            builder: (BuildContext context, Widget? child) => CustomPaint(
+                              painter: _TasbihBeadsPainter(
+                                color: green,
+                                progress: target == 0 ? 0 : _counts[_selected] / target,
+                                beadCount: target,
+                                completedCount: _counts[_selected],
+                                phase: _beadMotion.value,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 Padding(

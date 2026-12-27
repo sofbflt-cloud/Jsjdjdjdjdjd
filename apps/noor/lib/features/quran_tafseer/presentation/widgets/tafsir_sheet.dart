@@ -26,14 +26,8 @@ Future<void> showTafsirSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: appearance.palette.surface,
-    barrierColor: Colors.black.withOpacity(0.34),
-    clipBehavior: Clip.antiAlias,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-    ),
+    backgroundColor: appearance.palette.background,
     builder: (BuildContext sheetContext) => _TafsirSheet(aref: aref),
   );
 }
@@ -53,9 +47,9 @@ class _TafsirSheet extends ConsumerWidget {
 
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.42,
-      minChildSize: 0.30,
-      maxChildSize: 0.78,
+      initialChildSize: 0.72,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
       builder: (BuildContext context, ScrollController controller) => ListView(
         controller: controller,
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 26),
@@ -153,32 +147,15 @@ class _TafsirSheet extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Builder(
-                  builder: (BuildContext context) {
-                    final String? explanation =
-                        value.textFor(aref.surah, aref.ayah);
-                    if (explanation == null || explanation.trim().isEmpty) {
-                      final bool isArabic =
-                          Localizations.localeOf(context).languageCode == 'ar';
-                      return _TafsirInfoMessage(
-                        palette: palette,
-                        icon: Icons.menu_book_outlined,
-                        message: isArabic
-                            ? 'لا يتوفر تفسير لهذه الآية ضمن النسخة المحمّلة.'
-                            : 'No tafsir is available for this verse in the downloaded edition.',
-                      );
-                    }
-                    return Text(
-                      explanation,
-                      textDirection: TextDirection.rtl,
-                      textAlign: TextAlign.justify,
-                      style: TextStyle(
-                        fontSize: appearance.tafsirSize,
-                        height: 1.85,
-                        color: palette.text,
-                      ),
-                    );
-                  },
+                Text(
+                  value.textFor(aref.surah, aref.ayah) ?? '',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.justify,
+                  style: TextStyle(
+                    fontSize: appearance.tafsirSize,
+                    height: 1.85,
+                    color: palette.text,
+                  ),
                 ),
               ],
             ),
@@ -188,17 +165,7 @@ class _TafsirSheet extends ConsumerWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
             ),
-            error: (Object error, StackTrace stack) {
-              final bool isArabic =
-                  Localizations.localeOf(context).languageCode == 'ar';
-              return _TafsirInfoMessage(
-                palette: palette,
-                icon: Icons.cloud_off_outlined,
-                message: isArabic
-                    ? 'تعذّر تحميل التفسير المحفوظ. يمكنك متابعة قراءة القرآن دون اتصال.'
-                    : 'The saved tafsir could not be loaded. Quran reading remains available offline.',
-              );
-            },
+            error: (Object error, StackTrace stack) => const SizedBox(height: 40),
           ),
           const SizedBox(height: 20),
           Wrap(
@@ -232,50 +199,6 @@ class _TafsirSheet extends ConsumerWidget {
                 label: Text(l10n.bookmark),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TafsirInfoMessage extends StatelessWidget {
-  const _TafsirInfoMessage({
-    required this.palette,
-    required this.icon,
-    required this.message,
-  });
-
-  final QuranPalette palette;
-  final IconData icon;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final QuranPalette colors = palette;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.markWash,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.divider),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Icon(icon, size: 19, color: colors.accent),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              message,
-              textDirection: TextDirection.rtl,
-              style: TextStyle(
-                color: colors.text,
-                fontSize: 13,
-                height: 1.6,
-              ),
-            ),
           ),
         ],
       ),

@@ -11,6 +11,7 @@ import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/features/quran_tafseer/domain/entities/quran_entities.dart';
 import 'package:awan/features/quran_tafseer/presentation/providers/quran_providers.dart';
 import 'package:awan/features/knowledge_graph/presentation/providers/knowledge_graph_providers.dart';
+import 'package:awan/features/knowledge_graph/presentation/screens/graph_screen.dart';
 import 'package:awan/features/quran_tafseer/domain/entities/mushaf_numbering.dart';
 import 'package:awan/features/quran_tafseer/presentation/quran_appearance.dart';
 import 'package:awan/features/quran_tafseer/presentation/widgets/ayah_view.dart';
@@ -144,7 +145,16 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         toolbarHeight: _mode == QuranReaderMode.pages ? 46 : kToolbarHeight,
         elevation: 0,
         title: _mode == QuranReaderMode.pages
-            ? const SizedBox.shrink()
+            ? Text(
+                '${l10n.page} ${arabicDigits(_currentPage)}',
+                style: TextStyle(
+                  fontFamily: appearance.font.family,
+                  fontFamilyFallback: kQuranFallback,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: appearance.palette.text,
+                ),
+              )
             : Text(
                 text.surah(_currentSurah).nameAr,
                 style: TextStyle(
@@ -364,7 +374,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         marker: marker,
         numbering: numbering,
         similarIds: similarIds,
-        onAyahTap: (AyahRef aref) => _openAyah(aref),
+        onAyahTap: (AyahRef aref) => _openAyah(aref, numbering, similarIds),
       ),
     );
   }
@@ -442,7 +452,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                 similar: similarIds.contains(numbering.idOf(surah.id, ayah)),
                 isSajda: where?.isSajda ?? false,
                 sajdaLabel: context.l10n.sajdaAyah,
-                onTap: () => _openAyah(aref),
+                onTap: () => _openAyah(aref, numbering, similarIds),
               ),
             ],
           );
@@ -451,10 +461,22 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     );
   }
 
-  /// Every verse opens the compact tafsir panel without navigating away
-  /// from the Mushaf. Similarity highlighting remains visual-only.
-  void _openAyah(AyahRef aref) {
+  /// Opening a verse: the tafsir sheet, unless the reader turned the similarity
+  /// tint on and this verse is one the corpus knows — then the graph, which is
+  /// what makes the two sections work together.
+  void _openAyah(AyahRef aref, MushafNumbering numbering, Set<int> similarIds) {
     _remember(aref);
+    if (similarIds.isNotEmpty) {
+      final int id = numbering.idOf(aref.surah, aref.ayah);
+      if (id != 0 && similarIds.contains(id)) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (BuildContext _) => GraphScreen(absoluteAyahId: id),
+          ),
+        );
+        return;
+      }
+    }
     showTafsirSheet(context, ref, aref);
   }
 

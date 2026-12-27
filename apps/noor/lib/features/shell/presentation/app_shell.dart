@@ -80,73 +80,112 @@ class _AppShellState extends ConsumerState<AppShell>
     final AppSettings initialSettings = ref.read(settingsProvider);
     final bool firstRun = !initialSettings.onboardingSeen;
 
-    // Returning users get a quiet location refresh only when permission was
-    // already granted. A declined permission must never trigger a prompt loop.
-    if (!firstRun) {
-      if (initialSettings.locationMode == 'auto') {
-        try {
-          final service = ref.read(locationServiceProvider);
-          final bool canRefresh =
-              await service.hasPermission() && await service.isServiceEnabled();
-          if (canRefresh) {
-            await ref.read(locationActionProvider.notifier).detect();
-          }
-        } catch (_) {}
-      }
-      return;
+    // Retry automatic location recovery on later launches only when permission
+    // is already granted. A declined permission must never trigger a prompt loop.
+    if (initialSettings.locationMode == 'auto') {
+      try {
+        final service = ref.read(locationServiceProvider);
+        final bool canRefresh = firstRun ||
+            (await service.hasPermission() && await service.isServiceEnabled());
+        if (canRefresh) {
+          await ref.read(locationActionProvider.notifier).detect();
+        }
+      } catch (_) {}
     }
-
-    final bool isArabic = initialSettings.localeCode == 'ar';
-    bool continueSetup = false;
-    if (mounted) {
-      continueSetup = await showDialog<bool>(
+    if (!firstRun) return;
+    try {
+      await ref.read(notificationServiceProvider).requestPermissions();
+    } catch (_) {}
+      try {
+        final bool overlayAllowed =
+            await _prayerFocusChannel.invokeMethod<bool>('overlayAllowed') ?? false;
+        if (!overlayAllowed && mounted) {
+          final bool? open = await showDialog<bool>(
             context: context,
-            barrierDismissible: false,
             builder: (BuildContext dialogContext) => AlertDialog(
-              icon: const Icon(Icons.notifications_active_outlined, size: 30),
-              title: Text(
-                isArabic ? 'إعداد رفيقك' : 'Set up Rafeeqak',
-                textAlign: TextAlign.center,
-              ),
-              content: Text(
-                isArabic
-                    ? 'لضبط مواقيت الصلاة حسب موقعك، نحتاج إذن الموقع. ونحتاج إذن الإشعارات لإيصال الأذان والتذكيرات. يمكنك المتابعة الآن أو ضبط ذلك لاحقاً من الإعدادات.'
-                    : 'Allow location to calculate prayer times for your area, and notifications to receive adhan and reminders. You can also configure these later in Settings.',
-                textAlign: TextAlign.center,
-              ),
+              title: Text(context.l10n.overlayPermission),
+              content: Text(context.l10n.overlayPermissionHint),
               actions: <Widget>[
                 TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(isArabic ? 'ليس الآن' : 'Not now'),
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(context.l10n.cancel),
                 ),
                 FilledButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: Text(isArabic ? 'متابعة' : 'Continue'),
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(context.l10n.openSettings),
                 ),
               ],
             ),
-          ) ??
-          false;
-    }
-
-    // Only essential permissions are requested in the first-run flow. Overlay,
-    // battery-exemption, full-screen and Do-Not-Disturb access are advanced,
-    // optional capabilities and must not interrupt the reader at launch.
-    if (continueSetup) {
-      if (initialSettings.locationMode == 'auto') {
-        try {
-          await ref.read(locationActionProvider.notifier).detect();
-        } catch (_) {}
-      }
-      try {
-        await ref.read(notificationServiceProvider).requestPermissions();
+          );
+          if (open == true) {
+            await _prayerFocusChannel.invokeMethod<void>('openOverlaySettings');
+          }
+        }
       } catch (_) {}
-    }
-
+      try {
+        final bool batteryExempt =
+            await _prayerFocusChannel.invokeMethod<bool>('batteryOptimizationExempt') ?? false;
+        if (!batteryExempt && mounted) {
+          final bool? open = await showDialog<bool>(
+            context: context,
+            builder: (BuildContext dialogContext) => AlertDialog(
+              title: Text(context.l10n.batteryExemption),
+              content: Text(context.l10n.batteryExemptionHint),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(context.l10n.cancel),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(context.l10n.openSettings),
+                ),
+              ],
+            ),
+          );
+          if (open == true) {
+            await _prayerFocusChannel.invokeMethod<void>('openBatteryOptimizationSettings');
+          }
+        }
+      } catch (_) {}
+    try {
+      final bool allowed = await _prayerFocusChannel.invokeMethod<bool>('fullScreenAllowed') ?? true;
+      if (!allowed && mounted) {
+        final bool? open = await showDialog<bool>(
+          context: context,
+          builder: (BuildContext dialogContext) => AlertDialog(
+            title: Text(context.l10n.fullScreenPermission),
+            content: Text(context.l10n.fullScreenPermissionDesc),
+            actions: <Widget>[
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.l10n.openSettings)),
+            ],
+          ),
+        );
+        if (open == true) await _prayerFocusChannel.invokeMethod<void>('openFullScreenSettings');
+      }
+    } catch (_) {}
+    try {
+      final audio = ref.read(audioManagerServiceProvider);
+      if (!await audio.hasPolicyAccess() && mounted) {
+        final bool? open = await showDialog<bool>(
+          context: context,
+          builder: (BuildContext dialogContext) => AlertDialog(
+            title: Text(context.l10n.silentMode),
+            content: Text(context.l10n.silentNeedsPolicy),
+            actions: <Widget>[
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.l10n.cancel)),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.l10n.openSettings)),
+            ],
+          ),
+        );
+        if (open == true) await audio.openPolicySettings();
+      }
+    } catch (_) {}
     try {
       await ref.read(settingsControllerProvider.notifier).mutate(
-            (AppSettings current) => current.copyWith(onboardingSeen: true),
-          );
+        (AppSettings current) => current.copyWith(onboardingSeen: true),
+      );
     } catch (_) {}
   }
 

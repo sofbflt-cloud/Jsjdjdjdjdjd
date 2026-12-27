@@ -97,17 +97,11 @@ class NotificationService {
       );
     }
 
-    // Do not move the reminder every time the app is reopened. The first
-    // notification is delivered 24 hours after setup, then repeats daily.
-    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
-    if (pending.any(
-      (PendingNotificationRequest item) =>
-          item.id == fatherReminderNotificationId,
-    )) {
-      return;
-    }
-    final tz.TZDateTime first =
-        tz.TZDateTime.now(tz.local).add(const Duration(hours: 24));
+    final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
+    tz.TZDateTime first = tz.TZDateTime(
+      tz.local, now.year, now.month, now.day, 9,
+    );
+    if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
     await _plugin.zonedSchedule(
       fatherReminderNotificationId,
       'دعاء لوالد المطوّر',
@@ -170,23 +164,52 @@ class NotificationService {
   Future<bool> requestPermissions() async {
     await init();
     if (Platform.isAndroid) {
-      final AndroidFlutterLocalNotificationsPlugin? android =
-          _plugin.resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
-      final bool granted =
-          await android?.requestNotificationsPermission() ?? false;
       try {
-        await android?.requestExactAlarmsPermission();
-      } catch (_) {
-        // Some OEM builds do not implement the intent; the alarm still fires
-        // inexactly instead of failing the whole schedule.
+        final AndroidFlutterLocalNotificationsPlugin? android =
+            _plugin.resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>();
+        if (android == null) {
+          _lastError = 'android_notification_plugin_unavailable';
+          return false;
+        }
+        // Older Android releases do not expose the runtime notification
+        // permission; a null result there means no prompt is required.
+        final bool granted =
+            await android.requestNotificationsPermission() ?? true;
+        if (!granted) {
+          _lastError = 'notifications_permission_denied';
+          return false;
+        }
+        try {
+          final bool? exactGranted =
+              await android.requestExactAlarmsPermission();
+          if (exactGranted == false) {
+            _lastError = 'exact_alarm_not_granted_using_inexact_fallback';
+          }
+        } catch (error) {
+          _lastError = 'exact_alarm_permission:$error';
+        }
+        return true;
+      } catch (error) {
+        _lastError = 'notification_permission:$error';
+        if (kDebugMode) {
+          debugPrint('Notification permission request failed: $error');
+        }
+        return false;
       }
-      return granted;
     }
     final IOSFlutterLocalNotificationsPlugin? ios =
         _plugin.resolvePlatformSpecificImplementation<
             IOSFlutterLocalNotificationsPlugin>();
-    return await ios?.requestPermissions(alert: true, sound: true) ?? false;
+    try {
+      final bool granted =
+          await ios?.requestPermissions(alert: true, sound: true) ?? false;
+      if (!granted) _lastError = 'ios_notifications_permission_denied';
+      return granted;
+    } catch (error) {
+      _lastError = 'ios_notification_permission:$error';
+      return false;
+    }
   }
 
   /// Creates/updates the three channels. On Android 8+ the channel — not the
@@ -270,9 +293,9 @@ class NotificationService {
     );
     await android.createNotificationChannel(
       const AndroidNotificationChannel(
-        'muslim.salawat.12h',
+        'muslim.salawat.48h',
         'الصلاة على النبي ﷺ',
-        description: 'تذكير هادئ كل 12 ساعة',
+        description: 'تذكير هادئ كل 48 ساعة',
         importance: Importance.defaultImportance,
         playSound: false,
         enableVibration: false,
@@ -519,7 +542,9 @@ class NotificationService {
                   : InterruptionLevel.timeSensitive,
             ),
           ),
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          // Reminders must remain deliverable when Android exact-alarm
+          // access is denied. Native prayer alarms keep their own fallback.
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           // Required on 17.x (iOS < 15 wall-clock semantics); harmless on newer
           // releases because it is interpreted as the absolute instant, which is
           // exactly what a prayer time is.
@@ -576,29 +601,17 @@ class NotificationService {
         request.id <= _salawatReminderBaseId + _salawatAndroidSlots).length;
   }
 
-  /// A rolling horizon: about 7.5 days on Android and two days on iOS.
-  /// Opening the app tops up the horizon after older reminders have fired.
+  /// A rolling horizon: 30 days on Android, eight days on iOS (which limits
+  /// an app to 64 pending notifications). Opening the app tops up the horizon.
   Future<int> topUpSalawatReminders() async {
     await init();
-    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
-    final List<PendingNotificationRequest> scheduled = pending
-        .where((PendingNotificationRequest request) =>
-            request.id > _salawatReminderBaseId &&
-            request.id <= _salawatReminderBaseId + _salawatAndroidSlots)
-        .toList();
-    final bool alreadyOnTwelveHourCycle = scheduled.length >= 3 &&
-        scheduled.every(
-          (PendingNotificationRequest request) =>
-              request.payload == 'salawat:12h',
-        );
-    // Migrate older 48-hour reminders instead of leaving them active after
-    // installing this version.
-    if (alreadyOnTwelveHourCycle) return scheduled.length;
+    final int existing = await pendingSalawatReminderCount();
+    if (existing >= 3) return existing;
     await cancelSalawatReminders();
     final int slots = Platform.isIOS ? _salawatIosSlots : _salawatAndroidSlots;
     final DateTime now = DateTime.now();
     for (int index = 1; index <= slots; index++) {
-      final DateTime at = now.add(Duration(hours: 12 * index));
+      final DateTime at = now.add(Duration(hours: 48 * index));
       try {
         await _plugin.zonedSchedule(
           _salawatReminderBaseId + index,
@@ -607,9 +620,9 @@ class NotificationService {
           tz.TZDateTime.from(at, tz.local),
           const NotificationDetails(
             android: AndroidNotificationDetails(
-              'muslim.salawat.12h',
+              'muslim.salawat.48h',
               'الصلاة على النبي ﷺ',
-              channelDescription: 'تذكير هادئ كل 12 ساعة',
+              channelDescription: 'تذكير هادئ كل 48 ساعة',
               importance: Importance.defaultImportance,
               priority: Priority.defaultPriority,
               playSound: false,
@@ -626,7 +639,7 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
-          payload: 'salawat:12h',
+          payload: 'salawat:48h',
         );
       } catch (error) {
         _lastError = '$error';
