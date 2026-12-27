@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:awan/core/constants/app_constants.dart';
 import 'package:awan/core/l10n/l10n.dart';
@@ -79,7 +78,6 @@ class AboutScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          const SizedBox(height: 14),
           Card(
             clipBehavior: Clip.antiAlias,
             child: Padding(
@@ -120,6 +118,7 @@ class AboutScreen extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 16),
           Card(
             child: Column(
               children: <Widget>[
@@ -131,11 +130,6 @@ class AboutScreen extends StatelessWidget {
                         : 'Support and contact',
                   ),
                   subtitle: const Text('@mouhamed_ma', textDirection: TextDirection.ltr),
-                  trailing: const Icon(Icons.open_in_new),
-                  onTap: () => launchUrl(
-                    Uri.parse('https://t.me/mouhamed_ma'),
-                    mode: LaunchMode.externalApplication,
-                  ),
                 ),
               ],
             ),
