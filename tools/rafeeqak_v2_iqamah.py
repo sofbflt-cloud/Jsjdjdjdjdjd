@@ -188,7 +188,7 @@ repository = replace_once(
     "    final AppSettings settings = _settings();\n"
     "    final IqamahPrayerTimesDatasource? source = _authorityTimes;\n"
     "    if (settings.prayerTimesSource != 'authority' || source == null) return;\n"
-    "    final String key = '\${date.year.toString().padLeft(4, '0')}-\${date.month.toString().padLeft(2, '0')}';\n"
+    "    final String key = '" + INTERP + "date.year.toString().padLeft(4, '0')}-" + INTERP + "date.month.toString().padLeft(2, '0')}';\n"
     "    final DateTime now = DateTime.now();\n"
     "    final DateTime? success = _authorityFetchedAt[key];\n"
     "    if (success != null && now.difference(success) < const Duration(hours: 12)) return;\n"
