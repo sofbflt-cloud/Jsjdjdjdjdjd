@@ -26,11 +26,9 @@ class IqamahPrayerTimesDatasource {
         '\${spec.latitude.toStringAsFixed(5)},\${spec.longitude.toStringAsFixed(5)}';
     final Response<dynamic> response = await _client.dio.get<dynamic>(
       '$_baseUrl/v1/times/$coordinates/$monthKey.json',
-      queryParameters: <String, Object>{
-        'method': 'dz_marw',
-        'asr': 'standard',
-        'lang': language,
-      },
+      // Let the service select the authority/country timetable for the
+      // supplied coordinates (dz_marw in Algeria when a local table exists).
+      queryParameters: <String, Object>{'lang': language},
       options: Options(
         headers: const <String, String>{
           'User-Agent': 'RafeeqakPrayerTimes/1.0 (non-commercial Android app)',
