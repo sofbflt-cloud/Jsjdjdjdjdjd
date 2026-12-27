@@ -42,6 +42,11 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Install image tooling for launcher generation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
+
       - name: Restore the public-release sideload signing identity
         id: stable-sideload
         uses: actions/cache/restore@v4
