@@ -398,8 +398,8 @@ jobs:
         working-directory: apps/noor
         run: python3 ../../tools/sign_android_apks.py
 
-      - name: Test legacy-to-current APK update on Android 16 emulator
-        timeout-minutes: 5
+      - name: Test update from the previous public APK on Android 16 emulator
+        timeout-minutes: 7
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -408,10 +408,13 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: |
-            # Install a copy signed with the previous public certificate first,
-            # then update it in place with the new APK carrying the v3 lineage.
-            adb install apps/noor/build/verification/RAFIQAK-legacy-signed-baseline.apk
-            adb install -r apps/noor/build/app/outputs/flutter-apk/app-release.apk
+            set -euo pipefail
+            PREVIOUS_APK="$RUNNER_TEMP/RAFIQAK-Android-previous.apk"
+            curl -fL --retry 4 --retry-delay 2 \
+              "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.0-ci.96/RAFIQAK-Android-x86_64.apk" \
+              -o "$PREVIOUS_APK"
+            adb install "$PREVIOUS_APK"
+            adb install -r apps/noor/build/app/outputs/flutter-apk/app-x86_64-release.apk
             adb shell monkey -p com.saip.awan 1
             sleep 8
             adb shell pidof com.saip.awan
