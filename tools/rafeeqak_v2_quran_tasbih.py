@@ -31,7 +31,9 @@ def copy_template(filename: str, destination: str) -> None:
         raise SystemExit("Missing v2 template: " + str(source))
     target = ROOT / destination
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, target)
+    template = source.read_text(encoding="utf-8")
+    template = template.replace(chr(92) + chr(36) + "{", chr(36) + "{")
+    target.write_text(template, encoding="utf-8")
 
 copy_template(
     "mushaf_page_view_v2.dart",
