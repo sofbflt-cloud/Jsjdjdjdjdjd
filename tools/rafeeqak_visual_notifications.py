@@ -165,8 +165,10 @@ new_permissions = """  Future<bool> requestPermissions() async {
           _lastError = 'android_notification_plugin_unavailable';
           return false;
         }
+        // Older Android releases do not expose the runtime notification
+        // permission; a null result there means no prompt is required.
         final bool granted =
-            await android.requestNotificationsPermission() ?? false;
+            await android.requestNotificationsPermission() ?? true;
         if (!granted) {
           _lastError = 'notifications_permission_denied';
           return false;
