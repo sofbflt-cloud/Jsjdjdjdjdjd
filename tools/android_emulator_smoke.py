@@ -49,7 +49,10 @@ def install(apk: Path, replace: bool = False) -> None:
     if replace:
         command.append("-r")
     command.append(str(apk))
-    output = adb(*command, capture=True)
+    # Full APK installs on a cold emulator can take longer than ordinary
+    # adb commands. Keep a firm upper bound, but do not fail a healthy install
+    # merely because the emulator is booting or optimizing dex files.
+    output = adb(*command, capture=True, timeout=240)
     if "Success" not in output:
         raise RuntimeError(f"adb install failed for {apk.name}: {output}")
 
