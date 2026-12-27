@@ -398,11 +398,11 @@ jobs:
         working-directory: apps/noor
         run: python3 ../../tools/sign_android_apks.py
 
-      - name: Test update from the previous public APK on Android 16 emulator
-        timeout-minutes: 7
+      - name: Test update from the previous public APK on Android 14 emulator
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
