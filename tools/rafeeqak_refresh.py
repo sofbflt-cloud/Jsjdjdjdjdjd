@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -38,12 +39,20 @@ replace_once(
     'description: "رفيقك — مواقيت الصلاة والقرآن والأذكار"',
     "pubspec description",
 )
-replace_once(
-    "pubspec.yaml",
-    "version: 1.1.0+82",
-    "version: 1.1.1+83",
-    "version bump",
+pubspec = read("pubspec.yaml")
+version_match = re.search(r"(?m)^version:\\s*1\\.1\\.0\\+(\\d+)\\s*$", pubspec)
+if version_match is None:
+    raise SystemExit("Expected CI-prepared version 1.1.0+N in pubspec.yaml")
+run_number = re.sub(r"\\D", "", os.environ.get("GITHUB_RUN_NUMBER", "")) or version_match.group(1)
+pubspec, count = re.subn(
+    r"(?m)^version:\\s*1\\.1\\.0\\+\\d+\\s*$",
+    f"version: 1.1.1+{run_number}",
+    pubspec,
+    count=1,
 )
+if count != 1:
+    raise SystemExit("Could not bump Rafeeqak build version")
+write("pubspec.yaml", pubspec)
 replace_once(
     "lib/core/constants/app_constants.dart",
     "static const String appNameAr = 'م | مسلم';\n  static const String appNameEn = 'M | Muslim';",
