@@ -720,7 +720,20 @@ class NotificationService {
   }
 
   static const String kPrayerFocusChannelId = 'muslim.prayer-focus';
-  // The native side is absent on a platform without it; nothing to undo.
+  Future<void> cancelAdhan() async {
+    await init();
+    final List<PendingNotificationRequest> pending = await _pendingOrEmpty();
+    for (final PendingNotificationRequest request in pending) {
+      // Silence windows belong to the audio manager, not to the adhan set.
+      if (NotificationIds.isAdhanId(request.id)) {
+        await _plugin.cancel(request.id);
+      }
+    }
+    if (Platform.isAndroid) {
+      try {
+        await _adhanAlarms.invokeMethod<void>('cancelAll');
+      } catch (_) {
+        // The native side is absent on a platform without it; nothing to undo.
       }
     }
   }
