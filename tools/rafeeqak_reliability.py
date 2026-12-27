@@ -330,6 +330,7 @@ new_ensure = """        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) retur
         }
         return FALLBACK_CHANNEL
 """
+old_ensure = old_ensure.replace("\\${context.packageName}", "$" + "{context.packageName}")
 alarm = once(alarm, old_ensure, new_ensure, "repair native adhan channel fallback")
 write(alarm_path, alarm)
 
