@@ -156,6 +156,32 @@ def locate(root: ET.Element, labels: Iterable[str]) -> tuple[str, str] | None:
     return fallback
 
 
+def recover_system_ui_not_responding(root: ET.Element) -> ET.Element:
+    """Dismiss the emulator's transient System UI ANR dialog by choosing Wait."""
+    visible_text = " ".join(
+        normal(value)
+        for node in root.iter("node")
+        for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", ""))
+        if value
+    )
+    if "system ui" not in visible_text or not (
+        "isn't responding" in visible_text or "not responding" in visible_text
+    ):
+        return root
+
+    wait_action = locate(root, ["Wait", "انتظار"])
+    if wait_action is None:
+        return root
+
+    _, coordinates = wait_action
+    adb("shell", "input", "tap", *coordinates.split(","))
+    time.sleep(1.5)
+    try:
+        return dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
+    except RuntimeError:
+        return root
+
+
 def tap_labels(
     labels: str | list[str],
     *,
@@ -175,6 +201,7 @@ def tap_labels(
             last_hierarchy_error = str(exc)
             time.sleep(1.0)
             continue
+        root = recover_system_ui_not_responding(root)
         found = locate(root, candidates)
         if found:
             label, coordinates = found
@@ -199,6 +226,7 @@ def visible(labels: str | list[str]) -> bool:
         root = dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
     except Exception:
         return False
+    root = recover_system_ui_not_responding(root)
     needles = [normal(item) for item in candidates]
     for node in root.iter("node"):
         values = (
@@ -539,25 +567,50 @@ def main() -> int:
                 ["لاحقًا", "Later"], timeout=20, scroll=False, report=interactions
             ):
                 raise RuntimeError("The first-launch Mushaf prompt could not be dismissed with Later.")
-        if not wait_for_without_prayer_commitment(
+        dashboard_markers = ["صلوات اليوم", "today prayers", "الفجر"]
+        if wait_for_without_prayer_commitment(
             ["متابعة", "Continue"],
-            timeout=25,
+            timeout=15,
             report=interactions,
         ):
-            raise RuntimeError("The first-run setup screen did not appear after the Mushaf prompt.")
-        screenshot(args.output, "01-first-launch.png")
-        report["checks"]["clean_first_launch"] = process_is_alive()
-        if not tap_labels_without_prayer_commitment(
-            ["متابعة", "Continue"],
-            timeout=25,
-            scroll=False,
+            # Older builds exposed an explicit Continue screen. Keep supporting
+            # it, but do not require it: the current app completes first-run
+            # permissions in AppShell and enters the dashboard directly.
+            screenshot(args.output, "01-first-launch.png")
+            report["checks"]["clean_first_launch"] = process_is_alive()
+            if not tap_labels_without_prayer_commitment(
+                ["متابعة", "Continue"],
+                timeout=25,
+                scroll=False,
+                report=interactions,
+            ):
+                raise RuntimeError("The first-run Continue action was visible but could not be activated.")
+            report["checks"]["first_run_continue_tapped"] = True
+            if not wait_for_without_prayer_commitment(
+                dashboard_markers, timeout=45, report=interactions
+            ):
+                raise RuntimeError("The prayer dashboard did not appear after first-run setup.")
+        elif wait_for_without_prayer_commitment(
+            dashboard_markers,
+            timeout=45,
             report=interactions,
         ):
-            raise RuntimeError("The first-run setup screen did not expose its Continue action.")
-        report["checks"]["first_run_continue_tapped"] = True
-        if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
-            raise RuntimeError("The prayer dashboard did not appear after first-run setup.")
+            report["checks"]["clean_first_launch_direct_dashboard_entry"] = True
+        else:
+            try:
+                root = dump_hierarchy(args.output / "first-launch-failure-ui.xml")
+                report["first_launch_visible_text"] = [
+                    node.attrib.get("text", "")
+                    for node in root.iter("node")
+                    if node.attrib.get("text", "")
+                ][:120]
+            except Exception as hierarchy_error:
+                report["first_launch_ui_capture_error"] = str(hierarchy_error)
+            raise RuntimeError(
+                "Neither the optional Continue screen nor the prayer dashboard appeared after first-run initialization."
+            )
         screenshot(args.output, "02-dashboard-offline.png")
+        report["checks"]["clean_first_launch"] = process_is_alive()
         report["checks"]["dashboard_opens_after_initialization"] = process_is_alive()
 
     def wait_for_mushaf_download(report: dict[str, object], interactions: list[str]) -> None:
