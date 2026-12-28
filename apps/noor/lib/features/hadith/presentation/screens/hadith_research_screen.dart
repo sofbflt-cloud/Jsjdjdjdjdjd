@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:awan/core/utils/extensions.dart';
-import 'package:awan/features/hadith/presentation/providers/hadith_providers.dart';
 import 'package:awan/features/hadith/presentation/screens/matn_relations_screen.dart';
 import 'package:awan/features/hadith/presentation/screens/rijal_screen.dart';
 import 'package:awan/l10n/app_localizations.dart';

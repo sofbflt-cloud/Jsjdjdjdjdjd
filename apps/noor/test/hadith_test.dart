@@ -143,7 +143,7 @@ void main() {
       expect(hadiths.length, 36038);
       expect((books.first as Map)['key'], 'bukhari');
       expect(
-        (books as List<dynamic>).map((dynamic b) => (b as Map)['key']).toList(),
+        books.map((dynamic b) => (b as Map)['key']).toList(),
         containsAll(<String>['nasai', 'ibnmajah', 'malik']),
       );
 
