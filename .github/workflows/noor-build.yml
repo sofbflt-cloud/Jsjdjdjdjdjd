@@ -476,7 +476,6 @@ jobs:
           else
             SIGNING_MODE="CI sideload key; not a Google Play upload signature"
           fi
-          APP_VERSION="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
           cat > BUILD-INFO.txt <<EOF
           Application: رفيقك
           Repository: sofbflt-cloud/Jsjdjdjdjdjd
