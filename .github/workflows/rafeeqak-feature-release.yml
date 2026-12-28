@@ -279,7 +279,7 @@ jobs:
         run: |
           curl -fL --retry 4 --retry-delay 2 \
             "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.1-ci.116/RAFIQAK-Android-x86_64.apk" \
-            -o "$RUNNER_TEMP/RAFIQAK-Android-previous.apk"
+            -o "release/RAFIQAK-Android-previous.apk"
 
       - name: Install previous version and exercise current release on Android 14
         timeout-minutes: 40
@@ -294,7 +294,7 @@ jobs:
           script: |
             set -euo pipefail
             python3 tools/android_emulator_smoke.py \
-              --previous-apk "$RUNNER_TEMP/RAFIQAK-Android-previous.apk" \
+              --previous-apk "release/RAFIQAK-Android-previous.apk" \
               --current-apk "release/RAFIQAK-Android-x86_64.apk" \
               --output "emulator-smoke"
 
