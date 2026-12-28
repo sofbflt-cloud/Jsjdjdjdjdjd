@@ -24,7 +24,6 @@
 <!-- Adhan alarms. SCHEDULE_EXACT_ALARM is user-revocable (Android 12+); the
          app degrades to an inexact alarm instead of failing outright. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- Allows a genuine prayer alarm to wake the lock screen on Android 14+. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
