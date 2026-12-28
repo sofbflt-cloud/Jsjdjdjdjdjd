@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:awan/core/l10n/l10n.dart';
-import 'package:awan/features/quran_tafseer/presentation/screens/quran_pdf_reader_screen.dart';
+import 'package:awan/features/quran_tafseer/presentation/screens/quran_home_screen.dart';
 
 /// The Quran dashboard shortcut opens the complete downloadable Warsh PDF.
 class QuranShortcutCard extends StatelessWidget {
@@ -17,7 +17,7 @@ class QuranShortcutCard extends StatelessWidget {
       child: InkWell(
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => const QuranPdfReaderScreen(),
+            builder: (_) => const QuranHomeScreen(),
           ),
         ),
         child: Padding(
@@ -52,8 +52,8 @@ class QuranShortcutCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       arabic
-                          ? 'مصحف المدينة برواية ورش · 576 صفحة'
-                          : 'Madinah Mushaf · Warsh narration · 576 pages',
+                          ? 'فهرس السور والأجزاء · التفسير'
+                          : 'Surah and Juz index · Tafsir',
                       style: Theme.of(context).textTheme.bodySmall,
                       overflow: TextOverflow.ellipsis,
                     ),

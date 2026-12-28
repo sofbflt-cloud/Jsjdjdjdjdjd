@@ -159,6 +159,25 @@ class MushafIndex {
     return refs.isEmpty ? null : refs.first;
   }
 
+  /// First verse in a juz. The underlying data is ordered by surah and ayah.
+  AyahRef? firstRefOfJuz(int juz) =>
+      _firstRefWhere((AyahPosition position) => position.juz == juz);
+
+  /// First verse in a hizb.
+  AyahRef? firstRefOfHizb(int hizb) =>
+      _firstRefWhere((AyahPosition position) => position.hizb == hizb);
+
+  AyahRef? _firstRefWhere(bool Function(AyahPosition) matches) {
+    final List<int> surahs = bySurah.keys.toList()..sort();
+    for (final int surah in surahs) {
+      final List<AyahPosition> positions = _positions(surah);
+      for (int i = 0; i < positions.length; i++) {
+        if (matches(positions[i])) return AyahRef(surah, i + 1);
+      }
+    }
+    return null;
+  }
+
   /// Number of Mushaf pages that actually carry text.
   int get pageCount {
     int max = 0;

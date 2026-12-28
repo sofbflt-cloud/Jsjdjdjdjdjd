@@ -53,100 +53,84 @@ class MushafPageView extends StatelessWidget {
       builder: (BuildContext context, BoxConstraints constraints) {
         final double pageHeight =
             constraints.maxHeight.isFinite ? constraints.maxHeight : 680;
-        return ColoredBox(
-          color: palette.background,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 5, 8, 7),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: palette.surface,
-                border: Border.all(color: palette.divider, width: 0.8),
-                borderRadius: BorderRadius.circular(3),
-              ),
-              child: SingleChildScrollView(
-                physics: const ClampingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(19, 15, 19, 14),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: pageHeight - 38),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _MushafPageHeader(
-                        surahName: surahName,
-                        juz: juz,
-                        appearance: appearance,
-                      ),
-                      const SizedBox(height: 9),
-                      Divider(
-                        height: 1,
-                        thickness: 0.8,
-                        color: palette.divider,
-                      ),
-                      if (startsSurah) ...<Widget>[
-                        const SizedBox(height: 22),
-                        _SurahTitle(
-                          surahName: surahName,
-                          appearance: appearance,
-                        ),
-                        const SizedBox(height: 20),
-                      ] else
-                        const SizedBox(height: 17),
-                      if (showBasmala)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: Text(
-                            'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-                            textAlign: TextAlign.center,
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              fontFamily: appearance.font.family,
-                              fontFamilyFallback: kQuranFallback,
-                              fontSize: appearance.ayahSize *
-                                  appearance.font.sizeFactor * 0.94,
-                              height: 1.9,
-                              color: palette.text,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      if (markedPage)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 9),
-                          child: StopRibbon(
-                            appearance: appearance,
-                            label: context.l10n.stopMarker,
-                          ),
-                        ),
-                      _MushafInlineText(
-                        refs: refs,
-                        text: text,
-                        appearance: appearance,
-                        marker: marker,
-                        numbering: numbering,
-                        similarIds: similarIds,
-                        onAyahTap: onAyahTap,
-                      ),
-                      const SizedBox(height: 21),
-                      Divider(
-                        height: 1,
-                        thickness: 0.8,
-                        color: palette.divider,
-                      ),
-                      const SizedBox(height: 9),
-                      Center(
+        return SizedBox.expand(
+          child: ColoredBox(
+            color: palette.surface,
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (pageHeight - 32).clamp(0.0, pageHeight).toDouble(),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _MushafPageHeader(
+                      surahName: surahName,
+                      juz: juz,
+                      appearance: appearance,
+                    ),
+                    const SizedBox(height: 9),
+                    Divider(height: 1, thickness: 0.8, color: palette.divider),
+                    if (startsSurah) ...<Widget>[
+                      const SizedBox(height: 22),
+                      _SurahTitle(surahName: surahName, appearance: appearance),
+                      const SizedBox(height: 20),
+                    ] else
+                      const SizedBox(height: 17),
+                    if (showBasmala)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
                         child: Text(
-                          arabicDigits(page),
+                          'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                          textAlign: TextAlign.center,
+                          textDirection: TextDirection.rtl,
                           style: TextStyle(
                             fontFamily: appearance.font.family,
                             fontFamilyFallback: kQuranFallback,
-                            fontSize: 14,
-                            color: palette.dim,
-                            fontWeight: FontWeight.w700,
+                            fontSize: appearance.ayahSize *
+                                appearance.font.sizeFactor * 0.94,
+                            height: 1.9,
+                            color: palette.text,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    if (markedPage)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: StopRibbon(
+                          appearance: appearance,
+                          label: context.l10n.stopMarker,
+                        ),
+                      ),
+                    _MushafInlineText(
+                      refs: refs,
+                      text: text,
+                      appearance: appearance,
+                      marker: marker,
+                      numbering: numbering,
+                      similarIds: similarIds,
+                      onAyahTap: onAyahTap,
+                    ),
+                    const SizedBox(height: 21),
+                    Divider(height: 1, thickness: 0.8, color: palette.divider),
+                    const SizedBox(height: 9),
+                    Center(
+                      child: Text(
+                        arabicDigits(page),
+                        style: TextStyle(
+                          fontFamily: appearance.font.family,
+                          fontFamilyFallback: kQuranFallback,
+                          fontSize: 14,
+                          color: palette.dim,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
