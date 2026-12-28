@@ -18,6 +18,8 @@ on:
       - 'tools/rafeeqak_background_adhan.py'
       - 'tools/templates/background_adhan/**'
       - '.github/workflows/rafeeqak-feature-release.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -340,7 +342,7 @@ jobs:
     name: Publish verified Android release
     # The source-assembly release workflow owns the official main-branch release.
     # This workflow publishes branch QA builds only.
-    if: github.ref != 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
     needs: [android, emulator-smoke]
     runs-on: ubuntu-latest
     permissions:
