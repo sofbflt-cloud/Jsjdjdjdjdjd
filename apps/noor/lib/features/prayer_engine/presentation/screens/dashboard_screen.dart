@@ -47,7 +47,6 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = context.l10n;
     final AppUiSettings ui = ref.watch(appSettingsProvider);
-    final AppSettings settings = ref.watch(settingsProvider);
     final AsyncValue<PrayerTimesEntity> today =
         ref.watch(prayerControllerProvider);
 
@@ -76,11 +75,7 @@ class DashboardScreen extends ConsumerWidget {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: 16,
-                  end: 16,
-                  bottom: 2,
-                ),
+                padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 2),
                 child: TextButton(
                   style: TextButton.styleFrom(
                     foregroundColor: Theme.of(context).colorScheme.outline,
@@ -89,15 +84,10 @@ class DashboardScreen extends ConsumerWidget {
                     minimumSize: const Size(0, 24),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  onPressed: () => launchUrl(
-                    Uri.parse('https://iqamah.org'),
-                    mode: LaunchMode.externalApplication,
-                  ),
+                  onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
                   child: Text(
                     'Prayer times by Iqamah',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                        ),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
                   ),
                 ),
               ),

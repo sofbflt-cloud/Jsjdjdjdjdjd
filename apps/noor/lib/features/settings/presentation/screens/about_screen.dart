@@ -79,8 +79,8 @@ class AboutScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
+          const SizedBox(height: 14),
           Card(
-            margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.all(18),
@@ -122,7 +122,6 @@ class AboutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 28),
           Card(
-            margin: EdgeInsets.zero,
             child: Column(
               children: <Widget>[
                 ListTile(
