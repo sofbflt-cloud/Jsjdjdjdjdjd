@@ -335,18 +335,36 @@ jobs:
 
   publish-release:
     name: Publish verified Android release
+    # The source-assembly release workflow owns the official main-branch release.
+    # This workflow publishes branch QA builds only.
+    if: github.ref != 'refs/heads/main'
     needs: [android, emulator-smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - name: Confirm this is still the current branch commit
+        id: publish_guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote_head="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_REF}" | awk 'NR == 1 { print $1 }')"
+          if [[ -n "${remote_head}" && "${remote_head}" == "${GITHUB_SHA}" ]]; then
+            echo "publish=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "publish=false" >> "${GITHUB_OUTPUT}"
+            echo "Skipping stale QA run: branch head is ${remote_head:-unavailable}, this run is ${GITHUB_SHA}."
+          fi
+
       - name: Download verified Android packages
+        if: steps.publish_guard.outputs.publish == 'true'
         uses: actions/download-artifact@v4
         with:
           name: RAFIQAK-1.2.2-APK-build
           path: release
 
       - name: Record successful Android 11 emulator QA and refresh SHA-256 manifest
+        if: steps.publish_guard.outputs.publish == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -361,6 +379,7 @@ jobs:
           sha256sum -c SHA256SUMS.txt
 
       - name: Publish the verified Android release
+        if: steps.publish_guard.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: rafeeqak-v1.2.2-ci.${{ github.run_number }}
