@@ -214,6 +214,9 @@ jobs:
       - name: Apply location authority prayer times and offline cache
         run: python3 tools/rafeeqak_v2_iqamah.py apps/noor
 
+      - name: Apply worldwide city search and prayer calculation safeguards
+        run: python3 tools/rafeeqak_worldwide_prayer.py apps/noor
+
       - name: Apply final Warsh PDF integration and Android alarm templates
         run: python3 tools/rafeeqak_warsh_pdf.py apps/noor
 
