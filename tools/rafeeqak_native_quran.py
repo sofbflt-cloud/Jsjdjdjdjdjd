@@ -470,13 +470,14 @@ write(mushaf_path, mushaf)
 # Flutter paints the verse but never dispatches the tap to its callback.
 ornament_path = "lib/features/quran_tafseer/presentation/widgets/ayah_ornament.dart"
 ornament = read(ornament_path)
-ornament = replace_once(
-    ornament,
-    "import 'package:flutter/material.dart';\n",
-    "import 'package:flutter/gestures.dart';\n"
-    "import 'package:flutter/material.dart';\n",
-    "Quran verse gesture recognizer import",
-)
+if "import 'package:flutter/gestures.dart';" not in ornament:
+    ornament = replace_once(
+        ornament,
+        "import 'package:flutter/material.dart';\\n",
+        "import 'package:flutter/gestures.dart';\\n"
+        "import 'package:flutter/material.dart';\\n",
+        "Quran verse gesture recognizer import",
+    )
 ornament = replace_once(
     ornament,
     """InlineSpan ayahWithMedallion({
