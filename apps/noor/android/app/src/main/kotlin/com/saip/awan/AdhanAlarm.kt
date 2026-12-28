@@ -82,7 +82,11 @@ object AdhanAlarm {
                 // settings screen could report a full schedule even though a
                 // rejected PendingIntent would never reach the receiver.
                 stored.put(entry)
-                armed++
+                val payload = entry.optString("payload")
+                if (payload.startsWith("prayer:") ||
+                    payload.startsWith("prayer-followup:")) {
+                    armed++
+                }
             } catch (error: Exception) {
                 Log.w(TAG, "could not arm $id: $error")
             }
