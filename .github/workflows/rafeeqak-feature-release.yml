@@ -258,10 +258,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
   emulator-smoke:
-    name: Install, launch and exercise Android app offline
+    name: Install, download Warsh Mushaf, and verify Android offline use
     needs: android
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Check out the exact feature branch commit
         uses: actions/checkout@v4
@@ -281,8 +281,8 @@ jobs:
             "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.1-ci.116/RAFIQAK-Android-x86_64.apk" \
             -o "release/RAFIQAK-Android-previous.apk"
 
-      - name: Install previous version and exercise current release on Android 14
-        timeout-minutes: 40
+      - name: Install previous version, download Warsh Mushaf, and test offline restart
+        timeout-minutes: 55
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # Hosted Linux runners need the TCG fallback when KVM is unavailable.
