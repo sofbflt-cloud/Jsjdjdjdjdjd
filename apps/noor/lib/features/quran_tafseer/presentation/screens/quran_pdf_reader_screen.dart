@@ -32,8 +32,13 @@ class QuranPdfReaderScreen extends StatefulWidget {
 }
 
 class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
-  static const String _pdfUrl =
-      'https://www.islamdoc.com/Coran/WARSH__MADINAH.pdf';
+  static const List<String> _pdfUrls = <String>[
+    // Primary PDF host.
+    'https://www.islamdoc.com/Coran/WARSH__MADINAH.pdf',
+    // Independent mirror for networks that cannot reach the primary host.
+    // It is accepted only if it matches the exact same SHA-256, size and pages.
+    'https://archive.org/download/quran-pdf-warsh/%D9%85%D8%B5%D8%AD%D9%81%20%D8%A7%D9%84%D9%85%D8%AF%D9%8A%D9%86%D8%A9-%D9%88%D8%B1%D8%B4.pdf',
+  ];
   static const int _expectedBytes = 153106439;
   static const int _pageCount = 576;
   static const String _expectedSha256 =
@@ -45,6 +50,7 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
   double _progress = 0;
   int _receivedBytes = 0;
   int? _totalBytes;
+  int _sourceAttempt = 1;
   int _currentPage = 1;
   String? _error;
   CancelToken? _cancelToken;
@@ -138,6 +144,37 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
     await preferences.setInt(_lastPageKey, page);
   }
 
+  Future<void> _verifyDownloadedMushaf(File file) async {
+    final int actualSize = await file.length();
+    if (actualSize != _expectedBytes) {
+      throw StateError(
+        'PDF size mismatch: expected $_expectedBytes bytes, got $actualSize.',
+      );
+    }
+
+    final List<int> header = await file.openRead(0, 5).fold<List<int>>(
+      <int>[],
+      (List<int> bytes, List<int> chunk) => bytes..addAll(chunk),
+    );
+    if (String.fromCharCodes(header) != '%PDF-') {
+      throw const FormatException('The downloaded file is not a PDF.');
+    }
+
+    final Digest digest = await sha256.bind(file.openRead()).first;
+    if (digest.toString() != _expectedSha256) {
+      throw StateError('The downloaded Mushaf failed its SHA-256 check.');
+    }
+
+    final PdfDocument verificationDocument = await PdfDocument.openFile(file.path);
+    final int actualPages = verificationDocument.pagesCount;
+    await verificationDocument.close();
+    if (actualPages != _pageCount) {
+      throw StateError(
+        'Expected $_pageCount PDF pages, found $actualPages.',
+      );
+    }
+  }
+
   Future<void> _downloadMushaf() async {
     if (_downloading) return;
 
@@ -146,6 +183,7 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
       _progress = 0;
       _receivedBytes = 0;
       _totalBytes = null;
+      _sourceAttempt = 1;
       _error = null;
     });
 
@@ -156,23 +194,17 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
     try {
       final File destination = await _targetFile();
       partialFile = File('${destination.path}.part');
-      if (await partialFile.exists()) {
-        await partialFile.delete();
-      }
 
       final Dio dio = Dio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 45),
-          // Treat a stalled response as a recoverable network error rather
-          // than leaving the user on "Connecting…" for half an hour.
+          // A stalled source is abandoned and the independent mirror is tried.
           receiveTimeout: const Duration(minutes: 2),
           followRedirects: true,
           maxRedirects: 8,
           headers: const <String, String>{
             'Accept': 'application/pdf',
-            // The verified PDF has a fixed byte length and SHA-256. Disable
-            // transparent compression so the downloaded bytes match that
-            // published identity on servers that otherwise gzip responses.
+            // Preserve the exact bytes used by the pinned SHA-256.
             'Accept-Encoding': 'identity',
             'Cache-Control': 'no-cache',
             'User-Agent': 'Rafeeqak-Android/1.2.2',
@@ -180,57 +212,59 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
         ),
       );
 
-      await dio.download(
-        _pdfUrl,
-        partialFile.path,
-        cancelToken: cancelToken,
-        deleteOnError: true,
-        onReceiveProgress: (int received, int total) {
-          if (!mounted) return;
+      for (int sourceIndex = 0; sourceIndex < _pdfUrls.length; sourceIndex++) {
+        if (await partialFile.exists()) {
+          await partialFile.delete();
+        }
+        if (mounted) {
           setState(() {
-            _receivedBytes = received;
-            // Some file hosts use chunked transfer and omit Content-Length.
-            // This Mushaf's expected byte count is independently pinned below,
-            // so use it as the progress denominator instead of showing
-            // "Connecting…" for the entire download.
-            _totalBytes = total > 0 ? total : _expectedBytes;
-            _progress = mushafDownloadProgress(
-              receivedBytes: received,
-              reportedTotalBytes: total,
-              expectedBytes: _expectedBytes,
-            );
+            _sourceAttempt = sourceIndex + 1;
+            _receivedBytes = 0;
+            _totalBytes = null;
+            _progress = 0;
           });
-        },
-      );
+        }
 
-      final int actualSize = await partialFile.length();
-      if (actualSize != _expectedBytes) {
-        throw StateError(
-          'PDF size mismatch: expected $_expectedBytes bytes, got $actualSize.',
-        );
-      }
+        try {
+          await dio.download(
+            _pdfUrls[sourceIndex],
+            partialFile.path,
+            cancelToken: cancelToken,
+            deleteOnError: true,
+            onReceiveProgress: (int received, int total) {
+              if (!mounted) return;
+              setState(() {
+                _receivedBytes = received;
+                // Some hosts omit Content-Length. The pinned file size gives
+                // a real progress denominator for chunked transfer responses.
+                _totalBytes = total > 0 ? total : _expectedBytes;
+                _progress = mushafDownloadProgress(
+                  receivedBytes: received,
+                  reportedTotalBytes: total,
+                  expectedBytes: _expectedBytes,
+                );
+              });
+            },
+          );
 
-      final List<int> header = await partialFile.openRead(0, 5).fold<List<int>>(
-        <int>[],
-        (List<int> bytes, List<int> chunk) => bytes..addAll(chunk),
-      );
-      if (String.fromCharCodes(header) != '%PDF-') {
-        throw const FormatException('The downloaded file is not a PDF.');
-      }
-
-      final Digest digest = await sha256.bind(partialFile.openRead()).first;
-      if (digest.toString() != _expectedSha256) {
-        throw StateError('The downloaded Mushaf failed its SHA-256 check.');
-      }
-
-      final PdfDocument verificationDocument =
-          await PdfDocument.openFile(partialFile.path);
-      final int actualPages = verificationDocument.pagesCount;
-      await verificationDocument.close();
-      if (actualPages != _pageCount) {
-        throw StateError(
-          'Expected $_pageCount PDF pages, found $actualPages.',
-        );
+          // Never accept the mirror on appearance or size alone. The same
+          // PDF header, byte length, SHA-256 and page count are required.
+          await _verifyDownloadedMushaf(partialFile);
+          break;
+        } catch (error, stackTrace) {
+          if (error is DioException && CancelToken.isCancel(error)) {
+            Error.throwWithStackTrace(error, stackTrace);
+          }
+          debugPrint(
+            'Warsh Mushaf source ${sourceIndex + 1}/${_pdfUrls.length} '
+            'failed verification/download: $error',
+          );
+          if (sourceIndex == _pdfUrls.length - 1) {
+            Error.throwWithStackTrace(error, stackTrace);
+          }
+          // The next iteration deletes this source's partial file and retries
+          // from byte zero against the independent host.
+        }
       }
 
       if (await destination.exists()) {
@@ -246,29 +280,28 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
       );
       if (CancelToken.isCancel(error)) {
         _error = _arabic ? 'تم إلغاء التنزيل.' : 'Download cancelled.';
-      } else if (error.type == DioExceptionType.receiveTimeout) {
+      } else if (error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.connectionTimeout) {
         _error = _arabic
-            ? 'توقف مصدر المصحف عن إرسال البيانات. تحقق من الاتصال ثم أعد المحاولة.'
-            : 'The Mushaf source stopped sending data. Check the connection and retry.';
+            ? 'تعذّر الاتصال بمصادر المصحف. تحقق من الإنترنت ثم أعد المحاولة.'
+            : 'Could not connect to the Mushaf sources. Check your internet and retry.';
       } else {
         _error = _arabic
-            ? 'تعذّر تنزيل المصحف. تحقق من الإنترنت ثم أعد المحاولة.'
-            : 'The download failed. Check your internet connection and retry.';
+            ? 'تعذّر تنزيل المصحف من المصدرين. تحقق من الإنترنت ثم أعد المحاولة.'
+            : 'The Mushaf could not be downloaded from either source. Check the connection and retry.';
       }
     } catch (error, stackTrace) {
       debugPrint('Warsh Mushaf download/verification failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       _error = _arabic
-          ? 'تعذّر التحقق من ملف المصحف. لم تُحفظ نسخة غير مكتملة.'
-          : 'The Mushaf could not be verified. An incomplete copy was not saved.';
+          ? 'تعذّر التحقق من ملف المصحف من المصدرين. لم تُحفظ نسخة غير مكتملة.'
+          : 'Neither source returned the verified Mushaf. No incomplete copy was saved.';
     } finally {
       try {
         if (partialFile != null && await partialFile.exists()) {
           await partialFile.delete();
         }
       } catch (cleanupError) {
-        // A cleanup failure must not leave the page permanently in its
-        // downloading state. The next attempt removes the stale .part file.
         debugPrint('Could not remove partial Warsh Mushaf file: $cleanupError');
       }
       _cancelToken = null;
@@ -391,7 +424,13 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
                     const SizedBox(height: 12),
                     Text(
                       !receivedData
-                          ? (_arabic ? 'جارٍ الاتصال بالمصدر...' : 'Connecting to source...')
+                          ? (_arabic
+                              ? (_sourceAttempt == 1
+                                  ? 'جارٍ الاتصال بمصدر المصحف الأول...'
+                                  : 'تعذّر المصدر الأول؛ جارٍ تجربة المصدر الاحتياطي...')
+                              : (_sourceAttempt == 1
+                                  ? 'Connecting to primary source...'
+                                  : 'Primary source unavailable; trying backup...'))
                           : (_arabic
                               ? 'جارٍ تنزيل المصحف · ${downloadedMiB.toStringAsFixed(1)} / ${totalMiB.toStringAsFixed(1)} ميغابايت · $progressPercent٪'
                               : 'Downloading Mushaf · ${downloadedMiB.toStringAsFixed(1)} / ${totalMiB.toStringAsFixed(1)} MiB · $progressPercent%'),
