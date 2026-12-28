@@ -309,7 +309,9 @@ object AdhanNotification {
                     setWhen(countdownTo)
                     setShowWhen(true)
                     setUsesChronometer(true)
-                    setChronometerCountDown(true)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        setChronometerCountDown(true)
+                    }
                 }
             }
             .build()
