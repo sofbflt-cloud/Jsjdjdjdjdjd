@@ -8,6 +8,21 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdfx/pdfx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Progress for the known, integrity-pinned Warsh PDF.
+///
+/// Some HTTP file hosts use chunked transfer and report no Content-Length.
+/// When that happens the expected file size is the reliable denominator.
+double mushafDownloadProgress({
+  required int receivedBytes,
+  required int reportedTotalBytes,
+  required int expectedBytes,
+}) {
+  final int totalBytes =
+      reportedTotalBytes > 0 ? reportedTotalBytes : expectedBytes;
+  if (totalBytes <= 0 || receivedBytes <= 0) return 0;
+  return (receivedBytes / totalBytes).clamp(0.0, 1.0);
+}
+
 /// The complete Madinah Mushaf, Warsh narration, kept in private app storage.
 class QuranPdfReaderScreen extends StatefulWidget {
   const QuranPdfReaderScreen({super.key});
@@ -148,7 +163,9 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
       final Dio dio = Dio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 45),
-          receiveTimeout: const Duration(minutes: 35),
+          // Treat a stalled response as a recoverable network error rather
+          // than leaving the user on "Connecting…" for half an hour.
+          receiveTimeout: const Duration(minutes: 2),
           followRedirects: true,
           maxRedirects: 8,
           headers: const <String, String>{
@@ -177,7 +194,11 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
             // so use it as the progress denominator instead of showing
             // "Connecting…" for the entire download.
             _totalBytes = total > 0 ? total : _expectedBytes;
-            _progress = (received / _totalBytes!).clamp(0.0, 1.0);
+            _progress = mushafDownloadProgress(
+              receivedBytes: received,
+              reportedTotalBytes: total,
+              expectedBytes: _expectedBytes,
+            );
           });
         },
       );
@@ -219,8 +240,16 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
       partialFile = null;
       await _openReader(savedFile.path);
     } on DioException catch (error) {
+      debugPrint(
+        'Warsh Mushaf network error: ${error.type}; '
+        'HTTP ${error.response?.statusCode ?? 'n/a'}; ${error.message}',
+      );
       if (CancelToken.isCancel(error)) {
         _error = _arabic ? 'تم إلغاء التنزيل.' : 'Download cancelled.';
+      } else if (error.type == DioExceptionType.receiveTimeout) {
+        _error = _arabic
+            ? 'توقف مصدر المصحف عن إرسال البيانات. تحقق من الاتصال ثم أعد المحاولة.'
+            : 'The Mushaf source stopped sending data. Check the connection and retry.';
       } else {
         _error = _arabic
             ? 'تعذّر تنزيل المصحف. تحقق من الإنترنت ثم أعد المحاولة.'
