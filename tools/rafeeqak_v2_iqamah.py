@@ -406,6 +406,14 @@ if "package:url_launcher/url_launcher.dart" not in dashboard:
         "import 'package:url_launcher/url_launcher.dart';",
         "compact Iqamah source-credit link import",
     )
+if "final AppSettings settings = ref.watch(settingsProvider);" not in dashboard:
+    dashboard = replace_once(
+        dashboard,
+        "    final AppUiSettings ui = ref.watch(appSettingsProvider);",
+        "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
+        "    final AppSettings settings = ref.watch(settingsProvider);",
+        "read prayer source for dashboard attribution",
+    )
 if "Prayer times by Iqamah" not in dashboard:
     dashboard = replace_once(
         dashboard,
