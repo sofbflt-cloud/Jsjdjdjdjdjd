@@ -34,21 +34,21 @@ def once(value: str, old: str, new: str, label: str) -> str:
 version = read("pubspec.yaml")
 version, count = re.subn(
     r"(?m)^version:\s*1\.2\.0\+(\d+)\s*$",
-    lambda match: "version: 1.2.1+" + (
+    lambda match: "version: 1.2.2+" + (
         re.sub(r"\D", "", os.environ.get("GITHUB_RUN_NUMBER", "")) or match.group(1)
     ),
     version,
     count=1,
 )
 if count != 1:
-    raise SystemExit("Could not bump Rafeeqak to 1.2.1")
+    raise SystemExit("Could not bump Rafeeqak to 1.2.2")
 write("pubspec.yaml", version)
 
 constants = read("lib/core/constants/app_constants.dart")
 constants = once(
     constants,
     "static const String appVersion = '1.2.0';",
-    "static const String appVersion = '1.2.1';",
+    "static const String appVersion = '1.2.2';",
     "Dart app version",
 )
 write("lib/core/constants/app_constants.dart", constants)
