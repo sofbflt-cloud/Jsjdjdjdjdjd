@@ -341,10 +341,14 @@ write(planner_path, planner)
 # Keep the authority/local source selector, but do not expose an outbound Iqamah link.
 settings_path = "lib/features/settings/presentation/screens/settings_screen.dart"
 settings_screen = read(settings_path)
-settings_screen = settings_screen.replace(
-    "import 'package:url_launcher/url_launcher.dart';\n",
-    "",
-)
+if "package:url_launcher/url_launcher.dart" not in settings_screen:
+    settings_screen = replace_once(
+        settings_screen,
+        "import 'package:flutter_riverpod/flutter_riverpod.dart';",
+        "import 'package:flutter_riverpod/flutter_riverpod.dart';\n"
+        "import 'package:url_launcher/url_launcher.dart';",
+        "settings source attribution link import",
+    )
 settings_screen = replace_once(
     settings_screen,
     """            children: <Widget>[
@@ -392,8 +396,45 @@ settings_screen = replace_once(
                 leading: const Icon(Icons.schedule_outlined),""",
     "retain the authority/local prayer source selector without an external link",
 )
-if "Prayer times by Iqamah" in settings_screen or "https://iqamah.org" in settings_screen:
-    raise SystemExit("Unexpected Iqamah outbound link remains in settings")
+if "Prayer times by Iqamah" not in settings_screen:
+    settings_screen = replace_once(
+        settings_screen,
+        """              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.schedule_outlined),""",
+        """              ),
+              if (settings.prayerTimesSource == 'authority')
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 16, top: 2),
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.outline,
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                        minimumSize: const Size(0, 24),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () => launchUrl(
+                        Uri.parse('https://iqamah.org'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      child: Text(
+                        'Prayer times by Iqamah',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
+                      ),
+                    ),
+                  ),
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.schedule_outlined),""",
+        "put quiet Iqamah source attribution inside Settings",
+    )
+if "Prayer times by Iqamah" not in settings_screen or "https://iqamah.org" not in settings_screen:
+    raise SystemExit("Required Settings attribution link is missing")
 write(settings_path, settings_screen)
 
 dashboard_path = "lib/features/prayer_engine/presentation/screens/dashboard_screen.dart"
@@ -416,19 +457,10 @@ if "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n    final AppS
         "    final AsyncValue<PrayerTimesEntity> today =",
         "read prayer source in the outer dashboard build method",
     )
-if "Prayer times by Iqamah" not in dashboard:
+if "Prayer times by Iqamah" in dashboard:
     dashboard = replace_once(
         dashboard,
-        """      body: Column(
-        children: <Widget>[
-          const SilentNowBanner(),
-          Expanded(child: body),
-        ],
-      ),""",
-        """      body: Column(
-        children: <Widget>[
-          const SilentNowBanner(),
-          Expanded(child: body),
+        """          Expanded(child: body),
           if (settings.prayerTimesSource == 'authority')
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -449,11 +481,15 @@ if "Prayer times by Iqamah" not in dashboard:
                   ),
                 ),
               ),
-            ),
-        ],
-      ),""",
-        "replace prominent dashboard link with quiet source credit",
+            ),""",
+        """          Expanded(child: body),""",
+        "move Iqamah attribution off the dashboard",
     )
+if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
+    raise SystemExit("Iqamah attribution must not appear on the dashboard")
+dashboard = dashboard.replace("import 'package:url_launcher/url_launcher.dart';\n", "")
+dashboard = dashboard.replace("    final AppSettings settings = ref.watch(settingsProvider);\n", "", 1)
+write(dashboard_path, dashboard)
 if "Prayer times by Iqamah" not in dashboard or "https://iqamah.org" not in dashboard:
     raise SystemExit("Required Iqamah attribution link is missing from dashboard")
 if "Icons.public_outlined" in dashboard:
@@ -480,14 +516,14 @@ about = replace_once(
 )
 write(about_path, about)
 
-if "https://iqamah.org" in settings_screen or "Prayer times by Iqamah" in settings_screen:
-    raise SystemExit("The settings selector must not add a separate Iqamah link")
-if "Prayer times by Iqamah" not in dashboard or "https://iqamah.org" not in dashboard:
-    raise SystemExit("Required dashboard source attribution link is missing")
+if "Prayer times by Iqamah" not in settings_screen or "https://iqamah.org" not in settings_screen:
+    raise SystemExit("Required Settings source attribution link is missing")
+if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
+    raise SystemExit("Iqamah source link must not appear on the dashboard")
 if "Icons.public_outlined" in dashboard:
     raise SystemExit("Prominent Iqamah globe icon must not remain")
 if "const SizedBox(height: 28)" not in about or "https://t.me/mouhamed_ma" not in about:
     raise SystemExit("About screen spacing/support contact verification failed")
 
-print("Iqamah source retained with quiet linked attribution; About cards separated.")
+print("Iqamah source retained; compact linked attribution moved to Settings; About cards separated.")
 
