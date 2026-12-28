@@ -266,6 +266,7 @@ def launch_app() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--previous-apk", type=Path)
     parser.add_argument("--current-apk", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("emulator-smoke"))
     args = parser.parse_args()
@@ -274,6 +275,10 @@ def main() -> int:
 
     if not args.current_apk.is_file() or args.current_apk.stat().st_size < 10_000:
         raise RuntimeError(f"APK is missing or unexpectedly small: {args.current_apk}")
+    if args.previous_apk is not None and (
+        not args.previous_apk.is_file() or args.previous_apk.stat().st_size < 10_000
+    ):
+        raise RuntimeError(f"Previous APK is missing or unexpectedly small: {args.previous_apk}")
 
     args.output.mkdir(parents=True, exist_ok=True)
     report: dict[str, object] = {
@@ -286,14 +291,17 @@ def main() -> int:
     interactions: list[str] = report["interactions"]  # type: ignore[assignment]
     FAILURE_REPORT = report
 
-    # The release signer step has already verified this APK against the stable
-    # public sideload certificate. Install the candidate directly: installing
-    # a second 100 MB historical APK first makes the TCG-only emulator spend
-    # several minutes in dexopt without testing any additional customer flow.
-    # Package id and signing-certificate continuity are checked by the build
-    # verification step; this emulator pass focuses on actual app behavior.
-    install(args.current_apk)
-    report["checks"]["clean_install_candidate"] = True
+    # The build pipeline verifies the stable public signing certificate
+    # before the emulator step. When the previous public APK is supplied,
+    # install it first, then exercise a real in-place APK update with -r.
+    if args.previous_apk is not None:
+        install(args.previous_apk)
+        report["checks"]["previous_public_apk_installed"] = True
+        install(args.current_apk, replace=True)
+        report["checks"]["current_release_updated_over_previous"] = True
+    else:
+        install(args.current_apk)
+        report["checks"]["clean_install_candidate"] = True
     report["checks"]["stable_public_signing_identity_verified_by_build"] = True
 
     # Begin from empty app data. Disable network and device location before the
