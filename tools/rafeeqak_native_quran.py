@@ -52,44 +52,54 @@ index_methods = index_anchor + """
     return null;
   }
 """
-entities = replace_once(entities, index_anchor, index_methods, "Mushaf index navigation methods")
+if "firstRefOfJuz(int juz)" not in entities or "firstRefOfHizb(int hizb)" not in entities:
+    entities = replace_once(
+        entities,
+        index_anchor,
+        index_methods,
+        "Mushaf index navigation methods",
+    )
+elif "AyahRef? _firstRefWhere(" not in entities:
+    raise SystemExit("Existing Mushaf index methods are incomplete.")
 write(entities_path, entities)
 
 home_path = "lib/features/quran_tafseer/presentation/screens/quran_home_screen.dart"
 home = read(home_path)
-home = replace_once(
-    home,
-    "  Widget build(BuildContext context, WidgetRef ref) {\n"
-    "    final AppLocalizations l10n = context.l10n;\n",
-    "  Widget build(BuildContext context, WidgetRef ref) {\n"
-    "    final AppLocalizations l10n = context.l10n;\n"
-    "    final bool isArabic = Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';\n",
-    "Quran index language flag",
-)
-home = replace_once(
-    home,
-    """        actions: <Widget>[
-          IconButton(
-            tooltip: l10n.searchQuran,
-""",
-    """        actions: <Widget>[
-          IconButton(
-            tooltip: isArabic ? 'فهرس المصحف' : 'Mushaf index',
-            icon: const Icon(Icons.toc_rounded),
-            onPressed: () => _showMushafIndex(
-              context,
-              ref,
-              textAsync.valueOrNull,
-              index,
-              appearance,
-              isArabic,
-            ),
-          ),
-          IconButton(
-            tooltip: l10n.searchQuran,
-""",
-    "Quran home index action",
-)
+if "final bool isArabic =" not in home:
+    home = replace_once(
+        home,
+        "  Widget build(BuildContext context, WidgetRef ref) {\n"
+        "    final AppLocalizations l10n = context.l10n;\n",
+        "  Widget build(BuildContext context, WidgetRef ref) {\n"
+        "    final AppLocalizations l10n = context.l10n;\n"
+        "    final bool isArabic = Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';\n",
+        "Quran index language flag",
+    )
+if "onPressed: () => _showMushafIndex(" not in home:
+    home = replace_once(
+        home,
+        """        actions: <Widget>[
+              IconButton(
+                tooltip: l10n.searchQuran,
+    """,
+        """        actions: <Widget>[
+              IconButton(
+                tooltip: isArabic ? 'فهرس المصحف' : 'Mushaf index',
+                icon: const Icon(Icons.toc_rounded),
+                onPressed: () => _showMushafIndex(
+                  context,
+                  ref,
+                  textAsync.valueOrNull,
+                  index,
+                  appearance,
+                  isArabic,
+                ),
+              ),
+              IconButton(
+                tooltip: l10n.searchQuran,
+    """,
+        "Quran home index action",
+    )
 open_anchor = """  void _open(BuildContext context, WidgetRef ref, AyahRef aref) {
     ref.read(quranActionsProvider).saveLastRead(aref);
     Navigator.of(context).push(
@@ -137,7 +147,13 @@ open_replacement = open_anchor + """
     );
   }
 """
-home = replace_once(home, open_anchor, open_replacement, "Quran home index sheet entry point")
+if "Future<void> _showMushafIndex(" not in home:
+    home = replace_once(
+        home,
+        open_anchor,
+        open_replacement,
+        "Quran home index sheet entry point",
+    )
 if "class _MushafIndexSheet" not in home:
     home += r'''
 
