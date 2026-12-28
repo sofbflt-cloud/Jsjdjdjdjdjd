@@ -338,7 +338,7 @@ planner = replace_once(
 )
 write(planner_path, planner)
 
-# Keep the authority/local source selector, but do not expose an outbound Iqamah link.
+# Keep the authority/local source selector and place the required Iqamah credit quietly in Settings.
 settings_path = "lib/features/settings/presentation/screens/settings_screen.dart"
 settings_screen = read(settings_path)
 if "package:url_launcher/url_launcher.dart" not in settings_screen:
@@ -490,10 +490,12 @@ if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
 dashboard = dashboard.replace("import 'package:url_launcher/url_launcher.dart';\n", "")
 dashboard = dashboard.replace("    final AppSettings settings = ref.watch(settingsProvider);\n", "", 1)
 write(dashboard_path, dashboard)
-if "Prayer times by Iqamah" not in dashboard or "https://iqamah.org" not in dashboard:
-    raise SystemExit("Required Iqamah attribution link is missing from dashboard")
-if "Icons.public_outlined" in dashboard:
-    raise SystemExit("Prominent Iqamah globe button must not remain")
+if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
+    raise SystemExit("Iqamah attribution must remain outside the dashboard")
+if "package:url_launcher/url_launcher.dart" in dashboard:
+    raise SystemExit("Dashboard must not import an external link launcher for Iqamah")
+if "Prayer times by Iqamah" not in settings_screen or "https://iqamah.org" not in settings_screen:
+    raise SystemExit("Required Settings attribution link is missing")
 write(dashboard_path, dashboard)
 
 about_path = "lib/features/settings/presentation/screens/about_screen.dart"
