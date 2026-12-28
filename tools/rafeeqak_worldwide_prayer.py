@@ -498,6 +498,49 @@ source = replace_once(
 )
 write(path, source)
 
+# Keep the internal Quran index connected after the native-reader patch is applied.
+path = "lib/features/quran_tafseer/domain/entities/quran_entities.dart"
+source = read(path)
+if "AyahRef? _firstRefWhere(" in source:
+    source = source.replace("_firstRefWhere", "firstRefWhere")
+write(path, source)
+
+path = "lib/features/quran_tafseer/presentation/screens/quran_home_screen.dart"
+source = read(path)
+if "final bool isArabic =" not in source:
+    source = replace_once(
+        source,
+        "    final AppLocalizations l10n = context.l10n;\n",
+        "    final AppLocalizations l10n = context.l10n;\n"
+        "    final bool isArabic = Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';\n",
+        "Quran index locale flag",
+    )
+if "onPressed: () => _showMushafIndex(" not in source:
+    source = replace_once(
+        source,
+        "        actions: <Widget>[\n",
+        """        actions: <Widget>[
+          IconButton(
+            tooltip: isArabic ? 'فهرس المصحف' : 'Mushaf index',
+            icon: const Icon(Icons.toc_rounded),
+            onPressed: () => _showMushafIndex(
+              context,
+              ref,
+              textAsync.valueOrNull,
+              index,
+              appearance,
+              isArabic,
+            ),
+          ),
+""",
+        "Quran index toolbar action",
+    )
+if "Future<void> _showMushafIndex(" not in source:
+    raise SystemExit("The native Quran patch did not install the index sheet callback.")
+if "onPressed: () => _showMushafIndex(" not in source:
+    raise SystemExit("The Quran index sheet is not reachable from the visible toolbar.")
+write(path, source)
+
 # Do not display the default Cairo calculation before the location is resolved.
 path = "lib/features/prayer_engine/presentation/screens/dashboard_screen.dart"
 source = read(path)
