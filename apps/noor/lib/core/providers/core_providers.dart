@@ -135,54 +135,34 @@ class LocationUiState {
       );
 }
 
-/// Maps a detected country to its customary calculation authority.
+/// Maps a detected country to a calculation preset.
+///
+/// MWL is an explicit, editable fallback for countries without a dedicated
+/// preset. It does not claim that every local authority uses that method.
 String? calculationMethodForCountryCode(String? countryCode) {
-  switch (countryCode?.trim().toLowerCase()) {
-    case 'dz':
-      return 'algerian';
-    case 'eg':
-      return 'egyptian';
-    case 'sa':
-      return 'ummAlQura';
-    case 'ma':
-      return 'morocco';
-    case 'tn':
-      return 'tunisia';
-    case 'tr':
-      return 'turkiye';
-    case 'id':
-      return 'indonesian';
-    case 'fr':
-      return 'france';
-    case 'us':
-    case 'ca':
-      return 'northAmerica';
-    case 'pk':
-    case 'in':
-    case 'bd':
-    case 'af':
-      return 'karachi';
-    case 'sg':
-    case 'my':
-      return 'singapore';
-    case 'qa':
-      return 'qatar';
-    case 'kw':
-      return 'kuwait';
-    case 'ae':
-      return 'dubai';
-    case 'bh':
-    case 'om':
-      return 'gulfRegion';
-    case 'jo':
-      return 'jordan';
-    case 'ir':
-      return 'tehran';
-    case 'gb':
-      return 'moonsightingCommittee';
-    default:
-      return null;
-  }
+  final String? code = countryCode?.trim().toLowerCase();
+  if (code == null || code.isEmpty) return null;
+  return switch (code) {
+    'dz' => 'algerian',
+    'eg' => 'egyptian',
+    'sa' => 'ummAlQura',
+    'ma' => 'morocco',
+    'tn' => 'tunisia',
+    'tr' => 'turkiye',
+    'id' => 'indonesian',
+    'fr' => 'france',
+    'us' || 'ca' => 'northAmerica',
+    'pk' || 'in' || 'bd' || 'af' => 'karachi',
+    'sg' || 'my' => 'singapore',
+    'qa' => 'qatar',
+    'kw' => 'kuwait',
+    'ae' => 'dubai',
+    'bh' || 'om' => 'gulfRegion',
+    'jo' => 'jordan',
+    'ir' => 'tehran',
+    'gb' => 'moonsightingCommittee',
+    _ => 'muslimWorldLeague',
+  };
 }
 
 /// Drives "detect my location" and writes the outcome into the settings.
