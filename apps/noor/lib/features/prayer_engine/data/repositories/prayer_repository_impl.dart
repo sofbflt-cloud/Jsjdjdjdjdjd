@@ -115,6 +115,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
       madhab: AsrMadhab.fromKey(s.madhab),
       highLatitude: HighLatitude.fromKey(s.highLatitudeRule),
       adjustments: s.adjustments,
+      timeZoneId: s.timeZoneId,
       sourceKey: s.prayerTimesSource == 'authority' ? 'iqamah-authority' : 'calculated',
     );
   }
@@ -236,6 +237,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
         madhab: AsrMadhab.fromKey(s.madhab),
         highLatitude: HighLatitude.fromKey(s.highLatitudeRule),
         adjustments: s.adjustments,
+        timeZoneId: s.timeZoneId,
       ),
     );
 
