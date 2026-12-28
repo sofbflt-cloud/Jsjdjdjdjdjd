@@ -65,6 +65,29 @@ class LocationService {
   Future<bool> isServiceEnabled() async =>
       await _channel.invokeMethod<bool>('isServiceEnabled') ?? false;
 
+  /// Resolve the civil IANA timezone at a coordinate. The result is saved
+  /// with the selected location, so subsequent calculations work offline.
+  Future<String?> timeZoneForCoordinates(double latitude, double longitude) async {
+    try {
+      final Response<dynamic> response = await _dio.get<dynamic>(
+        'https://www.timeapi.io/api/Time/current/coordinate',
+        queryParameters: <String, dynamic>{
+          'latitude': latitude,
+          'longitude': longitude,
+        },
+      ).timeout(const Duration(seconds: 8));
+      final Object? data = response.data;
+      if (data is Map && data['timeZone'] is String) {
+        final String zone = (data['timeZone'] as String).trim();
+        if (zone.isNotEmpty && (zone == 'UTC' || zone.contains('/'))) {
+          return zone;
+        }
+      }
+    } catch (_) {
+      // Offline or timezone provider unavailable; caller may use device zone.
+    }
+    return null;
+  }
   Future<String?> currentTimeZoneId() async {
     try {
       return await _channel.invokeMethod<String>('timeZoneId');
@@ -188,7 +211,8 @@ class LocationService {
       latitude: fix.latitude,
       longitude: fix.longitude,
       accuracyMeters: fix.accuracyMeters,
-      timeZoneId: await currentTimeZoneId(),
+      timeZoneId: await timeZoneForCoordinates(fix.latitude, fix.longitude) ??
+          await currentTimeZoneId(),
       fromDevice: true,
     );
     return LocationOutcome(location: await withCityName(located));
