@@ -135,6 +135,9 @@ jobs:
           dart run flutter_launcher_icons
           dart run flutter_native_splash:create
 
+      - name: Apply reviewed handwritten Dart analyzer fixes
+        run: python3 tools/rafeeqak_analyzer_fixes.py apps/noor
+
       - name: Run static analysis
         working-directory: apps/noor
         shell: bash
