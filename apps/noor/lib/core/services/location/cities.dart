@@ -516,4 +516,28 @@ const List<CityPreset> kCityPresets = <CityPreset>[
       latitude: 34.8828,
       longitude: -1.3167,
       method: 'algerian'),
+  CityPreset(
+      nameAr: 'أوسلو',
+      nameEn: 'Oslo',
+      countryAr: 'النرويج',
+      countryEn: 'Norway',
+      latitude: 59.9139,
+      longitude: 10.7522,
+      method: 'muslimWorldLeague'),
+  CityPreset(
+      nameAr: 'ساو باولو',
+      nameEn: 'Sao Paulo',
+      countryAr: 'البرازيل',
+      countryEn: 'Brazil',
+      latitude: -23.5505,
+      longitude: -46.6333,
+      method: 'muslimWorldLeague'),
+  CityPreset(
+      nameAr: 'جوهانسبرغ',
+      nameEn: 'Johannesburg',
+      countryAr: 'جنوب أفريقيا',
+      countryEn: 'South Africa',
+      latitude: -26.2041,
+      longitude: 28.0473,
+      method: 'muslimWorldLeague'),
 ];
