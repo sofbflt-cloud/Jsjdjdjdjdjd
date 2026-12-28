@@ -59,7 +59,9 @@ home_path = "lib/features/quran_tafseer/presentation/screens/quran_home_screen.d
 home = read(home_path)
 home = replace_once(
     home,
+    "  Widget build(BuildContext context, WidgetRef ref) {\n"
     "    final AppLocalizations l10n = context.l10n;\n",
+    "  Widget build(BuildContext context, WidgetRef ref) {\n"
     "    final AppLocalizations l10n = context.l10n;\n"
     "    final bool isArabic = Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';\n",
     "Quran index language flag",
