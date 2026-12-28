@@ -2,7 +2,7 @@ name: awan
 description: "رفيقك — مواقيت الصلاة والقرآن والأذكار"
 publish_to: 'none'
 
-version: 1.2.2+159
+version: 1.2.2+160
 environment:
   sdk: ^3.5.3
 
@@ -22,6 +22,7 @@ dependencies:
   isar_flutter_libs: ^3.1.0+1
   shared_preferences: 2.3.2
   path_provider: ^2.1.5
+  pdfx: ^2.11.1
 
   # networking
   dio: ^5.11.1
@@ -132,9 +133,9 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "img/icon_legacy.png"
+  image_path: "img/quran_app_icon.jpg"
   adaptive_icon_background: "#000000"
-  adaptive_icon_foreground: "img/adaptive_foreground.png"
+  adaptive_icon_foreground: "img/quran_app_icon.jpg"
   remove_alpha_ios: true
   min_sdk_android: 23
 
