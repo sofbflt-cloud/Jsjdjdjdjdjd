@@ -77,6 +77,7 @@ object AdhanAlarm {
                 .put("body", raw["body"] as? String ?: "")
                 .put("countdown", (raw["countdown"] as? Number)?.toLong() ?: 0L)
                 .put("localOffset", TimeZone.getDefault().getOffset(at))
+                .put("timeZoneId", raw["timeZoneId"] as? String ?: "")
                 .put("channel", raw["channel"] as? String ?: AdhanNotification.FALLBACK_CHANNEL)
                 .put("payload", raw["payload"] as? String ?: "")
             try {
@@ -161,6 +162,7 @@ object AdhanAlarm {
                     "body" to entry.optString("body"),
                     "channel" to entry.optString("channel"),
                     "countdown" to entry.optLong("countdown"),
+                    "timeZoneId" to entry.optString("timeZoneId"),
                     "payload" to entry.optString("payload"),
                 )
             )
@@ -187,7 +189,9 @@ object AdhanAlarm {
                 TimeZone.getDefault().getOffset(previousAt),
             )
             val currentOffset = TimeZone.getDefault().getOffset(previousAt)
-            val adjustedAt = previousAt + (currentOffset - previousOffset).toLong()
+            val stableLocationZone = entry.optString("timeZoneId").isNotBlank()
+            val adjustedAt = if (stableLocationZone) previousAt else
+                previousAt + (currentOffset - previousOffset).toLong()
             if (adjustedAt <= now) continue
             items.add(
                 mapOf(
@@ -197,6 +201,7 @@ object AdhanAlarm {
                     "body" to entry.optString("body"),
                     "channel" to entry.optString("channel"),
                     "countdown" to entry.optLong("countdown"),
+                    "timeZoneId" to entry.optString("timeZoneId"),
                     "payload" to entry.optString("payload"),
                 ),
             )
