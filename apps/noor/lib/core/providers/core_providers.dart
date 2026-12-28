@@ -201,12 +201,15 @@ class LocationController extends StateNotifier<LocationUiState> {
   }
 
   Future<void> chooseCity(AppLocation location, {String? method}) async {
+    final String? locationTimeZone = location.timeZoneId ??
+        await _service.timeZoneForCoordinates(location.latitude, location.longitude) ??
+        await _service.currentTimeZoneId();
     await _settings.setLocation(
       latitude: location.latitude,
       longitude: location.longitude,
       cityAr: location.cityAr ?? '',
       cityEn: location.cityEn ?? '',
-      timeZoneId: location.timeZoneId,
+      timeZoneId: locationTimeZone,
       mode: 'manual',
     );
     if (method != null) await _settings.setCalculationMethod(method);
