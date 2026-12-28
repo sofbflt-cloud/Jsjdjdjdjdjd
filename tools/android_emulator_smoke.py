@@ -212,6 +212,60 @@ def wait_for(labels: str | list[str], timeout: float = 30) -> bool:
     return False
 
 
+def dismiss_prayer_commitment(report: list[str]) -> bool:
+    markers = [
+        "صليت في الوقت",
+        "صليت متأخرا",
+        "فاتتني الصلاة",
+        "I prayed on time",
+        "I prayed late",
+        "I missed the prayer",
+    ]
+    if not visible(markers):
+        return False
+    if not tap_labels(["صليت في الوقت", "صليت متأخراً", "I prayed on time"], timeout=10, report=report):
+        raise RuntimeError("The prayer commitment screen could not select a status.")
+    if not tap_labels(["تأكيد العهد", "Confirm"], timeout=10, report=report):
+        raise RuntimeError("The prayer commitment screen could not be confirmed.")
+    report.append("dismissed:prayer-commitment")
+    return True
+
+
+def wait_for_without_prayer_commitment(
+    labels: str | list[str], timeout: float, report: list[str]
+) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if dismiss_prayer_commitment(report):
+            continue
+        if visible(labels):
+            return True
+        time.sleep(1)
+    return False
+
+
+def tap_labels_without_prayer_commitment(
+    labels: str | list[str],
+    *,
+    timeout: float,
+    scroll: bool,
+    report: list[str],
+) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if dismiss_prayer_commitment(report):
+            continue
+        remaining = deadline - time.time()
+        if tap_labels(
+            labels,
+            timeout=min(2, remaining),
+            scroll=scroll,
+            report=report,
+        ):
+            return True
+    return False
+
+
 def back_to_dashboard(report: list[str]) -> None:
     # Bottom navigation remains visible even when the dashboard's scroll view
     # is positioned over the quick-action grid; the section heading may be off
@@ -409,7 +463,11 @@ def main() -> int:
             report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
             if not tap_labels(["لاحقًا", "Later"], timeout=12, scroll=False, report=interactions):
                 raise RuntimeError("The first-launch Mushaf prompt could not be dismissed with Later.")
-        if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
+        if not wait_for_without_prayer_commitment(
+            ["صلوات اليوم", "today prayers", "الفجر"],
+            timeout=45,
+            report=interactions,
+        ):
             raise RuntimeError("The upgraded release did not reopen the saved prayer dashboard.")
         if visible(["متابعة", "Continue"]):
             raise RuntimeError("The first-run setup appeared again after upgrading the existing installation.")
@@ -447,9 +505,20 @@ def main() -> int:
             report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
             if not tap_labels(["لاحقًا", "Later"], timeout=12, scroll=False, report=interactions):
                 raise RuntimeError("The first-launch Mushaf prompt could not be dismissed with Later.")
+        if not wait_for_without_prayer_commitment(
+            ["متابعة", "Continue"],
+            timeout=25,
+            report=interactions,
+        ):
+            raise RuntimeError("The first-run setup screen did not appear after the Mushaf prompt.")
         screenshot(args.output, "01-first-launch.png")
         report["checks"]["clean_first_launch"] = process_is_alive()
-        if not tap_labels(["متابعة", "Continue"], timeout=25, scroll=False, report=interactions):
+        if not tap_labels_without_prayer_commitment(
+            ["متابعة", "Continue"],
+            timeout=25,
+            scroll=False,
+            report=interactions,
+        ):
             raise RuntimeError("The first-run setup screen did not expose its Continue action.")
         report["checks"]["first_run_continue_tapped"] = True
         if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):

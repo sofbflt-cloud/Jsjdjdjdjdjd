@@ -52,6 +52,7 @@ class _AppShellState extends ConsumerState<AppShell>
   final PrayerConfirmationStore _confirmationStore = const PrayerConfirmationStore();
   Timer? _focusPollTimer;
   bool _focusVisible = false;
+  bool _startupReady = false;
 
   @override
   void initState() {
@@ -81,6 +82,7 @@ class _AppShellState extends ConsumerState<AppShell>
     await _topUpAdhanSchedule();
     await _armSilenceWindows();
     await _consumePendingPrayerPayload();
+    _startupReady = true;
     await _maybeShowLatestPrayer();
   }
 
@@ -232,7 +234,7 @@ class _AppShellState extends ConsumerState<AppShell>
   }
 
   Future<void> _maybeShowLatestPrayer() async {
-    if (!mounted || _focusVisible) return;
+    if (!mounted || _focusVisible || !_startupReady) return;
     final AppSettings settings = ref.read(settingsProvider);
     if (!settings.prayerFocusEnabled) return;
     final day = ref.read(dayPrayerTimesProvider(ref.read(todayProvider))).valueOrNull;

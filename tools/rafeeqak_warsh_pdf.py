@@ -83,12 +83,36 @@ replace_once(
 )
 replace_once(
     shell_path,
+    "  bool _focusVisible = false;\n",
+    "  bool _focusVisible = false;\n"
+    "  bool _startupReady = false;\n",
+    "defer prayer focus until startup prompts finish",
+)
+replace_once(
+    shell_path,
     "  Future<void> _startup() async {\n"
     "    await _requestFirstRunPermissions();\n",
     "  Future<void> _startup() async {\n"
     "    await _requestFirstRunPermissions();\n"
     "    await _maybePromptForWarshMushaf();\n",
     "first-launch prompt startup call",
+)
+replace_once(
+    shell_path,
+    "    await _consumePendingPrayerPayload();\n"
+    "    await _maybeShowLatestPrayer();\n",
+    "    await _consumePendingPrayerPayload();\n"
+    "    _startupReady = true;\n"
+    "    await _maybeShowLatestPrayer();\n",
+    "defer prayer focus until startup prompts finish",
+)
+replace_once(
+    shell_path,
+    "  Future<void> _maybeShowLatestPrayer() async {\n"
+    "    if (!mounted || _focusVisible) return;\n",
+    "  Future<void> _maybeShowLatestPrayer() async {\n"
+    "    if (!mounted || _focusVisible || !_startupReady) return;\n",
+    "prevent prayer focus from covering startup prompts",
 )
 
 prompt_method = r"""
