@@ -2,8 +2,8 @@
 """Offline, clean-install and upgrade smoke test for the Rafeeqak Android APK.
 
 Uses Android's accessibility tree to activate real app controls on an emulator.
-The test deliberately disables emulator networking after the previous APK has
-been downloaded by the workflow runner.
+The test performs the first-run Warsh Mushaf download, then disables emulator
+networking and verifies the complete PDF reopens from private app storage.
 """
 from __future__ import annotations
 
@@ -291,7 +291,7 @@ def main() -> int:
     args.output.mkdir(parents=True, exist_ok=True)
     report: dict[str, object] = {
         "package": PACKAGE,
-        "network_disabled_on_emulator": True,
+        "network_disabled_on_emulator": False,
         "checks": {},
         "interactions": [],
         "limitations": [],
@@ -311,8 +311,6 @@ def main() -> int:
         # first-run flow, and persist an actual Tasbih counter value.
         clear_app_data()
         grant_runtime_permissions()
-        adb("shell", "svc", "wifi", "disable", check=False)
-        adb("shell", "svc", "data", "disable", check=False)
         adb("shell", "cmd", "location", "set-location-enabled", "false", check=False)
         adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
         launch_app()
@@ -391,7 +389,7 @@ def main() -> int:
         if visible(["متابعة", "Continue"]):
             raise RuntimeError("The first-run setup appeared again after upgrading the existing installation.")
         report["checks"]["first_run_state_preserved_after_upgrade"] = True
-        report["checks"]["dashboard_opens_without_network"] = process_is_alive()
+        report["checks"]["dashboard_opens_after_initialization"] = process_is_alive()
         screenshot(args.output, "02-dashboard-after-in-place-upgrade.png")
 
         # Verify a real SharedPreferences-backed counter survived the upgrade:
@@ -415,8 +413,6 @@ def main() -> int:
         report["checks"]["clean_install_candidate"] = True
         clear_app_data()
         grant_runtime_permissions()
-        adb("shell", "svc", "wifi", "disable", check=False)
-        adb("shell", "svc", "data", "disable", check=False)
         adb("shell", "cmd", "location", "set-location-enabled", "false", check=False)
         adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
         launch_app()
@@ -429,39 +425,76 @@ def main() -> int:
         if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
             raise RuntimeError("The prayer dashboard did not appear after first-run setup.")
         screenshot(args.output, "02-dashboard-offline.png")
-        report["checks"]["dashboard_opens_without_network"] = process_is_alive()
+        report["checks"]["dashboard_opens_after_initialization"] = process_is_alive()
 
-    # Quran content is shipped with the app. Open the Quran card and Al-Fatihah
-    # from the real on-screen controls while the emulator has no data connection.
-    if not tap_labels(["القرآن الكريم", "Quran"], timeout=25, report=interactions):
-        raise RuntimeError("The Quran shortcut was not reachable from the dashboard.")
-    if not wait_for(["فهرس السور", "Surah index"], timeout=35):
-        raise RuntimeError("The Quran index did not load in offline mode.")
-    if not tap_labels(["الفاتحة"], timeout=20, report=interactions):
-        raise RuntimeError("The Al-Fatihah entry could not be activated.")
-    if not wait_for(["الجزء الأول", "الجزء  الأول", "الفاتحة"], timeout=30):
-        raise RuntimeError("The Mushaf reader did not open Al-Fatihah.")
-    screenshot(args.output, "03-quran-reader-offline.png")
-    report["checks"]["bundled_quran_opens_offline"] = True
+def wait_for_mushaf_download(report: dict[str, object], interactions: list[str]) -> None:
+    """Exercise the actual first-run Warsh download, not the retired bundled-text reader."""
+    prompt_title = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
+    download_now = ["تنزيل الآن", "Download now"]
+    download_button = ["تنزيل المصحف الآن", "Download Mushaf"]
+    page_markers = ["من 576", "of 576", "/ 576"]
 
-    # If Android exposes the verse text as an accessible tap target, exercise
-    # the ayah action too. The dedicated Flutter widget test asserts the tafsir
-    # panel and the empty-tafsir fallback independently.
-    if tap_labels(["بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", "بِسْمِ اللَّهِ"], timeout=8, scroll=False, report=interactions):
-        report["checks"]["ayah_accessibility_tap"] = True
-        if wait_for(["التفسير", "تفسير"], timeout=12):
-            screenshot(args.output, "04-tafsir-panel.png")
-            report["checks"]["tafsir_panel_opened_on_emulator"] = True
-        else:
-            report["checks"]["tafsir_panel_opened_on_emulator"] = False
-            report["limitations"].append("Emulator accessibility tree did not expose the tafsir panel label after the verse tap.")
-        adb("shell", "input", "keyevent", "4")
-        time.sleep(1)
-    else:
-        report["checks"]["ayah_accessibility_tap"] = False
-        report["limitations"].append("The Quran renderer did not expose its inline verse recognizer to Android UIAutomator; the Flutter widget test covers the tap-to-tafsir interaction.")
+    if not wait_for(prompt_title, timeout=45):
+        raise RuntimeError("The first-launch Warsh Mushaf download prompt was not shown.")
 
+    report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
+    if not tap_labels(download_now, timeout=20, scroll=False, report=interactions):
+        raise RuntimeError("The first-launch Mushaf prompt did not expose Download now.")
+
+    if not wait_for(download_button, timeout=45):
+        if not wait_for(page_markers, timeout=8):
+            raise RuntimeError("The PDF reader did not expose its download action after the first-launch prompt.")
+        report["checks"]["warsh_mushaf_already_available"] = True
+        return
+
+    if not tap_labels(download_button, timeout=20, scroll=False, report=interactions):
+        raise RuntimeError("The complete Warsh Mushaf download button could not be activated.")
+    report["checks"]["warsh_mushaf_download_started"] = True
+    screenshot(FAILURE_OUTPUT, "03-warsh-download-started.png")
+
+    deadline = time.time() + 37 * 60
+    last_capture = 0.0
+    while time.time() < deadline:
+        if wait_for(page_markers, timeout=2):
+            report["checks"]["warsh_mushaf_downloaded_and_opened"] = True
+            screenshot(FAILURE_OUTPUT, "04-warsh-mushaf-page-1.png")
+            return
+        if visible(["تعذّر تنزيل المصحف", "The download failed", "لم تُحفظ نسخة غير مكتملة", "could not be verified"]):
+            raise RuntimeError("The app reported a Warsh Mushaf download or integrity-validation error.")
+        if time.time() - last_capture > 90:
+            screenshot(FAILURE_OUTPUT, "03-warsh-download-progress.png")
+            last_capture = time.time()
+        time.sleep(3)
+
+    raise RuntimeError("The 576-page Warsh Mushaf did not finish downloading and opening within 37 minutes.")
+
+
+def verify_mushaf_offline(report: dict[str, object], interactions: list[str]) -> None:
+    """Disable networking, restart the app, and reopen the locally saved PDF."""
+    adb("shell", "svc", "wifi", "disable", check=False)
+    adb("shell", "svc", "data", "disable", check=False)
+    report["network_disabled_on_emulator"] = True
+    report["checks"]["network_disabled_after_download"] = True
+
+    adb("shell", "am", "force-stop", PACKAGE, check=False)
+    launch_app()
+    if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=75):
+        raise RuntimeError("The dashboard did not reopen after networking was disabled.")
+
+    if not tap_labels(["القرآن الكريم", "Quran"], timeout=30, report=interactions):
+        raise RuntimeError("The Quran shortcut was not reachable after the offline restart.")
+    if not wait_for(["من 576", "of 576", "/ 576"], timeout=45):
+        raise RuntimeError("The saved Warsh PDF did not reopen after the app restarted offline.")
+
+    screenshot(FAILURE_OUTPUT, "05-warsh-mushaf-offline-after-restart.png")
+    report["checks"]["warsh_mushaf_reopens_offline_after_restart"] = True
     back_to_dashboard(interactions)
+
+
+    # The Quran route is a one-time downloadable PDF, not a bundled text index.
+    wait_for_mushaf_download(report, interactions)
+    verify_mushaf_offline(report, interactions)
+
 
     # Exercise all eight dashboard quick actions one at a time. The individual
     # destinations may report offline/empty states; navigation must still work.
