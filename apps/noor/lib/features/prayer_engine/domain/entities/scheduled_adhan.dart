@@ -17,6 +17,7 @@ class ScheduledAdhan {
     this.playsSound = true,
     this.alertMode = AdhanAlertMode.tone,
     this.countdownTo,
+    this.timeZoneId,
   });
 
   final int id;
@@ -45,6 +46,9 @@ class ScheduledAdhan {
   /// For a pre-adhan reminder: the instant the system should count down to on the
   /// lock screen — the adhan itself, which is what the reader is waiting for.
   final DateTime? countdownTo;
+
+  /// Stable IANA zone used to calculate this instant; null uses device local time.
+  final String? timeZoneId;
 
   @override
   String toString() => 'ScheduledAdhan($id, $at, ${isReminder ? 'reminder' : 'adhan'})';
