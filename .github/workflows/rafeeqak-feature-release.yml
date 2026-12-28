@@ -65,7 +65,11 @@ jobs:
             SDKMANAGER="$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android-sdk}}/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)"
           fi
           test -n "$SDKMANAGER"
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
           "$SDKMANAGER" --install "platforms;android-37"
       - name: Run Flutter doctor diagnostics
         run: flutter doctor -v
