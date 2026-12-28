@@ -1,5 +1,7 @@
 import 'package:adhan_dart/adhan_dart.dart';
 
+import 'package:awan/core/utils/prayer_time_zone.dart';
+
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 
 /// Domain service: the offline prayer-time arithmetic.
@@ -33,7 +35,7 @@ class CalculatePrayerTimes {
     }
 
     // The calendar day our *entity* is keyed by (local midnight) …
-    final DateTime day = DateTime(date.year, date.month, date.day);
+    final DateTime day = PrayerTimeZone.date(date.year, date.month, date.day, spec.timeZoneId);
 
     // … but `adhan_dart` is handed the same calendar day as **UTC midnight**.
     //
@@ -57,15 +59,26 @@ class CalculatePrayerTimes {
       spec: spec,
       computedAt: DateTime.now(),
       times: <PrayerName, DateTime>{
-        PrayerName.fajr: result.fajr.toLocal(),
-        PrayerName.sunrise: result.sunrise.toLocal(),
-        PrayerName.dhuhr: result.dhuhr.toLocal(),
-        PrayerName.asr: result.asr.toLocal(),
-        PrayerName.maghrib: result.maghrib.toLocal(),
-        PrayerName.isha: result.isha.toLocal(),
+        PrayerName.fajr: PrayerTimeZone.fromInstant(result.fajr, spec.timeZoneId),
+        PrayerName.sunrise: PrayerTimeZone.fromInstant(result.sunrise, spec.timeZoneId),
+        PrayerName.dhuhr: PrayerTimeZone.fromInstant(result.dhuhr, spec.timeZoneId),
+        PrayerName.asr: PrayerTimeZone.fromInstant(result.asr, spec.timeZoneId),
+        PrayerName.maghrib: PrayerTimeZone.fromInstant(result.maghrib, spec.timeZoneId),
+        PrayerName.isha: PrayerTimeZone.fromInstant(result.isha, spec.timeZoneId),
       },
     );
   }
+
+  /// Wall-clock "now" in the selected prayer location.
+  DateTime nowFor(PrayerCalcSpec spec) => PrayerTimeZone.now(spec.timeZoneId);
+
+  /// Calendar date in the selected prayer location, not the handset timezone.
+  DateTime calendarDate(DateTime date, PrayerCalcSpec spec) =>
+      PrayerTimeZone.date(date.year, date.month, date.day, spec.timeZoneId);
+
+  /// Calendar arithmetic in the selected location, safe across DST changes.
+  DateTime calendarDateOffset(DateTime date, int days, PrayerCalcSpec spec) =>
+      PrayerTimeZone.date(date.year, date.month, date.day + days, spec.timeZoneId);
 
   /// A whole month, ~1ms per day; callers may still move it to an isolate.
   List<DayPrayerTimes> forMonth({
@@ -97,8 +110,8 @@ class CalculatePrayerTimes {
     );
     final SunnahTimes sunnah = SunnahTimes(raw, precision: true);
     return (
-      middle: sunnah.middleOfTheNight.toLocal(),
-      lastThird: sunnah.lastThirdOfTheNight.toLocal(),
+      middle: PrayerTimeZone.fromInstant(sunnah.middleOfTheNight, day.spec.timeZoneId),
+      lastThird: PrayerTimeZone.fromInstant(sunnah.lastThirdOfTheNight, day.spec.timeZoneId),
     );
   }
 }
