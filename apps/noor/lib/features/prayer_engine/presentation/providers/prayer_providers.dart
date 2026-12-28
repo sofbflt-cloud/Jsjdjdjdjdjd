@@ -156,6 +156,7 @@ final Provider<PrayerCalcSpec> prayerSpecProvider = Provider<PrayerCalcSpec>(
       madhab: AsrMadhab.fromKey(s.madhab),
       highLatitude: HighLatitude.fromKey(s.highLatitudeRule),
       adjustments: s.adjustments,
+      timeZoneId: s.timeZoneId,
     );
   },
 );
