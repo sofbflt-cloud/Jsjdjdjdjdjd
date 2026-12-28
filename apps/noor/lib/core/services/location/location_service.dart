@@ -65,6 +65,16 @@ class LocationService {
   Future<bool> isServiceEnabled() async =>
       await _channel.invokeMethod<bool>('isServiceEnabled') ?? false;
 
+  Future<String?> currentTimeZoneId() async {
+    try {
+      return await _channel.invokeMethod<String>('timeZoneId');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   Future<void> openLocationSettings() async {
     try {
       await _channel.invokeMethod<void>('openLocationSettings');
@@ -178,6 +188,7 @@ class LocationService {
       latitude: fix.latitude,
       longitude: fix.longitude,
       accuracyMeters: fix.accuracyMeters,
+      timeZoneId: await currentTimeZoneId(),
       fromDevice: true,
     );
     return LocationOutcome(location: await withCityName(located));
