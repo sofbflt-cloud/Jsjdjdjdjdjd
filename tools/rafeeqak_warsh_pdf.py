@@ -281,16 +281,30 @@ class QuranShortcutCard extends StatelessWidget {
 write(card_path, card_source)
 
 
-# 4) Prefer the exact MediaFire file supplied for this release, and fail early
-# if upstream removes the verified 576-page PDF reader.
-replace_once(
-    "lib/features/quran_tafseer/presentation/screens/quran_pdf_reader_screen.dart",
-    "  static const String _pdfUrl =\n      'https://www.islamdoc.com/Coran/WARSH__MADINAH.pdf';",
-    "  static const String _pdfUrl =\n      'https://www.mediafire.com/download/q6633wfx6omluxu';",
-    "use the user-provided MediaFire file",
-)
-reader = read("lib/features/quran_tafseer/presentation/screens/quran_pdf_reader_screen.dart")
-if "package:pdfx/pdfx.dart" not in reader or "_expectedBytes = 153106439" not in reader or "mediafire.com/download/q6633wfx6omluxu" not in reader:
-    raise SystemExit("The Warsh PDF reader is missing or no longer targets the verified 576-page PDF.")
+# 4) The PDF reader is product-owned code, not present in the pinned upstream
+# Awan repository. Restore it from this repository's maintained template on
+# every clean assembly instead of trying to patch a file that upstream lacks.
+reader_relative = "lib/features/quran_tafseer/presentation/screens/quran_pdf_reader_screen.dart"
+reader_template = Path(__file__).resolve().parent / "templates" / "quran_pdf_reader_screen.dart"
+if not reader_template.is_file():
+    raise SystemExit(f"Required Warsh PDF reader template is missing: {reader_template}")
 
-print("Warsh Mushaf integration applied: pdfx dependency, first-launch prompt, and direct PDF dashboard route.")
+reader = reader_template.read_text(encoding="utf-8")
+required_reader_contract = (
+    "package:pdfx/pdfx.dart",
+    "_expectedBytes = 153106439",
+    "_expectedSha256",
+    "_pageCount = 576",
+    "mediafire.com/download/q6633wfx6omluxu",
+    "islamdoc.com/Coran/WARSH__MADINAH.pdf",
+    "mushafDownloadProgress",
+)
+missing = [token for token in required_reader_contract if token not in reader]
+if missing:
+    raise SystemExit("Warsh PDF reader template is incomplete: " + ", ".join(missing))
+write(reader_relative, reader)
+
+print(
+    "Warsh Mushaf integration applied: pdfx dependency, maintained verified PDF "
+    "reader template, first-launch prompt, and direct PDF dashboard route."
+)
