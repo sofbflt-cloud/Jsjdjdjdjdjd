@@ -21,7 +21,6 @@ import 'package:awan/features/prayer_engine/presentation/screens/qibla_screen.da
 import 'package:awan/features/settings/presentation/screens/about_screen.dart';
 import 'package:awan/features/settings/presentation/screens/settings_screen.dart';
 import 'package:awan/features/tasbih/presentation/screens/tasbih_screen.dart';
-import 'package:awan/features/quran_tafseer/presentation/screens/quran_pdf_reader_screen.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
 /// The app frame: three destinations plus a drawer for the secondary screens.
@@ -77,55 +76,6 @@ class _AppShellState extends ConsumerState<AppShell>
     await _armSilenceWindows();
     await _consumePendingPrayerPayload();
     await _maybeShowLatestPrayer();
-    await _maybePromptMushafDownload();
-  }
-
-  /// Offer the full Warsh Mushaf once, after essential first-run permissions.
-  /// The user can defer it; the Quran shortcut remains available on the dashboard.
-  Future<void> _maybePromptMushafDownload() async {
-    const String promptKey = 'warsh_mushaf_first_prompt_seen_v1';
-    final preferences = ref.read(sharedPreferencesProvider);
-    if (preferences.getBool(promptKey) == true || !mounted || _focusVisible) {
-      return;
-    }
-
-    final bool arabic =
-        Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';
-    final bool? download = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        title: Text(
-          arabic ? 'تنزيل المصحف الكامل' : 'Download the complete Mushaf',
-        ),
-        content: Text(
-          arabic
-              ? 'مصحف المدينة برواية ورش عن نافع (576 صفحة، نحو 146 ميغابايت). يُنزّل مرة واحدة ويُحفظ على جهازك لتقرأه لاحقًا دون إنترنت.'
-              : 'The Madinah Mushaf in Warsh narration (576 pages, about 146 MB). Download it once and keep it on your device for offline reading.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(arabic ? 'لاحقًا' : 'Later'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            icon: const Icon(Icons.download_rounded),
-            label: Text(arabic ? 'تنزيل الآن' : 'Download now'),
-          ),
-        ],
-      ),
-    );
-
-    if (download == null) return;
-    await preferences.setBool(promptKey, true);
-    if (download && mounted) {
-      await Navigator.of(context, rootNavigator: true).push<void>(
-        MaterialPageRoute<void>(
-          builder: (BuildContext _) => const QuranPdfReaderScreen(),
-        ),
-      );
-    }
   }
 
   Future<void> _requestFirstRunPermissions() async {
