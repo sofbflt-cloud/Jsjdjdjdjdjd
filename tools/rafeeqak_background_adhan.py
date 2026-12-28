@@ -2,7 +2,7 @@
 """Apply the tested background-adhan Android implementation to clean assemblies.
 
 The release workflow starts from a pinned upstream source archive, not from the
-app directory committed on main. Keep these five product-owned files as
+app directory committed on main. Keep these six product-owned files as
 reviewable templates so the assembled APK retains the exact-alarm permission
 flow and the native alarm receiver when the upstream archive is refreshed.
 """
