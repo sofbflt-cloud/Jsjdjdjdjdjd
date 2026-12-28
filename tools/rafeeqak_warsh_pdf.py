@@ -285,8 +285,8 @@ write(card_path, card_source)
 # if upstream removes the verified 576-page PDF reader.
 replace_once(
     "lib/features/quran_tafseer/presentation/screens/quran_pdf_reader_screen.dart",
-    "  static const String _pdfUrl =\\n      'https://www.islamdoc.com/Coran/WARSH__MADINAH.pdf';",
-    "  static const String _pdfUrl =\\n      'https://www.mediafire.com/download/q6633wfx6omluxu';",
+    "  static const String _pdfUrl =\n      'https://www.islamdoc.com/Coran/WARSH__MADINAH.pdf';",
+    "  static const String _pdfUrl =\n      'https://www.mediafire.com/download/q6633wfx6omluxu';",
     "use the user-provided MediaFire file",
 )
 reader = read("lib/features/quran_tafseer/presentation/screens/quran_pdf_reader_screen.dart")
