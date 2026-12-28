@@ -294,12 +294,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 900
-          script: |
-            set -euo pipefail
-            python3 tools/android_emulator_smoke.py \
-              --previous-apk "release/RAFIQAK-Android-previous.apk" \
-              --current-apk "release/RAFIQAK-Android-x86_64.apk" \
-              --output "emulator-smoke"
+          script: python3 tools/android_emulator_smoke.py --previous-apk "release/RAFIQAK-Android-previous.apk" --current-apk "release/RAFIQAK-Android-x86_64.apk" --output "emulator-smoke"
 
       - name: Upload emulator screenshots, interactions and failure report
         if: always()
