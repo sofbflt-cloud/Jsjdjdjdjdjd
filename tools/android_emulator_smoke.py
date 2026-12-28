@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Offline, clean-install and upgrade smoke test for the Rafeeqak Android APK.
 
-Uses Android's accessibility tree to activate real app controls on an emulator.
-The test performs the first-run Warsh Mushaf download, then disables emulator
-networking and verifies the complete PDF reopens from private app storage.
+Uses Android's accessibility tree to activate the bundled Quran reader, surah /
+juz / hizb / page navigation, and verse tafsir. The same journey is repeated
+after networking is disabled and the app is restarted.
 """
 from __future__ import annotations
 
@@ -706,15 +706,12 @@ def main() -> int:
         # The current release asks once for the Warsh PDF on first launch.
         # Dismiss it here so the upgrade's data-retention checks can continue;
         # the Quran-specific section below opens the reader and downloads it.
-        mushaf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
+        legacy_pdf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
         if wait_for_without_prayer_commitment(
-            mushaf_prompt, timeout=45, report=interactions
+            legacy_pdf_prompt, timeout=6, report=interactions
         ):
-            report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
-            if not tap_labels_without_prayer_commitment(
-                ["لاحقًا", "Later"], timeout=20, scroll=False, report=interactions
-            ):
-                raise RuntimeError("The first-launch Mushaf prompt could not be dismissed with Later.")
+            raise RuntimeError("The retired PDF download prompt must not appear; Quran must open in-app.")
+        report["checks"]["legacy_pdf_prompt_absent"] = True
         if not wait_for_without_prayer_commitment(
             ["صلوات اليوم", "today prayers", "الفجر"],
             timeout=45,
@@ -752,15 +749,12 @@ def main() -> int:
         adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
         launch_app()
         time.sleep(8)
-        mushaf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
+        legacy_pdf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
         if wait_for_without_prayer_commitment(
-            mushaf_prompt, timeout=45, report=interactions
+            legacy_pdf_prompt, timeout=6, report=interactions
         ):
-            report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
-            if not tap_labels_without_prayer_commitment(
-                ["لاحقًا", "Later"], timeout=20, scroll=False, report=interactions
-            ):
-                raise RuntimeError("The first-launch Mushaf prompt could not be dismissed with Later.")
+            raise RuntimeError("The retired PDF download prompt must not appear; Quran must open in-app.")
+        report["checks"]["legacy_pdf_prompt_absent"] = True
         dashboard_markers = ["صلوات اليوم", "today prayers", "الفجر"]
         if wait_for_without_prayer_commitment(
             ["متابعة", "Continue"],
@@ -814,87 +808,94 @@ def main() -> int:
         report["checks"]["clean_first_launch"] = process_is_alive()
         report["checks"]["dashboard_opens_after_initialization"] = process_is_alive()
 
-    def wait_for_mushaf_download(report: dict[str, object], interactions: list[str]) -> None:
-        """Exercise the actual first-run Warsh download, not the retired bundled-text reader."""
-        prompt_title = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
-        download_now = ["تنزيل الآن", "Download now"]
-        download_button = ["تنزيل المصحف الآن", "Download Mushaf"]
-        page_markers = ["من 576", "of 576", "/ 576"]
+    def verify_internal_quran(report: dict[str, object], interactions: list[str]) -> None:
+        """Open the bundled Quran reader and verify navigation and in-app tafsir."""
+        if not tap_labels(["القرآن الكريم", "Quran"], timeout=30, report=interactions):
+            raise RuntimeError("The internal Quran entry point could not be opened.")
+        if not wait_for(["فهرس السور", "Surah index", "الفاتحة", "Al-Fatiha"], timeout=45):
+            raise RuntimeError("The bundled Quran surah index did not appear.")
+        report["checks"]["internal_quran_surah_index"] = True
+        screenshot(args.output, "03-quran-surah-index.png")
 
-        if wait_for_without_prayer_commitment(
-            prompt_title, timeout=8, report=interactions
-        ):
-            report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
-            if not tap_labels_without_prayer_commitment(
-                download_now, timeout=20, scroll=False, report=interactions
-            ):
-                raise RuntimeError("The first-launch Mushaf prompt did not expose Download now.")
-        else:
-            checks = report.get("checks", {})
-            if not isinstance(checks, dict) or not checks.get("first_launch_mushaf_download_prompt_shown"):
-                raise RuntimeError("The first-launch Warsh Mushaf download prompt was not shown.")
-            if not tap_labels(["القرآن الكريم", "Quran"], timeout=25, report=interactions):
-                raise RuntimeError("The Quran shortcut was not reachable after dismissing the first-launch prompt.")
+        if not tap_labels(["الفاتحة", "Al-Fatiha"], timeout=25, report=interactions):
+            raise RuntimeError("Surah Al-Fatiha could not be opened from the in-app index.")
+        if not wait_for(["الجزء", "الفاتحة", "Page 1", "صفحة ١"], timeout=35):
+            raise RuntimeError("The internal Mushaf page did not render.")
+        report["checks"]["internal_mushaf_page_opened"] = True
+        screenshot(args.output, "04-quran-internal-page.png")
 
-        if not wait_for(download_button, timeout=45):
-            if not wait_for(page_markers, timeout=8):
-                raise RuntimeError("The PDF reader did not expose its download action after the first-launch prompt.")
-            report["checks"]["warsh_mushaf_already_available"] = True
-            return
+        verse_labels = [
+            "الحمد لله رب العالمين",
+            "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ",
+            "إياك نعبد وإياك نستعين",
+            "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
+        ]
+        if not tap_labels(verse_labels, timeout=25, scroll=False, report=interactions):
+            raise RuntimeError("A Quran verse could not be selected to open its tafsir.")
+        if not wait_for(["التفسير", "التفسير الميسر", "Tafsir", "Al-Muyassar"], timeout=25):
+            raise RuntimeError("The offline in-app tafsir sheet did not open for the selected verse.")
+        report["checks"]["bundled_tafsir_opens_from_ayah"] = True
+        screenshot(args.output, "05-quran-tafsir-sheet.png")
 
-        if not tap_labels(download_button, timeout=20, scroll=False, report=interactions):
-            raise RuntimeError("The complete Warsh Mushaf download button could not be activated.")
-        report["checks"]["warsh_mushaf_download_started"] = True
-        screenshot(FAILURE_OUTPUT, "03-warsh-download-started.png")
+        # Close tafsir and the reader, returning to the app's Quran index.
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1)
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1.5)
+        if not tap_labels(["فهرس المصحف", "Mushaf index"], timeout=20, scroll=False, report=interactions):
+            raise RuntimeError("The Quran juz/hizb/page index action was not available.")
 
-        deadline = time.time() + 37 * 60
-        last_capture = 0.0
-        while time.time() < deadline:
-            if wait_for(page_markers, timeout=2):
-                report["checks"]["warsh_mushaf_downloaded_and_opened"] = True
-                screenshot(FAILURE_OUTPUT, "04-warsh-mushaf-page-1.png")
-                return
-            if visible(["تعذّر تنزيل المصحف", "The download failed", "لم تُحفظ نسخة غير مكتملة", "could not be verified"]):
-                raise RuntimeError("The app reported a Warsh Mushaf download or integrity-validation error.")
-            if time.time() - last_capture > 90:
-                screenshot(FAILURE_OUTPUT, "03-warsh-download-progress.png")
-                last_capture = time.time()
-            time.sleep(3)
+        if not wait_for(["الأجزاء", "Juz"], timeout=15):
+            raise RuntimeError("The Mushaf juz index tab did not appear.")
+        if not tap_labels(["الأحزاب", "Hizb"], timeout=15, scroll=False, report=interactions):
+            raise RuntimeError("The Mushaf hizb index tab could not be selected.")
+        if not wait_for(["الحزب ١", "Hizb 1"], timeout=15):
+            raise RuntimeError("The Mushaf hizb entries did not render.")
+        report["checks"]["mushaf_hizb_index"] = True
 
-        raise RuntimeError("The 576-page Warsh Mushaf did not finish downloading and opening within 37 minutes.")
+        if not tap_labels(["الصفحات", "Pages"], timeout=15, scroll=False, report=interactions):
+            raise RuntimeError("The Mushaf page index tab could not be selected.")
+        if not wait_for(["الصفحة ١", "Page 1"], timeout=15):
+            raise RuntimeError("The Mushaf page entries did not render.")
+        report["checks"]["mushaf_page_index"] = True
+
+        if not tap_labels(["الأجزاء", "Juz"], timeout=15, scroll=False, report=interactions):
+            raise RuntimeError("The Mushaf juz index tab could not be reselected.")
+        if not tap_labels(["الجزء ١", "Juz 1"], timeout=20, scroll=False, report=interactions):
+            raise RuntimeError("The first juz could not be opened from the Mushaf index.")
+        if not wait_for(["الجزء ١", "Page 1", "صفحة ١"], timeout=30):
+            raise RuntimeError("Selecting a juz did not navigate to the internal reader.")
+        report["checks"]["mushaf_juz_navigation"] = True
+        screenshot(args.output, "06-quran-juz-navigation.png")
+
+        # Leave the app at the dashboard for the remaining quick-action checks.
+        back_to_dashboard(interactions)
 
 
-    def verify_mushaf_offline(report: dict[str, object], interactions: list[str]) -> None:
-        """Disable networking, restart the app, and reopen the locally saved PDF."""
+    def verify_quran_offline(report: dict[str, object], interactions: list[str]) -> None:
+        """Restart without network and prove Quran text, index and tafsir are bundled."""
         adb("shell", "svc", "wifi", "disable", check=False)
         adb("shell", "svc", "data", "disable", check=False)
         report["network_disabled_on_emulator"] = True
-        report["checks"]["network_disabled_after_download"] = True
+        report["checks"]["network_disabled_for_quran_recheck"] = True
 
         adb("shell", "am", "force-stop", PACKAGE, check=False)
         launch_app()
         if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=75):
             raise RuntimeError("The dashboard did not reopen after networking was disabled.")
-
-        if not tap_labels(["القرآن الكريم", "Quran"], timeout=30, report=interactions):
-            raise RuntimeError("The Quran shortcut was not reachable after the offline restart.")
-        if not wait_for(["من 576", "of 576", "/ 576"], timeout=45):
-            raise RuntimeError("The saved Warsh PDF did not reopen after the app restarted offline.")
-
-        screenshot(FAILURE_OUTPUT, "05-warsh-mushaf-offline-after-restart.png")
-        report["checks"]["warsh_mushaf_reopens_offline_after_restart"] = True
-        back_to_dashboard(interactions)
+        verify_internal_quran(report, interactions)
+        report["checks"]["bundled_quran_reopens_offline_after_restart"] = True
 
 
-    # The Quran route is a one-time downloadable PDF, not a bundled text index.
-    wait_for_mushaf_download(report, interactions)
-    verify_mushaf_offline(report, interactions)
+    # The Quran must open from bundled text and index assets, not an external PDF.
+    verify_internal_quran(report, interactions)
+    verify_quran_offline(report, interactions)
 
 
     # Exercise all eight dashboard quick actions one at a time. The individual
     # destinations may report offline/empty states; navigation must still work.
     quick_actions = [
-        "المِعداد",
+        "المعداد",
         "القبلة",
         "السبحة",
         "رادار المساجد",

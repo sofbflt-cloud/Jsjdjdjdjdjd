@@ -2,7 +2,7 @@
 """Apply the tested background-adhan Android implementation to clean assemblies.
 
 The release workflow starts from a pinned upstream source archive, not from the
-app directory committed on main. Keep these five product-owned files as
+app directory committed on main. Keep these six product-owned files as
 reviewable templates so the assembled APK retains the exact-alarm permission
 flow and the native alarm receiver when the upstream archive is refreshed.
 """
@@ -35,7 +35,10 @@ FILES = {
     "AdhanAlarm.kt": (
         "android/app/src/main/kotlin/com/saip/awan/AdhanAlarm.kt",
         (
-            "setFullScreenIntent(open, isPrayerAdhan)",
+            "setFullScreenIntent(open, isPrayerAdhan && canUseFullScreen)",
+            "val isFullAdhan = channel.contains(\"s-adhan1\") || channel.contains(\"s-adhan2\")",
+            "AdhanPlaybackService.start(context, title, body, channel, countdown, payload)",
+            "rearmAfterTimeZoneChange",
             "fun schedule(context: Context, items: List<Map<String, Any?>>): Int",
             "setExactAndAllowWhileIdle",
         ),
@@ -53,8 +56,21 @@ FILES = {
         (
             "android.permission.SCHEDULE_EXACT_ALARM",
             "android.permission.USE_FULL_SCREEN_INTENT",
+            "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+            'android:name=".AdhanPlaybackService"',
             'android:showWhenLocked="true"',
             'android:turnScreenOn="true"',
+        ),
+    ),
+    "AdhanPlaybackService.kt": (
+        "android/app/src/main/kotlin/com/saip/awan/AdhanPlaybackService.kt",
+        (
+            "class AdhanPlaybackService",
+            "FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK",
+            "player.setDataSource(this, soundUri)",
+            "ACTION_STOP",
+            "R.raw.adhan_1",
+            "R.raw.adhan_2",
         ),
     ),
 }
@@ -89,6 +105,14 @@ def main() -> None:
         raise SystemExit("The native adhan broadcast action is missing.")
     if "AdhanAlarmReceiver" not in manifest or "AdhanBootReceiver" not in manifest:
         raise SystemExit("AndroidManifest is missing the adhan or boot receiver.")
+    playback_path = ROOT / "android/app/src/main/kotlin/com/saip/awan/AdhanPlaybackService.kt"
+    if ".AdhanPlaybackService" not in manifest or not playback_path.is_file():
+        raise SystemExit("The full-length foreground adhan playback service is missing.")
+    playback = playback_path.read_text(encoding="utf-8")
+    if "FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK" not in playback or "player.setDataSource" not in playback:
+        raise SystemExit("The adhan playback service is missing its foreground/audio contract.")
+    if "rearmAfterTimeZoneChange" not in native or "ACTION_MY_PACKAGE_REPLACED" not in native:
+        raise SystemExit("Adhan alarm recovery after timezone changes and app updates is missing.")
 
     print(
         "Background adhan integration applied: exact alarms, sound channels, "

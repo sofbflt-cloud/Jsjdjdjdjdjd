@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'package:awan/features/quran_tafseer/presentation/quran_appearance.dart';
@@ -132,13 +133,14 @@ InlineSpan ayahWithMedallion({
   required int ayah,
   required QuranAppearance appearance,
   required QuranPalette palette,
+  GestureRecognizer? recognizer,
   double sizeFactor = 1,
 }) {
   final double base = appearance.ayahSize * appearance.font.sizeFactor * sizeFactor;
   final double diameter = base * 0.92;
   return TextSpan(
     children: <InlineSpan>[
-      TextSpan(text: text),
+      TextSpan(text: text, recognizer: recognizer),
       WidgetSpan(
         alignment: PlaceholderAlignment.middle,
         child: Padding(

@@ -13,6 +13,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import java.util.TimeZone
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -75,6 +76,7 @@ object AdhanAlarm {
                 .put("title", raw["title"] as? String ?: "")
                 .put("body", raw["body"] as? String ?: "")
                 .put("countdown", (raw["countdown"] as? Number)?.toLong() ?: 0L)
+                .put("localOffset", TimeZone.getDefault().getOffset(at))
                 .put("channel", raw["channel"] as? String ?: AdhanNotification.FALLBACK_CHANNEL)
                 .put("payload", raw["payload"] as? String ?: "")
             try {
@@ -120,7 +122,7 @@ object AdhanAlarm {
 
     fun cancelFollowUpForPrayer(context: Context, adhanPayload: String) {
         val parts = adhanPayload.split(":")
-        if (parts.size < 2) return
+        if (parts.size < 3) return
         val datePrefix = parts[2].take(10)
         val prefix = "prayer-followup:" + parts[1] + ":" + datePrefix
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -161,6 +163,42 @@ object AdhanAlarm {
                     "countdown" to entry.optLong("countdown"),
                     "payload" to entry.optString("payload"),
                 )
+            )
+        }
+        schedule(context, items)
+    }
+
+    /**
+     * Keep the same local prayer-clock time when the device timezone changes.
+     * The offset for each planned occurrence is stored with the alarm. This
+     * avoids replaying old UTC instants after travelling to another timezone.
+     */
+    fun rearmAfterTimeZoneChange(context: Context) {
+        val plan = readPlan(context)
+        if (plan.length() == 0) return
+        val now = System.currentTimeMillis()
+        val items = ArrayList<Map<String, Any?>>(plan.length())
+        for (i in 0 until plan.length()) {
+            val entry = plan.optJSONObject(i) ?: continue
+            val previousAt = entry.optLong("at", 0L)
+            if (previousAt <= now) continue
+            val previousOffset = entry.optInt(
+                "localOffset",
+                TimeZone.getDefault().getOffset(previousAt),
+            )
+            val currentOffset = TimeZone.getDefault().getOffset(previousAt)
+            val adjustedAt = previousAt + (currentOffset - previousOffset).toLong()
+            if (adjustedAt <= now) continue
+            items.add(
+                mapOf(
+                    "id" to entry.optInt("id"),
+                    "at" to adjustedAt,
+                    "title" to entry.optString("title"),
+                    "body" to entry.optString("body"),
+                    "channel" to entry.optString("channel"),
+                    "countdown" to entry.optLong("countdown"),
+                    "payload" to entry.optString("payload"),
+                ),
             )
         }
         schedule(context, items)
@@ -228,15 +266,31 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             ?: AdhanNotification.FALLBACK_CHANNEL
         val countdown = intent.getLongExtra("countdown", 0L)
         val payload = intent.getStringExtra("payload") ?: ""
+        // Only the two complete adhan recordings use the media-playback
+        // service. Short tanbih tones and the phone's system alarm sound remain
+        // on their selected notification channels; quiet/vibrate never plays audio.
+        val isFullAdhan = channel.contains("s-adhan1") || channel.contains("s-adhan2")
+        if (payload.startsWith("prayer:") && isFullAdhan) {
+            AdhanPlaybackService.start(context, title, body, channel, countdown, payload)
+            return
+        }
         AdhanNotification.post(context, title, body, channel, countdown, payload)
     }
 }
 
-/** Re-arms the adhan alarms after a restart. */
+/** Restores alarms after boot, package replacement and Android permission changes. */
 class AdhanBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-        AdhanAlarm.rearmAfterBoot(context)
+        when (intent.action) {
+            Intent.ACTION_TIMEZONE_CHANGED -> AdhanAlarm.rearmAfterTimeZoneChange(context)
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> {
+                AdhanAlarm.rearmAfterBoot(context)
+            }
+            else -> return
+        }
     }
 }
 
@@ -280,7 +334,10 @@ object AdhanNotification {
         // Only the actual adhan may wake the lock screen. Quiet-mode and
         // delayed prayer-focus notifications remain ordinary notifications.
         val isPrayerAdhan = payload.startsWith("prayer:") &&
-            !channelId.contains(".quiet")
+            !channelId.contains(".quiet") &&
+            !channelId.contains(".vibrate")
+        val canUseFullScreen = Build.VERSION.SDK_INT < 34 ||
+            manager.canUseFullScreenIntent()
 
         // Notification channels exist only on Android 8+. Keep the receiver
         // compatible with the app's minSdk (23) as well.
@@ -332,7 +389,7 @@ object AdhanNotification {
             .setAutoCancel(!(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:")))
             .setOngoing(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:"))
             .setContentIntent(open)
-            .setFullScreenIntent(open, isPrayerAdhan)
+            .setFullScreenIntent(open, isPrayerAdhan && canUseFullScreen)
             .apply {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
                     setPriority(Notification.PRIORITY_MAX)
@@ -373,6 +430,25 @@ object AdhanNotification {
 
         // Normally Flutter creates these channels before planning alarms. This
         // native fallback recreates the requested clip if that call was delayed.
+        val vibrationOnly = channelId.contains(".vibrate")
+        val intentionallySilent = channelId.contains(".quiet") ||
+            channelId == "muslim.prayer-focus"
+        if (vibrationOnly || intentionallySilent) {
+            val channel = NotificationChannel(
+                channelId,
+                "تنبيه الصلاة",
+                if (vibrationOnly) NotificationManager.IMPORTANCE_HIGH
+                else NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "تنبيه صلاة هادئ دون تشغيل ملف الأذان"
+                setSound(null, null)
+                enableVibration(vibrationOnly)
+                if (vibrationOnly) vibrationPattern = longArrayOf(0L, 300L, 250L, 300L)
+            }
+            manager.createNotificationChannel(channel)
+            return channelId
+        }
+
         val rawName = when {
             channelId.contains("s-adhan2") -> "adhan_2"
             channelId.contains("s-tanbih1") -> "tanbih_1"
