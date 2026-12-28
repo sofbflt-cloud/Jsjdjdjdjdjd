@@ -473,9 +473,9 @@ ornament = read(ornament_path)
 if "import 'package:flutter/gestures.dart';" not in ornament:
     ornament = replace_once(
         ornament,
-        "import 'package:flutter/material.dart';\\n",
-        "import 'package:flutter/gestures.dart';\\n"
-        "import 'package:flutter/material.dart';\\n",
+        "import 'package:flutter/material.dart';\n",
+        "import 'package:flutter/gestures.dart';\n"
+        "import 'package:flutter/material.dart';\n",
         "Quran verse gesture recognizer import",
     )
 ornament = replace_once(
@@ -538,7 +538,7 @@ if "TextSpan(text: text, recognizer: recognizer)" not in ornament_check:
     raise SystemExit("The Quran verse tap recognizer is not attached to its Arabic text.")
 if "recognizer: recognizer" not in mushaf_check:
     raise SystemExit("The page reader is not passing its ayah tap recognizer to the text span.")
-if "TextSpan(\\n          recognizer: recognizer," in mushaf_check:
+if "TextSpan(\n          recognizer: recognizer," in mushaf_check:
     raise SystemExit("The ayah tap recognizer is still attached to an outer empty span.")
 
 for relative in (
