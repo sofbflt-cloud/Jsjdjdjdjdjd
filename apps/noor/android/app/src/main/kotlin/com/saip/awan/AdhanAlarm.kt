@@ -52,11 +52,12 @@ object AdhanAlarm {
         return live
     }
 
-    fun schedule(context: Context, items: List<Map<String, Any?>>) {
+    fun schedule(context: Context, items: List<Map<String, Any?>>): Int {
         val manager =
             context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val stored = JSONArray()
         val now = System.currentTimeMillis()
+        var armed = 0
 
         // A rebuilt plan may renumber the prayers; cancel what the previous
         // plan left armed so the phone cannot fire the same adhan twice.
@@ -75,10 +76,13 @@ object AdhanAlarm {
                 .put("countdown", (raw["countdown"] as? Number)?.toLong() ?: 0L)
                 .put("channel", raw["channel"] as? String ?: AdhanNotification.FALLBACK_CHANNEL)
                 .put("payload", raw["payload"] as? String ?: "")
-            stored.put(entry)
-
             try {
                 arm(manager, at, pendingIntent(context, id, entry))
+                // Persist only alarms the OS actually accepted. Otherwise the
+                // settings screen could report a full schedule even though a
+                // rejected PendingIntent would never reach the receiver.
+                stored.put(entry)
+                armed++
             } catch (error: Exception) {
                 Log.w(TAG, "could not arm $id: $error")
             }
@@ -88,7 +92,8 @@ object AdhanAlarm {
             .edit()
             .putString(KEY_PLAN, stored.toString())
             .apply()
-        Log.i(TAG, "armed ${stored.length()} adhan alarms")
+        Log.i(TAG, "armed ${stored.length()} of ${items.size} requested adhan alarms")
+        return armed
     }
 
     /** Cancels what this process scheduled; called whenever the plan is rebuilt. */
