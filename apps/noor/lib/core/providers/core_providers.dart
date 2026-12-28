@@ -189,6 +189,7 @@ class LocationController extends StateNotifier<LocationUiState> {
       longitude: located.longitude,
       cityAr: located.cityAr ?? '',
       cityEn: located.cityEn ?? '',
+      timeZoneId: located.timeZoneId,
       mode: 'auto',
     );
     final String? detectedMethod =
@@ -205,6 +206,7 @@ class LocationController extends StateNotifier<LocationUiState> {
       longitude: location.longitude,
       cityAr: location.cityAr ?? '',
       cityEn: location.cityEn ?? '',
+      timeZoneId: location.timeZoneId,
       mode: 'manual',
     );
     if (method != null) await _settings.setCalculationMethod(method);
