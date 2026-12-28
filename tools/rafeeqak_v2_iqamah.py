@@ -439,97 +439,38 @@ write(settings_path, settings_screen)
 
 dashboard_path = "lib/features/prayer_engine/presentation/screens/dashboard_screen.dart"
 dashboard = read(dashboard_path)
-if "package:url_launcher/url_launcher.dart" not in dashboard:
-    dashboard = replace_once(
-        dashboard,
-        "import 'package:flutter_riverpod/flutter_riverpod.dart';",
-        "import 'package:flutter_riverpod/flutter_riverpod.dart';\n"
-        "import 'package:url_launcher/url_launcher.dart';",
-        "compact dashboard source attribution import",
+
+# The source attribution belongs in Settings, not on the prayer dashboard.
+# Remove the former dashboard footer/import if an older upstream snapshot has it.
+dashboard = dashboard.replace(
+    "import 'package:url_launcher/url_launcher.dart';\\n",
+    "",
+)
+old_build_settings = (
+    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\\n"
+    "    final AppSettings settings = ref.watch(settingsProvider);\\n"
+    "    final AsyncValue<PrayerTimesEntity> today ="
+)
+new_build_settings = (
+    "    final AppUiSettings ui = ref.watch(appSettingsProvider);\\n"
+    "    final AsyncValue<PrayerTimesEntity> today ="
+)
+if old_build_settings in dashboard:
+    dashboard = dashboard.replace(old_build_settings, new_build_settings, 1)
+
+if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
+    credit_start = dashboard.find(
+        "          if (settings.prayerTimesSource == 'authority')\\n"
     )
-if "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n    final AppSettings settings = ref.watch(settingsProvider);\n    final AsyncValue<PrayerTimesEntity> today =" not in dashboard:
-    dashboard = replace_once(
-        dashboard,
-        "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
-        "    final AsyncValue<PrayerTimesEntity> today =",
-        "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n"
-        "    final AppSettings settings = ref.watch(settingsProvider);\n"
-        "    final AsyncValue<PrayerTimesEntity> today =",
-        "read prayer source in the outer dashboard build method",
-    )
-# Replace any older prominent Iqamah badge with a compact, quiet credit.
-if "Prayer times by Iqamah" in dashboard:
-    old_credit = """          Expanded(child: body),
-          if (settings.prayerTimesSource == 'authority')
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 2),
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.outline,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                    minimumSize: const Size(0, 24),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
-                  child: Text(
-                    'Prayer times by Iqamah',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
-                  ),
-                ),
-              ),
-            ),"""
-    if old_credit in dashboard:
-        dashboard = dashboard.replace(old_credit, "          Expanded(child: body),", 1)
-if "Prayer times by Iqamah" not in dashboard:
-    dashboard = replace_once(
-        dashboard,
-        """      body: Column(
-        children: <Widget>[
-          const SilentNowBanner(),
-          Expanded(child: body),
-        ],
-      ),""",
-        """      body: Column(
-        children: <Widget>[
-          const SilentNowBanner(),
-          Expanded(child: body),
-          if (settings.prayerTimesSource == 'authority')
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 1),
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.58),
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                    minimumSize: const Size(0, 18),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onPressed: () => launchUrl(
-                    Uri.parse('https://iqamah.org'),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                  child: Text(
-                    'Prayer times by Iqamah',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 9),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),""",
-        "show the required Iqamah credit as a tiny dashboard footnote",
-    )
-if "Prayer times by Iqamah" not in dashboard or "https://iqamah.org" not in dashboard:
-    raise SystemExit("Required dashboard Iqamah source credit is missing")
-if "Icons.public_outlined" in dashboard:
-    raise SystemExit("Prominent Iqamah globe button must not remain")
-if "Prayer times by Iqamah" not in settings_screen or "https://iqamah.org" not in settings_screen:
-    raise SystemExit("Required Settings attribution link is missing")
+    column_end = dashboard.find("        ],\\n      ),", credit_start)
+    if credit_start < 0 or column_end < 0:
+        raise SystemExit("Could not safely remove the obsolete dashboard source footer")
+    dashboard = dashboard[:credit_start] + dashboard[column_end:]
+
+if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
+    raise SystemExit("Iqamah source attribution must remain off the dashboard")
+if "launchUrl(" in dashboard:
+    raise SystemExit("Unexpected dashboard URL launcher remains after attribution removal")
 write(dashboard_path, dashboard)
 
 about_path = "lib/features/settings/presentation/screens/about_screen.dart"
