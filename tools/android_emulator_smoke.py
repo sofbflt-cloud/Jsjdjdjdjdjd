@@ -384,6 +384,14 @@ def main() -> int:
         adb("shell", "am", "force-stop", PACKAGE, check=False)
         launch_app()
         time.sleep(8)
+        # The current release asks once for the Warsh PDF on first launch.
+        # Dismiss it here so the upgrade's data-retention checks can continue;
+        # the Quran-specific section below opens the reader and downloads it.
+        mushaf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
+        if wait_for(mushaf_prompt, timeout=8):
+            report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
+            if not tap_labels(["لاحقًا", "Later"], timeout=12, scroll=False, report=interactions):
+                raise RuntimeError("The first-launch Mushaf prompt could not be dismissed with Later.")
         if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
             raise RuntimeError("The upgraded release did not reopen the saved prayer dashboard.")
         if visible(["متابعة", "Continue"]):
@@ -417,6 +425,11 @@ def main() -> int:
         adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
         launch_app()
         time.sleep(8)
+        mushaf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
+        if wait_for(mushaf_prompt, timeout=8):
+            report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
+            if not tap_labels(["لاحقًا", "Later"], timeout=12, scroll=False, report=interactions):
+                raise RuntimeError("The first-launch Mushaf prompt could not be dismissed with Later.")
         screenshot(args.output, "01-first-launch.png")
         report["checks"]["clean_first_launch"] = process_is_alive()
         if not tap_labels(["متابعة", "Continue"], timeout=25, scroll=False, report=interactions):
@@ -434,12 +447,16 @@ def main() -> int:
         download_button = ["تنزيل المصحف الآن", "Download Mushaf"]
         page_markers = ["من 576", "of 576", "/ 576"]
 
-        if not wait_for(prompt_title, timeout=45):
-            raise RuntimeError("The first-launch Warsh Mushaf download prompt was not shown.")
-
-        report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
-        if not tap_labels(download_now, timeout=20, scroll=False, report=interactions):
-            raise RuntimeError("The first-launch Mushaf prompt did not expose Download now.")
+        if wait_for(prompt_title, timeout=8):
+            report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
+            if not tap_labels(download_now, timeout=20, scroll=False, report=interactions):
+                raise RuntimeError("The first-launch Mushaf prompt did not expose Download now.")
+        else:
+            checks = report.get("checks", {})
+            if not isinstance(checks, dict) or not checks.get("first_launch_mushaf_download_prompt_shown"):
+                raise RuntimeError("The first-launch Warsh Mushaf download prompt was not shown.")
+            if not tap_labels(["القرآن الكريم", "Quran"], timeout=25, report=interactions):
+                raise RuntimeError("The Quran shortcut was not reachable after dismissing the first-launch prompt.")
 
         if not wait_for(download_button, timeout=45):
             if not wait_for(page_markers, timeout=8):
