@@ -421,7 +421,7 @@ jobs:
         run: python3 ../../tools/sign_android_apks.py
 
       - name: Install the previous public APK, update it, and launch the release on Android 14
-        timeout-minutes: 30
+        timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # The hosted Linux runner has no KVM device; explicitly permit TCG.
@@ -431,35 +431,10 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 1200
           disable-animations: true
-          script: |
-            set -euo pipefail
-            RUNNER_TMP="${RUNNER_TEMP:-/tmp}"
-            EVIDENCE="$RUNNER_TMP/rafeeqak-android-qa"
-            mkdir -p "$EVIDENCE"
-            adb wait-for-device
-            until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
-            PREVIOUS_APK="$RUNNER_TMP/RAFIQAK-Android-previous.apk"
-            curl -fL --retry 5 --retry-delay 2 "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.0-ci.96/RAFIQAK-Android-x86_64.apk" -o "$PREVIOUS_APK"
-            adb install "$PREVIOUS_APK" 2>&1 | tee "$EVIDENCE/previous-install.txt"
-            adb install -r apps/noor/build/app/outputs/flutter-apk/app-x86_64-release.apk 2>&1 | tee "$EVIDENCE/update-install.txt"
-            adb shell am force-stop com.saip.awan
-            adb shell monkey -p com.saip.awan -c android.intent.category.LAUNCHER 1 2>&1 | tee "$EVIDENCE/launch.txt"
-            sleep 12
-            PID="$(adb shell pidof com.saip.awan | tr -d '\r')"
-            test -n "$PID"
-            printf 'PID=%s\n' "$PID" | tee "$EVIDENCE/process.txt"
-            adb shell dumpsys activity activities > "$EVIDENCE/activities.txt"
-            adb logcat -d -t 2500 > "$EVIDENCE/logcat.txt"
-            if grep -E 'FATAL EXCEPTION|Process: com\.saip\.awan' "$EVIDENCE/logcat.txt"; then
-              echo "AndroidRuntime fatal exception detected after launch."
-              exit 1
-            fi
-            adb shell screencap -p /sdcard/rafeeqak-dashboard.png
-            adb pull /sdcard/rafeeqak-dashboard.png "$EVIDENCE/dashboard.png"
-            echo "Previous APK installed, release updated over it, and app process remained alive."
- 
+          script: bash apps/noor/tools/android_upgrade_smoke.sh
+
       - name: Upload Android emulator QA evidence
         if: always()
         uses: actions/upload-artifact@v4
