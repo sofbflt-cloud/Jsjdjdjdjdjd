@@ -11,7 +11,7 @@ android {
     // flutter_plugin_android_lifecycle are built against 35, and their merged
     // resources reference `android:attr/lStar`, which fails the release AAPT step
     // with "resource android:attr/lStar not found" when compiling against 34.
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
