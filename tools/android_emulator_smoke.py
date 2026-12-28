@@ -74,7 +74,8 @@ def grant_runtime_permissions() -> None:
 
 
 def dump_hierarchy(destination: Path) -> ET.Element:
-    remote = "/sdcard/rafeeqak-window.xml"
+    remote = "/data/local/tmp/rafeeqak-window.xml"
+    adb("shell", "mkdir", "-p", "/data/local/tmp", check=False, timeout=10)
     destination.parent.mkdir(parents=True, exist_ok=True)
     last_error = ""
     # UIAutomator can briefly return a null root while Android is settling after
@@ -324,12 +325,35 @@ def main() -> int:
         # system Wait action; never force-close the app under test.
         dashboard_markers = ["صلوات اليوم", "today prayers", "الفجر"]
         landing = None
-        landing_deadline = time.time() + 100
+        landing_deadline = time.time() + 240
         while time.time() < landing_deadline:
-            if visible(["Process system isn't responding", "isn't responding", "System UI isn't responding"]):
-                if tap_labels(["Wait", "انتظار"], timeout=6, scroll=False, report=interactions):
-                    time.sleep(5)
+            # TCG emulators can briefly stall Pixel Launcher while the app is
+            # starting. This is an Android system dialog, not an app crash.
+            if visible([
+                "Pixel Launcher isn't responding",
+                "Process system isn't responding",
+                "System UI isn't responding",
+                "isn't responding",
+            ]):
+                if tap_labels(["Wait", "انتظار"], timeout=12, scroll=False, report=interactions):
+                    time.sleep(6)
                     continue
+
+            # The prior public build can open its prayer-commitment surface on
+            # launch when the emulated clock falls after a prayer. Back returns
+            # to the dashboard without changing the user's stored prayer state.
+            if visible([
+                "صليت في الوقت",
+                "صليت متأخرا",
+                "فاتتني الصلاة",
+                "I prayed on time",
+                "I prayed late",
+                "I missed the prayer",
+            ]):
+                adb("shell", "input", "keyevent", "4", check=False)
+                time.sleep(3)
+                continue
+
             if visible(["متابعة", "Continue"]):
                 if not tap_labels(["متابعة", "Continue"], timeout=8, scroll=False, report=interactions):
                     time.sleep(2)
@@ -361,7 +385,7 @@ def main() -> int:
             except Exception as hierarchy_error:
                 report["previous_release_ui_capture_error"] = str(hierarchy_error)
             raise RuntimeError(
-                "The previous public release showed neither Continue nor the prayer dashboard within 100 seconds."
+                "The previous public release showed neither Continue nor the prayer dashboard within 240 seconds."
             )
 
         if not tap_labels("السبحة", timeout=22, report=interactions):
