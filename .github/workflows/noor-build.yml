@@ -475,13 +475,14 @@ jobs:
           else
             SIGNING_MODE="CI sideload key; not a Google Play upload signature"
           fi
+          APP_VERSION="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
           cat > BUILD-INFO.txt <<EOF
           Application: رفيقك
           Repository: sofbflt-cloud/Jsjdjdjdjdjd
           Source branch: main
           Source commit: ${GITHUB_SHA}
           Flutter channel: stable
-          Version: 1.2.1+${GITHUB_RUN_NUMBER}
+          Version: ${APP_VERSION}
           Signing: ${SIGNING_MODE}
           Signing certificate SHA-256: ${APK_SIGNING_CERT_SHA256}
           Signing compatibility: ${ANDROID_SIDELOAD_COMPATIBILITY}
@@ -502,10 +503,10 @@ jobs:
       - name: Publish GitHub Release packages
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: rafeeqak-v1.2.1-ci.${{ github.run_number }}
-          name: رفيقك Android build ${{ github.run_number }}
+          tag_name: rafeeqak-v1.2.2-ci.${{ github.run_number }}
+          name: رفيقك Android 1.2.2 · build ${{ github.run_number }}
           body: |
-            رفيقك Android release-mode build from the assembled source tree.
+            رفيقك Android 1.2.2 release-mode build from the assembled source tree.
             Review BUILD-INFO.txt and SHA256SUMS.txt before distribution.
             If no Android upload keystore secrets were configured, this build uses the persistent CI sideload key and is not a Google Play upload-signed release.
             ABI-specific APKs are provided for smaller downloads. Use ARM64 on most modern Android phones; use the universal APK if you are unsure.
