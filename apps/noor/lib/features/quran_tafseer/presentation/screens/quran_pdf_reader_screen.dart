@@ -28,6 +28,8 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
   bool _checkingLocal = true;
   bool _downloading = false;
   double _progress = 0;
+  int _receivedBytes = 0;
+  int? _totalBytes;
   int _currentPage = 1;
   String? _error;
   CancelToken? _cancelToken;
@@ -127,6 +129,8 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
     setState(() {
       _downloading = true;
       _progress = 0;
+      _receivedBytes = 0;
+      _totalBytes = null;
       _error = null;
     });
 
@@ -145,8 +149,15 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
         BaseOptions(
           connectTimeout: const Duration(seconds: 45),
           receiveTimeout: const Duration(minutes: 35),
+          followRedirects: true,
+          maxRedirects: 8,
           headers: const <String, String>{
             'Accept': 'application/pdf',
+            // The verified PDF has a fixed byte length and SHA-256. Disable
+            // transparent compression so the downloaded bytes match that
+            // published identity on servers that otherwise gzip responses.
+            'Accept-Encoding': 'identity',
+            'Cache-Control': 'no-cache',
             'User-Agent': 'Rafeeqak-Android/1.2.2',
           },
         ),
@@ -160,8 +171,13 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
         onReceiveProgress: (int received, int total) {
           if (!mounted) return;
           setState(() {
-            _progress =
-                total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
+            _receivedBytes = received;
+            // Some file hosts use chunked transfer and omit Content-Length.
+            // This Mushaf's expected byte count is independently pinned below,
+            // so use it as the progress denominator instead of showing
+            // "Connecting…" for the entire download.
+            _totalBytes = total > 0 ? total : _expectedBytes;
+            _progress = (received / _totalBytes!).clamp(0.0, 1.0);
           });
         },
       );
@@ -210,7 +226,9 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
             ? 'تعذّر تنزيل المصحف. تحقق من الإنترنت ثم أعد المحاولة.'
             : 'The download failed. Check your internet connection and retry.';
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Warsh Mushaf download/verification failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       _error = _arabic
           ? 'تعذّر التحقق من ملف المصحف. لم تُحفظ نسخة غير مكتملة.'
           : 'The Mushaf could not be verified. An incomplete copy was not saved.';
@@ -234,6 +252,10 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
     final ThemeData theme = Theme.of(context);
     final String title = _arabic ? 'القرآن الكريم' : 'The Holy Quran';
     final int progressPercent = (_progress * 100).round();
+    final bool receivedData = _receivedBytes > 0;
+    final double downloadedMiB = _receivedBytes / (1024 * 1024);
+    final double totalMiB =
+        (_totalBytes ?? _expectedBytes) / (1024 * 1024);
 
     if (_checkingLocal) {
       return Scaffold(
@@ -327,15 +349,17 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
                   const SizedBox(height: 24),
                   if (_downloading) ...<Widget>[
                     LinearProgressIndicator(
-                      value: _progress > 0 ? _progress : null,
+                      value: receivedData ? _progress : null,
                       minHeight: 7,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      _progress > 0
-                          ? '$progressPercent%'
-                          : (_arabic ? 'جارٍ الاتصال...' : 'Connecting...'),
+                      !receivedData
+                          ? (_arabic ? 'جارٍ الاتصال بالمصدر...' : 'Connecting to source...')
+                          : (_arabic
+                              ? 'جارٍ تنزيل المصحف · ${downloadedMiB.toStringAsFixed(1)} / ${totalMiB.toStringAsFixed(1)} ميغابايت · $progressPercent٪'
+                              : 'Downloading Mushaf · ${downloadedMiB.toStringAsFixed(1)} / ${totalMiB.toStringAsFixed(1)} MiB · $progressPercent%'),
                       style: theme.textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
