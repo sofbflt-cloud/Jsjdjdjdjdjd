@@ -214,8 +214,11 @@ jobs:
       - name: Apply location authority prayer times and offline cache
         run: python3 tools/rafeeqak_v2_iqamah.py apps/noor
 
-      - name: Apply final Warsh PDF first-launch and dashboard routing integration
+      - name: Apply final Warsh PDF integration and Android alarm templates
         run: python3 tools/rafeeqak_warsh_pdf.py apps/noor
+
+      - name: Use the in-app Quran reader and build the full-length adhan
+        run: python3 tools/rafeeqak_native_quran.py apps/noor
 
       - name: Apply reviewed handwritten Dart analyzer fixes
         run: python3 tools/rafeeqak_analyzer_fixes.py apps/noor
