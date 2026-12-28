@@ -31,19 +31,19 @@ patch(
 )
 patch(
     "lib/features/adhkar/presentation/screens/adhkar_screen.dart",
-    "import 'package:awan/features/adhkar/data/adhkar_reminders.dart';\\n",
+    "import 'package:awan/features/adhkar/data/adhkar_reminders.dart';\n",
     "",
     "remove unused adhkar reminders import",
 )
 patch(
     "lib/features/hadith/presentation/screens/hadith_research_screen.dart",
-    "import 'package:awan/features/hadith/presentation/providers/hadith_providers.dart';\\n",
+    "import 'package:awan/features/hadith/presentation/providers/hadith_providers.dart';\n",
     "",
     "remove unused hadith research provider import",
 )
 patch(
     "lib/features/shell/presentation/app_shell.dart",
-    "import 'package:awan/core/settings/settings_controller.dart';\\n",
+    "import 'package:awan/core/settings/settings_controller.dart';\n",
     "",
     "remove unused shell settings controller import",
 )
