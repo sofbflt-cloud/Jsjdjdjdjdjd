@@ -738,6 +738,16 @@ class NotificationService {
         }
       }
     }
+    // The native method returns the number of prayer alarms AlarmManager
+    // actually accepted. Keep Eid events out of the adhan count.
+    final int expectedNativePrayerCount = nativeAdhans.where(
+      (Map<String, Object?> item) {
+        final String payload = item['payload'] as String? ?? '';
+        return payload.startsWith('prayer:') ||
+            payload.startsWith('prayer-followup:');
+      },
+    ).length;
+
     // The Eid takbir rides the same native plan (one notification id, one
     // cancellation sweep) but its own channel, because its clip is not an adhan.
     if (Platform.isAndroid) {
@@ -755,12 +765,24 @@ class NotificationService {
     }
     if (Platform.isAndroid && nativeAdhans.isNotEmpty) {
       try {
-        await _adhanAlarms.invokeMethod<int>(
+        final int? nativeScheduled = await _adhanAlarms.invokeMethod<int>(
           'schedule',
           <String, Object?>{'items': nativeAdhans},
         );
+        if (nativeScheduled != null) {
+          armed += nativeScheduled - expectedNativePrayerCount;
+          if (nativeScheduled < expectedNativePrayerCount) {
+            _lastError =
+                'android_adhan_schedule_partial:$nativeScheduled/$expectedNativePrayerCount';
+          }
+        } else {
+          armed -= expectedNativePrayerCount;
+          _lastError = 'android_adhan_schedule_returned_no_count';
+        }
       } catch (error) {
+        armed -= expectedNativePrayerCount;
         _lastError = '$error';
+        if (kDebugMode) debugPrint('Native adhan scheduling failed: $error');
       }
     }
     return armed;
