@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.util.Log
@@ -52,11 +53,12 @@ object AdhanAlarm {
         return live
     }
 
-    fun schedule(context: Context, items: List<Map<String, Any?>>) {
+    fun schedule(context: Context, items: List<Map<String, Any?>>): Int {
         val manager =
             context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val stored = JSONArray()
         val now = System.currentTimeMillis()
+        var armed = 0
 
         // A rebuilt plan may renumber the prayers; cancel what the previous
         // plan left armed so the phone cannot fire the same adhan twice.
@@ -75,10 +77,17 @@ object AdhanAlarm {
                 .put("countdown", (raw["countdown"] as? Number)?.toLong() ?: 0L)
                 .put("channel", raw["channel"] as? String ?: AdhanNotification.FALLBACK_CHANNEL)
                 .put("payload", raw["payload"] as? String ?: "")
-            stored.put(entry)
-
             try {
                 arm(manager, at, pendingIntent(context, id, entry))
+                // Persist only alarms the OS actually accepted. Otherwise the
+                // settings screen could report a full schedule even though a
+                // rejected PendingIntent would never reach the receiver.
+                stored.put(entry)
+                val payload = entry.optString("payload")
+                if (payload.startsWith("prayer:") ||
+                    payload.startsWith("prayer-followup:")) {
+                    armed++
+                }
             } catch (error: Exception) {
                 Log.w(TAG, "could not arm $id: $error")
             }
@@ -88,7 +97,8 @@ object AdhanAlarm {
             .edit()
             .putString(KEY_PLAN, stored.toString())
             .apply()
-        Log.i(TAG, "armed ${stored.length()} adhan alarms")
+        Log.i(TAG, "armed ${stored.length()} of ${items.size} requested adhan alarms")
+        return armed
     }
 
     /** Cancels what this process scheduled; called whenever the plan is rebuilt. */
@@ -267,7 +277,52 @@ object AdhanNotification {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = Notification.Builder(context, channel)
+        // Only the actual adhan may wake the lock screen. Quiet-mode and
+        // delayed prayer-focus notifications remain ordinary notifications.
+        val isPrayerAdhan = payload.startsWith("prayer:") &&
+            !channelId.contains(".quiet")
+
+        // Notification channels exist only on Android 8+. Keep the receiver
+        // compatible with the app's minSdk (23) as well.
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(context, channel)
+        } else {
+            Notification.Builder(context)
+        }
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            // Android 6/7 have no notification channels. Apply the selected
+            // adhan sound directly, or the device alarm sound for the system tone.
+            val vibrateOnly = channelId.contains(".vibrate")
+            val silent = channelId.contains(".quiet")
+            if (!silent && !vibrateOnly) {
+                val rawName = when {
+                    channelId.contains("s-adhan2") -> "adhan_2"
+                    channelId.contains("s-adhan1") -> "adhan_1"
+                    else -> null
+                }
+                val rawId = rawName?.let {
+                    context.resources.getIdentifier(it, "raw", context.packageName)
+                } ?: 0
+                val sound = if (rawId != 0) {
+                    Uri.parse("android.resource://" + context.packageName + "/" + rawId)
+                } else {
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                }
+                builder.setSound(
+                    sound,
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+            }
+            if (!silent && (isPrayerAdhan || vibrateOnly)) {
+                builder.setVibrate(longArrayOf(0L, 300L, 250L, 300L))
+            }
+        }
+
+        val notification = builder
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(body)
@@ -277,13 +332,20 @@ object AdhanNotification {
             .setAutoCancel(!(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:")))
             .setOngoing(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:"))
             .setContentIntent(open)
-            .setTimeoutAfter(TIMEOUT_MS)
+            .setFullScreenIntent(open, isPrayerAdhan)
             .apply {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                    setPriority(Notification.PRIORITY_MAX)
+                } else {
+                    setTimeoutAfter(TIMEOUT_MS)
+                }
                 if (countdownTo > 0L) {
                     setWhen(countdownTo)
                     setShowWhen(true)
                     setUsesChronometer(true)
-                    setChronometerCountDown(true)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        setChronometerCountDown(true)
+                    }
                 }
             }
             .build()
