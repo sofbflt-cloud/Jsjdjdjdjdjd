@@ -895,7 +895,7 @@ def main() -> int:
     # Exercise all eight dashboard quick actions one at a time. The individual
     # destinations may report offline/empty states; navigation must still work.
     quick_actions = [
-        "المِعداد",
+        "المعداد",
         "القبلة",
         "السبحة",
         "رادار المساجد",
