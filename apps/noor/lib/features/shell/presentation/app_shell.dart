@@ -8,6 +8,7 @@ import 'package:awan/core/constants/app_constants.dart';
 import 'package:awan/core/l10n/l10n.dart';
 import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/core/settings/app_settings.dart';
+import 'package:awan/core/settings/settings_controller.dart';
 import 'package:awan/core/utils/clock_shift.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/prayer_commitment_screen.dart';

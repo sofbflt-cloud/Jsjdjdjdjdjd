@@ -42,7 +42,7 @@ class MapsLauncher {
   static Future<bool> _try(Uri uri) async {
     try {
       if (await canLaunchUrl(uri)) {
-        return await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return launchUrl(uri, mode: LaunchMode.externalApplication);
       }
     } catch (_) {
       // Fall through to the next scheme.
