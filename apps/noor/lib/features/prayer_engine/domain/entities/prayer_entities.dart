@@ -82,7 +82,7 @@ enum PrayerMethod {
 
   static PrayerMethod fromKey(String key) => PrayerMethod.values.firstWhere(
         (PrayerMethod m) => m.key == key,
-        orElse: () => PrayerMethod.egyptian,
+        orElse: () => PrayerMethod.muslimWorldLeague,
       );
 
   CalculationParameters toParameters() => switch (this) {
@@ -169,7 +169,7 @@ class PrayerCalcSpec extends Equatable {
       PrayerCalcSpec(
         latitude: latitude,
         longitude: longitude,
-        method: PrayerMethod.egyptian,
+        method: PrayerMethod.muslimWorldLeague,
         madhab: AsrMadhab.shafi,
         highLatitude: HighLatitude.middleOfTheNight,
       );
