@@ -18,7 +18,7 @@ class QuranPdfReaderScreen extends StatefulWidget {
 
 class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
   static const String _pdfUrl =
-      'https://www.mediafire.com/download/q6633wfx6omluxu';
+      'https://www.islamdoc.com/Coran/WARSH__MADINAH.pdf';
   static const int _expectedBytes = 153106439;
   static const int _pageCount = 576;
   static const String _expectedSha256 =
