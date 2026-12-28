@@ -719,7 +719,7 @@ tile = """           FutureBuilder<bool>(
 """
 source = replace_once(
     source,
-    "           _AdhanTestCard(sound: settings.adhanSound),\n",
+    "_AdhanTestCard(sound: settings.adhanSound),",
     tile + "           _AdhanTestCard(sound: settings.adhanSound),\n",
     "battery optimisation UI",
 )
