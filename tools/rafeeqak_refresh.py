@@ -90,7 +90,11 @@ for path, app_name, full_name, tagline in [
     write(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 # 2) Use the supplied black-and-silver artwork with adaptive-icon safe-zone margins.
-source = Image.open(io.BytesIO(base64.b64decode(ICON_B64))).convert("RGB")
+supplied_icon = ROOT / "img" / "quran_app_icon.jpg"
+if supplied_icon.is_file():
+    source = Image.open(supplied_icon).convert("RGB")
+else:
+    source = Image.open(io.BytesIO(base64.b64decode(ICON_B64))).convert("RGB")
 mask = source.convert("L").point(lambda value: 255 if value > 24 else 0)
 bounds = mask.getbbox()
 if bounds is None:
