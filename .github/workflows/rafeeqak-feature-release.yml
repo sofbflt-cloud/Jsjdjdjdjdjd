@@ -249,7 +249,7 @@ jobs:
       - name: Download previous public release
         run: |
           curl -fL --retry 4 --retry-delay 2 \
-            "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.1-ci.103/RAFIQAK-Android-x86_64.apk" \
+            "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.1-ci.116/RAFIQAK-Android-x86_64.apk" \
             -o "$RUNNER_TEMP/RAFIQAK-Android-previous.apk"
 
       - name: Install previous version and exercise current release on Android 14
