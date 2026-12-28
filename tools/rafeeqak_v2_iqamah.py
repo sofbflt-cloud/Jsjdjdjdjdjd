@@ -406,43 +406,44 @@ if "package:url_launcher/url_launcher.dart" not in dashboard:
         "import 'package:url_launcher/url_launcher.dart';",
         "compact Iqamah source-credit link import",
     )
-dashboard = replace_once(
-    dashboard,
-    """      body: Column(
-        children: <Widget>[
-          const SilentNowBanner(),
-          Expanded(child: body),
-        ],
-      ),""",
-    """      body: Column(
-        children: <Widget>[
-          const SilentNowBanner(),
-          Expanded(child: body),
-          if (settings.prayerTimesSource == 'authority')
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 2),
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.outline,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                    minimumSize: const Size(0, 24),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
-                  child: Text(
-                    'Prayer times by Iqamah',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
+if "Prayer times by Iqamah" not in dashboard:
+    dashboard = replace_once(
+        dashboard,
+        """      body: Column(
+            children: <Widget>[
+              const SilentNowBanner(),
+              Expanded(child: body),
+            ],
+          ),""",
+        """      body: Column(
+            children: <Widget>[
+              const SilentNowBanner(),
+              Expanded(child: body),
+              if (settings.prayerTimesSource == 'authority')
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 2),
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.outline,
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                        minimumSize: const Size(0, 24),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
+                      child: Text(
+                        'Prayer times by Iqamah',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-        ],
-      ),""",
-    "replace prominent dashboard link with quiet source credit",
-)
+            ],
+          ),""",
+        "replace prominent dashboard link with quiet source credit",
+    )
 if "Prayer times by Iqamah" not in dashboard or "https://iqamah.org" not in dashboard:
     raise SystemExit("Required Iqamah attribution link is missing from dashboard")
 if "Icons.public_outlined" in dashboard:
@@ -452,12 +453,14 @@ write(dashboard_path, dashboard)
 about_path = "lib/features/settings/presentation/screens/about_screen.dart"
 about = read(about_path)
 
-if "https://iqamah.org" in settings_screen or "https://iqamah.org" in dashboard:
-    raise SystemExit("Iqamah attribution link removal verification failed")
-if "Prayer times by Iqamah" in settings_screen or "Prayer times by Iqamah" in dashboard:
-    raise SystemExit("Iqamah attribution label removal verification failed")
-if "const SizedBox(height: 16)" not in about or "https://t.me/mouhamed_ma" not in about:
+if "https://iqamah.org" in settings_screen or "Prayer times by Iqamah" in settings_screen:
+    raise SystemExit("The settings selector must not add a separate Iqamah link")
+if "Prayer times by Iqamah" not in dashboard or "https://iqamah.org" not in dashboard:
+    raise SystemExit("Required dashboard source attribution link is missing")
+if "Icons.public_outlined" in dashboard:
+    raise SystemExit("Prominent Iqamah globe icon must not remain")
+if "const SizedBox(height: 28)" not in about or "https://t.me/mouhamed_ma" not in about:
     raise SystemExit("About screen spacing/support contact verification failed")
 
-print("Authority prayer source retained; outbound Iqamah link removed; About cards separated.")
+print("Iqamah source retained with quiet linked attribution; About cards separated.")
 
