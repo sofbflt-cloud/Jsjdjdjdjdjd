@@ -298,10 +298,10 @@ class _MushafInlineTextState extends State<_MushafInlineText> {
         appearance: widget.appearance,
         palette: widget.appearance.palette,
         sizeFactor: 0.98,
+        recognizer: recognizer,
       );
       spans.add(
         TextSpan(
-          recognizer: recognizer,
           style: TextStyle(
             color: marked || similar
                 ? widget.appearance.palette.accent
