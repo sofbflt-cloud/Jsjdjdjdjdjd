@@ -9,6 +9,7 @@ on:
       - 'apps/noor/**'
       - 'tools/sign_android_apks.py'
       - 'tools/rafeeqak_analyzer_fixes.py'
+      - 'tools/android_emulator_smoke.py'
       - '.github/workflows/rafeeqak-feature-release.yml'
   workflow_dispatch:
 
