@@ -4,7 +4,7 @@ publish_to: 'none'
 
 version: 1.2.2+197
 environment:
-  sdk: ^3.5.3
+  sdk: ^3.10.0
 
 dependencies:
   flutter:
@@ -29,7 +29,7 @@ dependencies:
 
   # prayer engine
   adhan_dart: ^2.0.2
-  timezone: 0.9.4
+  timezone: ^0.11.2
   flutter_local_notifications: 17.2.4
   workmanager: ^0.7.0
   permission_handler: 11.3.1
