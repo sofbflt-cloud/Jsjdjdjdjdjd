@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'package:awan/core/network/api_client.dart';
+import 'package:awan/core/utils/prayer_time_zone.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 
 /// Official Algeria authority timetable and location-fitted fallback from
@@ -48,12 +49,12 @@ class IqamahPrayerTimesDatasource {
       final DateTime? date = DateTime.tryParse(rawDay['date'] as String);
       if (date == null) continue;
 
-      final DateTime? fajr = _parseTime(rawDay['fajr'], date);
-      final DateTime? sunrise = _parseTime(rawDay['sunrise'], date);
-      final DateTime? dhuhr = _parseTime(rawDay['dhuhr'], date);
-      final DateTime? asr = _parseTime(rawDay['asr'], date);
-      final DateTime? maghrib = _parseTime(rawDay['maghrib'], date);
-      final DateTime? isha = _parseTime(rawDay['isha'], date);
+      final DateTime? fajr = _parseTime(rawDay['fajr'], date, spec.timeZoneId);
+      final DateTime? sunrise = _parseTime(rawDay['sunrise'], date, spec.timeZoneId);
+      final DateTime? dhuhr = _parseTime(rawDay['dhuhr'], date, spec.timeZoneId);
+      final DateTime? asr = _parseTime(rawDay['asr'], date, spec.timeZoneId);
+      final DateTime? maghrib = _parseTime(rawDay['maghrib'], date, spec.timeZoneId);
+      final DateTime? isha = _parseTime(rawDay['isha'], date, spec.timeZoneId);
       if (fajr == null ||
           sunrise == null ||
           dhuhr == null ||
@@ -64,7 +65,7 @@ class IqamahPrayerTimesDatasource {
       }
 
       final DayPrayerTimes day = DayPrayerTimes(
-        date: DateTime(date.year, date.month, date.day),
+        date: PrayerTimeZone.date(date.year, date.month, date.day, spec.timeZoneId),
         times: <PrayerName, DateTime>{
           PrayerName.fajr: fajr,
           PrayerName.sunrise: sunrise,
@@ -85,13 +86,13 @@ class IqamahPrayerTimesDatasource {
     return result;
   }
 
-  DateTime? _parseTime(Object? value, DateTime day) {
+  DateTime? _parseTime(Object? value, DateTime day, String? timeZoneId) {
     if (value is! String) return null;
     final Match? match = _clock.firstMatch(value.trim());
     if (match == null) return null;
     final int hour = int.parse(match.group(1)!);
     final int minute = int.parse(match.group(2)!);
     if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-    return DateTime(day.year, day.month, day.day, hour, minute);
+    return PrayerTimeZone.dateTime(day.year, day.month, day.day, hour, minute, timeZoneId);
   }
 }
