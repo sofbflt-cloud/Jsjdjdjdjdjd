@@ -316,13 +316,55 @@ def main() -> int:
         adb("shell", "cmd", "location", "set-location-enabled", "false", check=False)
         adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
         launch_app()
-        time.sleep(8)
+        time.sleep(12)
         screenshot(args.output, "01-previous-release-first-launch.png")
-        if not tap_labels(["متابعة", "Continue"], timeout=25, scroll=False, report=interactions):
-            raise RuntimeError("The previous public release did not expose its first-run Continue action.")
-        if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
-            raise RuntimeError("The previous public release did not reach its prayer dashboard.")
-        report["checks"]["previous_release_first_run_completed"] = True
+
+        # The public 1.2.1 APK can enter the prayer dashboard directly; it does
+        # not always show a separate Continue screen. On a heavily loaded
+        # emulator, Android may also show its own "isn't responding" dialog.
+        # Wait for either legitimate app landing state and dismiss only the
+        # system Wait action; never force-close the app under test.
+        dashboard_markers = ["صلوات اليوم", "today prayers", "الفجر"]
+        landing = None
+        landing_deadline = time.time() + 100
+        while time.time() < landing_deadline:
+            if visible(["Process system isn't responding", "isn't responding", "System UI isn't responding"]):
+                if tap_labels(["Wait", "انتظار"], timeout=6, scroll=False, report=interactions):
+                    time.sleep(5)
+                    continue
+            if visible(["متابعة", "Continue"]):
+                if not tap_labels(["متابعة", "Continue"], timeout=8, scroll=False, report=interactions):
+                    time.sleep(2)
+                    continue
+                landing = "continue"
+                break
+            if visible(dashboard_markers):
+                landing = "dashboard"
+                break
+            time.sleep(2)
+
+        if landing == "continue":
+            if not wait_for(dashboard_markers, timeout=60):
+                raise RuntimeError("The previous public release Continue action was tapped but the prayer dashboard did not appear.")
+            report["checks"]["previous_release_first_run_completed"] = True
+        elif landing == "dashboard":
+            # Direct dashboard entry is a valid first-run path for the old
+            # public release and must not be mistaken for an app failure.
+            report["checks"]["previous_release_first_run_completed"] = True
+            report["checks"]["previous_release_direct_dashboard_entry"] = True
+        else:
+            try:
+                root = dump_hierarchy(args.output / "previous-release-first-launch-ui.xml")
+                report["previous_release_visible_text"] = [
+                    node.attrib.get("text", "")
+                    for node in root.iter("node")
+                    if node.attrib.get("text", "")
+                ][:120]
+            except Exception as hierarchy_error:
+                report["previous_release_ui_capture_error"] = str(hierarchy_error)
+            raise RuntimeError(
+                "The previous public release showed neither Continue nor the prayer dashboard within 100 seconds."
+            )
 
         if not tap_labels("السبحة", timeout=22, report=interactions):
             raise RuntimeError("The previous public release Tasbih action could not be opened.")
