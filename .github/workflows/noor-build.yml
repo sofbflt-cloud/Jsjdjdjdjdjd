@@ -435,11 +435,12 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            EVIDENCE="$RUNNER_TEMP/rafeeqak-android-qa"
+            RUNNER_TMP="${RUNNER_TEMP:-/tmp}"
+            EVIDENCE="$RUNNER_TMP/rafeeqak-android-qa"
             mkdir -p "$EVIDENCE"
             adb wait-for-device
             until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
-            PREVIOUS_APK="$RUNNER_TEMP/RAFIQAK-Android-previous.apk"
+            PREVIOUS_APK="$RUNNER_TMP/RAFIQAK-Android-previous.apk"
             curl -fL --retry 5 --retry-delay 2 "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.0-ci.96/RAFIQAK-Android-x86_64.apk" -o "$PREVIOUS_APK"
             adb install "$PREVIOUS_APK" 2>&1 | tee "$EVIDENCE/previous-install.txt"
             adb install -r apps/noor/build/app/outputs/flutter-apk/app-x86_64-release.apk 2>&1 | tee "$EVIDENCE/update-install.txt"
