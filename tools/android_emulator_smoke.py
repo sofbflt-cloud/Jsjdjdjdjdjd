@@ -225,13 +225,16 @@ def tap_labels(
             )
             coordinates = None
             if viewport is not None:
-                parsed = re.fullmatch(
-                    r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",
-                    viewport.attrib["bounds"],
+                bounds = (
+                    viewport.attrib["bounds"]
+                    .replace("[", " ")
+                    .replace("]", " ")
+                    .replace(",", " ")
+                    .split()
                 )
-                if parsed:
+                if len(bounds) == 4:
                     left, top, right, bottom = (
-                        int(part) for part in parsed.groups()
+                        int(part) for part in bounds
                     )
                     if right - left > 80 and bottom - top > 240:
                         # The right gutter is clear of the Arabic radio tiles,
