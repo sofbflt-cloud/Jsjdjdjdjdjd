@@ -291,45 +291,93 @@ def main() -> int:
     interactions: list[str] = report["interactions"]  # type: ignore[assignment]
     FAILURE_REPORT = report
 
-    # The build pipeline verifies the stable public signing certificate
-    # before the emulator step. When the previous public APK is supplied,
-    # install it first, then exercise a real in-place APK update with -r.
+    # A real upgrade test must create user data in the previous public app,
+    # then update that same package without clearing its app data.
     if args.previous_apk is not None:
         install(args.previous_apk)
         report["checks"]["previous_public_apk_installed"] = True
+        report["checks"]["stable_public_signing_identity_verified_by_build"] = True
+
+        # Start from a clean baseline on the old public version, complete its
+        # first-run flow, and persist an actual Tasbih counter value.
+        clear_app_data()
+        grant_runtime_permissions()
+        adb("shell", "svc", "wifi", "disable", check=False)
+        adb("shell", "svc", "data", "disable", check=False)
+        adb("shell", "cmd", "location", "set-location-enabled", "false", check=False)
+        adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
+        launch_app()
+        time.sleep(8)
+        screenshot(args.output, "01-previous-release-first-launch.png")
+        if not tap_labels(["متابعة", "Continue"], timeout=25, scroll=False, report=interactions):
+            raise RuntimeError("The previous public release did not expose its first-run Continue action.")
+        if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
+            raise RuntimeError("The previous public release did not reach its prayer dashboard.")
+        report["checks"]["previous_release_first_run_completed"] = True
+
+        if not tap_labels("السبحة", timeout=22, report=interactions):
+            raise RuntimeError("The previous public release Tasbih action could not be opened.")
+        if not wait_for(["٠", "0"], timeout=20):
+            raise RuntimeError("The previous release Tasbih counter did not start at zero.")
+        if not tap_labels(["٠", "0"], timeout=12, scroll=False, report=interactions):
+            raise RuntimeError("Could not increment the previous release Tasbih counter.")
+        if not wait_for(["١", "1"], timeout=12):
+            raise RuntimeError("The previous release Tasbih counter did not persist its first increment.")
+        report["checks"]["previous_release_user_data_seeded"] = "Tasbih counter = 1"
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1.5)
+        back_to_dashboard(interactions)
+
+        # adb install -r must update the existing package in place. Do not run
+        # pm clear after this point: that would invalidate the data-retention test.
         install(args.current_apk, replace=True)
         report["checks"]["current_release_updated_over_previous"] = True
+        adb("shell", "am", "force-stop", PACKAGE, check=False)
+        launch_app()
+        time.sleep(8)
+        if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
+            raise RuntimeError("The upgraded release did not reopen the saved prayer dashboard.")
+        if visible(["متابعة", "Continue"]):
+            raise RuntimeError("The first-run setup appeared again after upgrading the existing installation.")
+        report["checks"]["first_run_state_preserved_after_upgrade"] = True
+        report["checks"]["dashboard_opens_without_network"] = process_is_alive()
+        screenshot(args.output, "02-dashboard-after-in-place-upgrade.png")
+
+        # Verify a real SharedPreferences-backed counter survived the upgrade:
+        # it must still show 1, and the next tap must advance it to 2.
+        if not tap_labels("السبحة", timeout=22, report=interactions):
+            raise RuntimeError("Tasbih could not be opened after the in-place upgrade.")
+        if not wait_for(["١", "1"], timeout=20):
+            raise RuntimeError("The user's Tasbih counter was not retained by the update.")
+        report["checks"]["tasbih_counter_preserved_after_upgrade"] = True
+        if not tap_labels(["١", "1"], timeout=12, scroll=False, report=interactions):
+            raise RuntimeError("Could not activate the retained Tasbih counter after upgrade.")
+        if not wait_for(["٢", "2"], timeout=12):
+            raise RuntimeError("The retained Tasbih counter did not continue from 1 to 2.")
+        report["checks"]["tasbih_counter_continues_after_upgrade"] = True
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1.5)
+        back_to_dashboard(interactions)
     else:
         install(args.current_apk)
         report["checks"]["clean_install_candidate"] = True
-    report["checks"]["stable_public_signing_identity_verified_by_build"] = True
-
-    # Begin from empty app data. Disable network and device location before the
-    # first launch: the prayer dashboard must work from its bundled/default data
-    # without waking Play Services, reverse geocoding or a location provider.
-    clear_app_data()
-    grant_runtime_permissions()
-    adb("shell", "svc", "wifi", "disable", check=False)
-    adb("shell", "svc", "data", "disable", check=False)
-    adb("shell", "cmd", "location", "set-location-enabled", "false", check=False)
-    adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
-    adb("shell", "am", "force-stop", PACKAGE, check=False)
-    launch_app()
-    time.sleep(8)
-
-    screenshot(args.output, "01-first-launch.png")
-    report["checks"]["clean_first_launch"] = process_is_alive()
-
-    # First-run onboarding: tap the actual Continue action in the rendered UI.
-    if tap_labels(["متابعة", "Continue"], timeout=25, scroll=False, report=interactions):
+        clear_app_data()
+        grant_runtime_permissions()
+        adb("shell", "svc", "wifi", "disable", check=False)
+        adb("shell", "svc", "data", "disable", check=False)
+        adb("shell", "cmd", "location", "set-location-enabled", "false", check=False)
+        adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
+        launch_app()
+        time.sleep(8)
+        screenshot(args.output, "01-first-launch.png")
+        report["checks"]["clean_first_launch"] = process_is_alive()
+        if not tap_labels(["متابعة", "Continue"], timeout=25, scroll=False, report=interactions):
+            raise RuntimeError("The first-run setup screen did not expose its Continue action.")
         report["checks"]["first_run_continue_tapped"] = True
-    else:
-        raise RuntimeError("The first-run setup screen did not expose its Continue action.")
-
-    if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
-        raise RuntimeError("The prayer dashboard did not appear after first-run setup.")
-    screenshot(args.output, "02-dashboard-offline.png")
-    report["checks"]["dashboard_opens_without_network"] = process_is_alive()
+        if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
+            raise RuntimeError("The prayer dashboard did not appear after first-run setup.")
+        screenshot(args.output, "02-dashboard-offline.png")
+        report["checks"]["dashboard_opens_without_network"] = process_is_alive()
 
     # Quran content is shipped with the app. Open the Quran card and Al-Fatihah
     # from the real on-screen controls while the emulator has no data connection.
