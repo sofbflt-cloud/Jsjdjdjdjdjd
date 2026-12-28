@@ -445,7 +445,7 @@ if "package:url_launcher/url_launcher.dart" not in dashboard:
         "import 'package:flutter_riverpod/flutter_riverpod.dart';",
         "import 'package:flutter_riverpod/flutter_riverpod.dart';\n"
         "import 'package:url_launcher/url_launcher.dart';",
-        "compact Iqamah source-credit link import",
+        "compact dashboard source attribution import",
     )
 if "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n    final AppSettings settings = ref.watch(settingsProvider);\n    final AsyncValue<PrayerTimesEntity> today =" not in dashboard:
     dashboard = replace_once(
@@ -457,10 +457,9 @@ if "    final AppUiSettings ui = ref.watch(appSettingsProvider);\n    final AppS
         "    final AsyncValue<PrayerTimesEntity> today =",
         "read prayer source in the outer dashboard build method",
     )
+# Replace any older prominent Iqamah badge with a compact, quiet credit.
 if "Prayer times by Iqamah" in dashboard:
-    dashboard = replace_once(
-        dashboard,
-        """          Expanded(child: body),
+    old_credit = """          Expanded(child: body),
           if (settings.prayerTimesSource == 'authority')
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -481,19 +480,54 @@ if "Prayer times by Iqamah" in dashboard:
                   ),
                 ),
               ),
-            ),""",
-        """          Expanded(child: body),""",
-        "move Iqamah attribution off the dashboard",
+            ),"""
+    if old_credit in dashboard:
+        dashboard = dashboard.replace(old_credit, "          Expanded(child: body),", 1)
+if "Prayer times by Iqamah" not in dashboard:
+    dashboard = replace_once(
+        dashboard,
+        """      body: Column(
+        children: <Widget>[
+          const SilentNowBanner(),
+          Expanded(child: body),
+        ],
+      ),""",
+        """      body: Column(
+        children: <Widget>[
+          const SilentNowBanner(),
+          Expanded(child: body),
+          if (settings.prayerTimesSource == 'authority')
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 1),
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.58),
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                    minimumSize: const Size(0, 18),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => launchUrl(
+                    Uri.parse('https://iqamah.org'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  child: Text(
+                    'Prayer times by Iqamah',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 9),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),""",
+        "show the required Iqamah credit as a tiny dashboard footnote",
     )
-if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
-    raise SystemExit("Iqamah attribution must not appear on the dashboard")
-dashboard = dashboard.replace("import 'package:url_launcher/url_launcher.dart';\n", "")
-dashboard = dashboard.replace("    final AppSettings settings = ref.watch(settingsProvider);\n", "", 1)
-write(dashboard_path, dashboard)
-if "Prayer times by Iqamah" in dashboard or "https://iqamah.org" in dashboard:
-    raise SystemExit("Iqamah attribution must remain outside the dashboard")
-if "package:url_launcher/url_launcher.dart" in dashboard:
-    raise SystemExit("Dashboard must not import an external link launcher for Iqamah")
+if "Prayer times by Iqamah" not in dashboard or "https://iqamah.org" not in dashboard:
+    raise SystemExit("Required dashboard Iqamah source credit is missing")
+if "Icons.public_outlined" in dashboard:
+    raise SystemExit("Prominent Iqamah globe button must not remain")
 if "Prayer times by Iqamah" not in settings_screen or "https://iqamah.org" not in settings_screen:
     raise SystemExit("Required Settings attribution link is missing")
 write(dashboard_path, dashboard)
