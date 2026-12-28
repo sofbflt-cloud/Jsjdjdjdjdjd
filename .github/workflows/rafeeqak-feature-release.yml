@@ -301,9 +301,11 @@ jobs:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_2
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           emulator-boot-timeout: 900
           script: python3 tools/android_emulator_smoke.py --current-apk "release/RAFIQAK-Android-x86_64.apk" --output "emulator-smoke"
