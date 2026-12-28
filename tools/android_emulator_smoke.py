@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
@@ -268,14 +267,8 @@ def launch_app() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    # Defaults keep the upgrade smoke test safe even if an emulator action
-    # truncates a multiline script input: both paths are fixed CI artifact paths.
-    previous_default = (
-        Path(os.environ.get("RUNNER_TEMP", "/tmp"))
-        / "RAFIQAK-Android-previous.apk"
-    )
     current_default = Path("release/RAFIQAK-Android-x86_64.apk")
-    parser.add_argument("--previous-apk", type=Path, default=previous_default)
+    parser.add_argument("--previous-apk", type=Path)
     parser.add_argument("--current-apk", type=Path, default=current_default)
     parser.add_argument("--output", type=Path, default=Path("emulator-smoke"))
     args = parser.parse_args()
