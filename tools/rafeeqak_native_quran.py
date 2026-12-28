@@ -380,7 +380,7 @@ new_page_layout = """    return LayoutBuilder(
               padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: (pageHeight - 32).clamp(0.0, pageHeight),
+                  minHeight: (pageHeight - 32).clamp(0.0, pageHeight).toDouble(),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
