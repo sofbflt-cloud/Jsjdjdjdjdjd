@@ -212,7 +212,40 @@ def tap_labels(
             return True
 
         if scroll and time.time() - last_scroll > 1.2:
-            adb("shell", "input", "swipe", "540", "1600", "540", "620", "420", check=False)
+            # Swipe inside the scrollable viewport but in its right-hand gutter.
+            # Starting in the middle of a RadioButton/InkWell can consume the
+            # gesture as a tap instead of scrolling the parent ScrollView.
+            viewport = next(
+                (
+                    node for node in root.iter("node")
+                    if node.attrib.get("scrollable") == "true"
+                    and node.attrib.get("bounds")
+                ),
+                None,
+            )
+            coordinates = None
+            if viewport is not None:
+                parsed = re.fullmatch(
+                    r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",
+                    viewport.attrib["bounds"],
+                )
+                if parsed:
+                    left, top, right, bottom = (
+                        int(part) for part in parsed.groups()
+                    )
+                    if right - left > 80 and bottom - top > 240:
+                        # The right gutter is clear of the Arabic radio tiles,
+                        # whose bounds end well before the ScrollView edge.
+                        x = right - min(32, max(16, (right - left) // 24))
+                        margin = min(120, max(72, (bottom - top) // 10))
+                        start_y = bottom - margin
+                        end_y = top + margin
+                        coordinates = (
+                            str(x), str(start_y), str(x), str(end_y), "500"
+                        )
+            if coordinates is None:
+                coordinates = ("1040", "1650", "1040", "300", "500")
+            adb("shell", "input", "swipe", *coordinates, check=False)
             last_scroll = time.time()
         time.sleep(0.8)
     if last_hierarchy_error is not None:
