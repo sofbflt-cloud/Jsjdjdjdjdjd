@@ -36,6 +36,7 @@ void main() {
         method: PrayerMethod.fromKey(city.method),
         madhab: name == 'Karachi' ? AsrMadhab.hanafi : AsrMadhab.shafi,
         highLatitude: HighLatitude.middleOfTheNight,
+        timeZoneId: city.timeZoneId,
       );
 
       for (final DateTime date in dates) {
