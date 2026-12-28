@@ -620,6 +620,7 @@ class SettingsScreen extends ConsumerWidget {
             longitude: preset.longitude,
             cityAr: preset.nameAr,
             cityEn: preset.nameEn,
+            timeZoneId: preset.timeZoneId,
           ),
           method: preset.method,
         );
