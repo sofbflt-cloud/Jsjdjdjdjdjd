@@ -7,10 +7,8 @@ on:
       - main
     paths:
       - 'apps/noor/**'
-      - 'tools/android_emulator_smoke.py'
       - 'tools/sign_android_apks.py'
       - 'tools/rafeeqak_analyzer_fixes.py'
-      - '.github/workflows/rafeeqak-feature-release.yml'
 
 permissions:
   contents: write
