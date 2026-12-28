@@ -49,7 +49,7 @@ class CalculatePrayerTimes {
     // discontinuity and the same day yields `02:38Z` (05:38 local) / `16:28Z`
     // (19:28 local). Regression-locked in `test/prayer_dst_test.dart`.
     final PrayerTimes result = PrayerTimes(
-      date: DateTime.utc(date.year, date.month, date.day),
+      date: PrayerTimeZone.date(date.year, date.month, date.day, spec.timeZoneId),
       coordinates: Coordinates(spec.latitude, spec.longitude),
       calculationParameters: parameters,
       precision: true,
@@ -101,8 +101,9 @@ class CalculatePrayerTimes {
   /// Middle of the night and the last third (night-prayer windows).
   ({DateTime middle, DateTime lastThird}) nightTimes(DayPrayerTimes day) {
     final PrayerTimes raw = PrayerTimes(
-      // UTC midnight for the same DST reason as [forDate].
-      date: DateTime.utc(day.date.year, day.date.month, day.date.day),
+      date: PrayerTimeZone.date(
+        day.date.year, day.date.month, day.date.day, day.spec.timeZoneId,
+      ),
       coordinates: Coordinates(day.spec.latitude, day.spec.longitude),
       calculationParameters: day.spec.method.toParameters()
         ..madhab = day.spec.madhab.madhab
