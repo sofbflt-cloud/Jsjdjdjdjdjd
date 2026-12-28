@@ -1,6 +1,7 @@
 import 'package:isar/isar.dart';
 
 import 'package:awan/core/services/isar_service.dart';
+import 'package:awan/core/utils/prayer_time_zone.dart';
 import 'package:awan/features/prayer_engine/data/models/cached_prayer_day.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 import 'package:awan/features/prayer_engine/domain/usecases/calculate_prayer_times.dart';
@@ -58,8 +59,8 @@ class PrayerLocalDatasource {
     int month,
     PrayerCalcSpec spec,
   ) async {
-    final DateTime start = DateTime(year, month, 1);
-    final DateTime end = DateTime(year, month + 1, 1);
+    final DateTime start = PrayerTimeZone.date(year, month, 1, spec.timeZoneId);
+    final DateTime end = PrayerTimeZone.date(year, month + 1, 1, spec.timeZoneId);
     final List<CachedPrayerDay> rows = await _db.cachedPrayerDays
         .filter()
         .dateGreaterThan(start.subtract(const Duration(days: 1)))
@@ -100,10 +101,10 @@ class PrayerLocalDatasource {
   DayPrayerTimes _toEntity(CachedPrayerDay row, PrayerCalcSpec spec) {
     final Map<PrayerName, DateTime> times = <PrayerName, DateTime>{};
     for (int i = 0; i < _order.length && i < row.times.length; i++) {
-      times[_order[i]] = DateTime.fromMillisecondsSinceEpoch(row.times[i]);
+      times[_order[i]] = PrayerTimeZone.fromEpochMilliseconds(row.times[i], spec.timeZoneId);
     }
     return DayPrayerTimes(
-      date: row.date,
+      date: PrayerTimeZone.date(row.date.year, row.date.month, row.date.day, spec.timeZoneId),
       times: times,
       spec: spec,
       computedAt: row.computedAt,
