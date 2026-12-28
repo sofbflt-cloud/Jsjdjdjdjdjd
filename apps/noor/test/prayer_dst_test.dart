@@ -18,6 +18,7 @@ void main() {
     method: PrayerMethod.egyptian,
     madhab: AsrMadhab.shafi,
     highLatitude: HighLatitude.middleOfTheNight,
+    timeZoneId: 'Africa/Cairo',
   );
   const CalculatePrayerTimes engine = CalculatePrayerTimes();
 
