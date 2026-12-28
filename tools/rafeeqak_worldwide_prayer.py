@@ -21,6 +21,11 @@ def write(path: str, content: str) -> None:
 def replace_once(source: str, old: str, new: str, label: str) -> str:
     if new in source:
         return source
+    # Preserve hand-reviewed selectors already present in the checked-in app.
+    if label == "prayer calculation controls" and "_pickPrayerMethod(BuildContext context" in source:
+        return source
+    if label == "prayer setting labels" and "String _prayerMethodLabel(" in source:
+        return source
     count = source.count(old)
     if count != 1:
         raise SystemExit(f"{label}: expected one source anchor, found {count}")
@@ -170,6 +175,7 @@ old_picker = """    final CityPreset? preset = await showModalBottomSheet<CityPr
             longitude: preset.longitude,
             cityAr: preset.nameAr,
             cityEn: preset.nameEn,
+            timeZoneId: preset.timeZoneId,
           ),
           method: preset.method,
         );
