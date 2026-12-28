@@ -452,6 +452,23 @@ write(dashboard_path, dashboard)
 
 about_path = "lib/features/settings/presentation/screens/about_screen.dart"
 about = read(about_path)
+about = replace_once(
+    about,
+    """          const SizedBox(height: 16),
+          Card(
+            child: Column(
+              children: <Widget>[
+                ListTile(
+                  leading: const Icon(Icons.support_agent_outlined),""",
+    """          const SizedBox(height: 28),
+          Card(
+            child: Column(
+              children: <Widget>[
+                ListTile(
+                  leading: const Icon(Icons.support_agent_outlined),""",
+    "separate About developer and support cards",
+)
+write(about_path, about)
 
 if "https://iqamah.org" in settings_screen or "Prayer times by Iqamah" in settings_screen:
     raise SystemExit("The settings selector must not add a separate Iqamah link")
