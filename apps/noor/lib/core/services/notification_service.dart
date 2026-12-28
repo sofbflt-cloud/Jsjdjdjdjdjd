@@ -648,6 +648,7 @@ class NotificationService {
           'body': item.body,
           'channel': channel,
           'countdown': item.countdownTo?.millisecondsSinceEpoch ?? 0,
+          'timeZoneId': item.timeZoneId ?? '',
           'payload': item.payload ?? '',
         });
         armed++;
