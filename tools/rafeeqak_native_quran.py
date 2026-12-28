@@ -465,6 +465,81 @@ elif "SizedBox.expand(" not in mushaf or "mainAxisAlignment: MainAxisAlignment.s
     raise SystemExit("Could not locate the Mushaf page layout to remove its outer frame.")
 write(mushaf_path, mushaf)
 
+# Attach the tap recognizer to the actual Arabic text span. A recognizer on an
+# outer TextSpan that only contains children has no direct text range, so
+# Flutter paints the verse but never dispatches the tap to its callback.
+ornament_path = "lib/features/quran_tafseer/presentation/widgets/ayah_ornament.dart"
+ornament = read(ornament_path)
+ornament = replace_once(
+    ornament,
+    "import 'package:flutter/material.dart';\n",
+    "import 'package:flutter/gestures.dart';\n"
+    "import 'package:flutter/material.dart';\n",
+    "Quran verse gesture recognizer import",
+)
+ornament = replace_once(
+    ornament,
+    """InlineSpan ayahWithMedallion({
+  required String text,
+  required int ayah,
+  required QuranAppearance appearance,
+  required QuranPalette palette,
+  double sizeFactor = 1,
+}) {""",
+    """InlineSpan ayahWithMedallion({
+  required String text,
+  required int ayah,
+  required QuranAppearance appearance,
+  required QuranPalette palette,
+  GestureRecognizer? recognizer,
+  double sizeFactor = 1,
+}) {""",
+    "Quran verse medallion recognizer parameter",
+)
+ornament = replace_once(
+    ornament,
+    "      TextSpan(text: text),",
+    "      TextSpan(text: text, recognizer: recognizer),",
+    "Quran verse recognizer on direct text range",
+)
+write(ornament_path, ornament)
+
+mushaf = read(mushaf_path)
+old_verse_call = """        sizeFactor: 0.98,
+      );"""
+new_verse_call = """        sizeFactor: 0.98,
+        recognizer: recognizer,
+      );"""
+mushaf = replace_once(
+    mushaf,
+    old_verse_call,
+    new_verse_call,
+    "pass recognizer to Quran verse text",
+)
+old_outer_recognizer = """        TextSpan(
+          recognizer: recognizer,
+          style: TextStyle("""
+new_outer_recognizer = """        TextSpan(
+          style: TextStyle("""
+mushaf = replace_once(
+    mushaf,
+    old_outer_recognizer,
+    new_outer_recognizer,
+    "remove recognizer from empty outer verse span",
+)
+write(mushaf_path, mushaf)
+
+# Verify the recognizer is attached to the direct verse text in the generated
+# source, not merely present on a parent span with no text of its own.
+ornament_check = read(ornament_path)
+mushaf_check = read(mushaf_path)
+if "TextSpan(text: text, recognizer: recognizer)" not in ornament_check:
+    raise SystemExit("The Quran verse tap recognizer is not attached to its Arabic text.")
+if "recognizer: recognizer" not in mushaf_check:
+    raise SystemExit("The page reader is not passing its ayah tap recognizer to the text span.")
+if "TextSpan(\\n          recognizer: recognizer," in mushaf_check:
+    raise SystemExit("The ayah tap recognizer is still attached to an outer empty span.")
+
 for relative in (
     "lib/features/quran_tafseer/presentation/widgets/quran_shortcut_card.dart",
     "lib/features/shell/presentation/app_shell.dart",
