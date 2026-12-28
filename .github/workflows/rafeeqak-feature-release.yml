@@ -260,7 +260,7 @@ jobs:
   emulator-smoke:
     name: Install, launch and exercise Android app offline
     needs: android
-    runs-on: macos-15-intel
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Check out the exact feature branch commit
@@ -284,13 +284,16 @@ jobs:
       - name: Install previous version and exercise current release on Android 14
         timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Hosted Linux runners need the TCG fallback when KVM is unavailable.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
-          target: default
+          target: google_apis
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 900
           script: |
             set -euo pipefail
             python3 tools/android_emulator_smoke.py \
