@@ -38,16 +38,9 @@ class CalculatePrayerTimes {
     // The calendar key is a wall-date only. Solar instants below carry the IANA zone.
     final DateTime day = DateTime(date.year, date.month, date.day);
 
-    // … but `adhan_dart` is handed the same calendar day as **UTC midnight**.
-    //
-    // The library returns UTC instants and only reads year/month/day from this
-    // argument — yet it does its own arithmetic on it (`date - 1 day`,
-    // `TimeComponents.utcDate(y, m, d)`). A *local* midnight belonging to a
-    // 25-hour DST day poisons that arithmetic: on 2026-10-29 (the day Egypt's DST
-    // ends) fajr and isha both came back as `09:38Z`, i.e. a "fajr" at 12:38
-    // local — 7 hours late, and identical to isha. With a UTC midnight there is no
-    // discontinuity and the same day yields `02:38Z` (05:38 local) / `16:28Z`
-    // (19:28 local). Regression-locked in `test/prayer_dst_test.dart`.
+    // Adhan returns UTC instants. Pass a TZDateTime in the selected civil
+    // zone so DST and neighbouring-day astronomy use that location's
+    // calendar, then convert each returned instant back to that same zone.
     final PrayerTimes result = PrayerTimes(
       date: PrayerTimeZone.date(date.year, date.month, date.day, spec.timeZoneId),
       coordinates: Coordinates(spec.latitude, spec.longitude),
