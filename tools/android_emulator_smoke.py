@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Iterable
@@ -109,7 +110,13 @@ def dump_hierarchy(destination: Path) -> ET.Element:
 
 
 def normal(value: str) -> str:
-    return " ".join(value.split()).casefold()
+    normalized = unicodedata.normalize("NFKC", value)
+    normalized = "".join(
+        char
+        for char in normalized
+        if unicodedata.category(char) not in {"Cf", "Mn", "Me"}
+    )
+    return " ".join(normalized.split()).casefold()
 
 
 def locate(root: ET.Element, labels: Iterable[str]) -> tuple[str, str] | None:
@@ -225,7 +232,26 @@ def dismiss_prayer_commitment(report: list[str]) -> bool:
         return False
     if not tap_labels(["صليت في الوقت", "صليت متأخراً", "I prayed on time"], timeout=10, report=report):
         raise RuntimeError("The prayer commitment screen could not select a status.")
-    if not tap_labels(["تأكيد العهد", "Confirm"], timeout=10, report=report):
+    if not tap_labels(
+        ["تأكيد العهد", "تأكيد", "Confirm"],
+        timeout=10,
+        scroll=False,
+        report=report,
+    ):
+        try:
+            hierarchy = dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
+            FAILURE_OUTPUT.mkdir(parents=True, exist_ok=True)
+            (FAILURE_OUTPUT / "prayer-commitment-hierarchy.xml").write_bytes(
+                ET.tostring(hierarchy, encoding="utf-8")
+            )
+            visible_text = [
+                normal(node.attrib.get("text", ""))
+                for node in hierarchy.iter("node")
+                if node.attrib.get("text")
+            ]
+            report.append("commitment-visible-text:" + repr(visible_text[-30:]))
+        except RuntimeError as exc:
+            report.append("commitment-hierarchy-error:" + str(exc))
         raise RuntimeError("The prayer commitment screen could not be confirmed.")
     report.append("dismissed:prayer-commitment")
     return True
