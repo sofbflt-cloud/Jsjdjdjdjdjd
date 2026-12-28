@@ -191,9 +191,9 @@ jobs:
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ../../release/RAFIQAK-Android-armeabi-v7a.apk
           cp build/app/outputs/flutter-apk/app-x86_64-release.apk ../../release/RAFIQAK-Android-x86_64.apk
           cp build/app/outputs/bundle/release/app-release.aab ../../release/RAFIQAK-Android.aab
+          APP_VERSION="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
           cd ../../release
           sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab > SHA256SUMS.txt
-          APP_VERSION="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
           cat > BUILD-INFO.txt <<EOF
           Application: رفيقك
           Package: com.saip.awan
