@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/quran-notifications-tasbih-polish
+      - main
     paths:
       - 'apps/noor/**'
       - 'tools/android_emulator_smoke.py'
@@ -195,7 +196,7 @@ jobs:
           cat > BUILD-INFO.txt <<EOF
           Application: رفيقك
           Package: com.saip.awan
-          Version: 1.2.2+104
+          Version: 1.2.2+117
           Source branch: ${GITHUB_REF_NAME}
           Source commit: ${GITHUB_SHA}
           Flutter channel: stable
@@ -293,7 +294,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: rafeeqak-v1.2.2-ci.${{ github.run_number }}
-          name: رفيقك Android 1.2.2 · build 104
+          name: رفيقك Android 1.2.2 · build 117
           body: |
             Rafeeqak 1.2.2 Android release.
 
