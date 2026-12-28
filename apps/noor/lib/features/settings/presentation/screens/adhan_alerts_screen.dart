@@ -6,7 +6,6 @@ import 'package:awan/core/constants/app_constants.dart';
 import 'package:awan/core/l10n/l10n.dart';
 import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/core/services/audio_manager_service.dart';
-import 'package:awan/core/services/notification_service.dart';
 import 'package:awan/core/services/sound_preview_service.dart';
 import 'package:awan/core/settings/adhan_preferences.dart';
 import 'package:awan/core/settings/app_settings.dart';
@@ -42,53 +41,6 @@ class AdhanAlertsScreen extends ConsumerWidget {
             l10n.adhanAlertHint,
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          if (Theme.of(context).platform == TargetPlatform.android) ...<Widget>[
-            SizedBox(height: 12.h),
-            Card(
-              child: Padding(
-                padding: EdgeInsets.all(14.w),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Icon(Icons.alarm_on, color: Theme.of(context).colorScheme.primary),
-                        SizedBox(width: 8.w),
-                        Expanded(
-                          child: Text(
-                            settings.isArabic
-                                ? 'تفعيل الأذان عند إغلاق التطبيق'
-                                : 'Enable adhan while the app is closed',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 6.h),
-                    Text(
-                      settings.isArabic
-                          ? 'امنح التطبيق صلاحية المنبّهات الدقيقة وملء الشاشة حتى يعمل الأذان في موعده ويوقظ شاشة القفل.'
-                          : 'Allow exact alarms and full-screen alerts so the adhan can ring on time and wake the lock screen.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    SizedBox(height: 10.h),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: () => _enableBackgroundAdhan(context, ref),
-                        icon: const Icon(Icons.notifications_active_outlined),
-                        label: Text(
-                          settings.isArabic
-                              ? 'تفعيل صلاحيات الأذان'
-                              : 'Enable adhan permissions',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
           SizedBox(height: 10.h),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -179,53 +131,6 @@ class AdhanAlertsScreen extends ConsumerWidget {
           SizedBox(height: 14.h),
 
         ],
-      ),
-    );
-  }
-
-  Future<void> _enableBackgroundAdhan(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final bool arabic = ref.read(settingsProvider).isArabic;
-    final NotificationService service = ref.read(notificationServiceProvider);
-
-    final bool notificationsGranted = await service.requestPermissions();
-    if (!context.mounted) return;
-    if (!notificationsGranted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            arabic
-                ? 'يلزم السماح بإشعارات التطبيق أولاً من إعدادات النظام.'
-                : 'Allow app notifications first in Android settings.',
-          ),
-        ),
-      );
-      return;
-    }
-
-    final ({bool exactAlarm, bool fullScreen}) access =
-        await service.requestAdhanBackgroundAccess();
-    if (!context.mounted) return;
-
-    // Recreate the OS-owned alarms after the special-access screens return.
-    // This upgrades any previous inexact alarms to exact alarms immediately.
-    await _rearm(ref);
-    if (!context.mounted) return;
-
-    final bool complete = access.exactAlarm && access.fullScreen;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          complete
-              ? (arabic
-                  ? 'تم تفعيل صلاحيات الأذان وإعادة جدولة المواقيت.'
-                  : 'Adhan permissions enabled and prayer alarms rescheduled.')
-              : (arabic
-                  ? 'بعض الصلاحيات لم تُمنح. افتح إعدادات التطبيق وفعّل المنبّهات الدقيقة وملء الشاشة.'
-                  : 'Some access is still disabled. Enable exact alarms and full-screen alerts in app settings.'),
-        ),
       ),
     );
   }

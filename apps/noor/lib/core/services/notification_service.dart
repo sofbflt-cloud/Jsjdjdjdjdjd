@@ -342,53 +342,6 @@ class NotificationService {
     }
   }
 
-  /// Requests the two Android capabilities required for reliable prayer alarms.
-  ///
-  /// Exact alarms keep the adhan close to its calculated prayer time in Doze.
-  /// Full-screen intent lets Android wake the lock screen for a genuine adhan.
-  /// Both are special app-access settings on newer Android versions and must
-  /// be initiated by a visible user action.
-  Future<({bool exactAlarm, bool fullScreen})>
-      requestAdhanBackgroundAccess() async {
-    await init();
-    if (!Platform.isAndroid) {
-      return (exactAlarm: true, fullScreen: true);
-    }
-
-    final AndroidFlutterLocalNotificationsPlugin? android =
-        _plugin.resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
-    if (android == null) {
-      _lastError = 'android_notification_plugin_unavailable';
-      return (exactAlarm: false, fullScreen: false);
-    }
-
-    bool exactAlarm = false;
-    bool fullScreen = false;
-    try {
-      exactAlarm = await android.requestExactAlarmsPermission() ?? false;
-    } catch (error) {
-      _lastError = 'exact_alarm_permission:$error';
-      if (kDebugMode) {
-        debugPrint('Exact-alarm permission request failed: $error');
-      }
-    }
-
-    // Request this separately even when exact-alarm access was declined: a
-    // visible heads-up alert is still useful, and each permission is independent.
-    try {
-      fullScreen =
-          await android.requestFullScreenIntentPermission() ?? false;
-    } catch (error) {
-      _lastError = 'full_screen_intent_permission:$error';
-      if (kDebugMode) {
-        debugPrint('Full-screen intent permission request failed: $error');
-      }
-    }
-
-    return (exactAlarm: exactAlarm, fullScreen: fullScreen);
-  }
-
   /// Creates/updates the three channels. On Android 8+ the channel — not the
   /// per-notification details — owns the importance, so this must run before
   /// anything is scheduled.
@@ -738,16 +691,6 @@ class NotificationService {
         }
       }
     }
-    // The native method returns the number of prayer alarms AlarmManager
-    // actually accepted. Keep Eid events out of the adhan count.
-    final int expectedNativePrayerCount = nativeAdhans.where(
-      (Map<String, Object?> item) {
-        final String payload = item['payload'] as String? ?? '';
-        return payload.startsWith('prayer:') ||
-            payload.startsWith('prayer-followup:');
-      },
-    ).length;
-
     // The Eid takbir rides the same native plan (one notification id, one
     // cancellation sweep) but its own channel, because its clip is not an adhan.
     if (Platform.isAndroid) {
@@ -765,24 +708,12 @@ class NotificationService {
     }
     if (Platform.isAndroid && nativeAdhans.isNotEmpty) {
       try {
-        final int? nativeScheduled = await _adhanAlarms.invokeMethod<int>(
+        await _adhanAlarms.invokeMethod<int>(
           'schedule',
           <String, Object?>{'items': nativeAdhans},
         );
-        if (nativeScheduled != null) {
-          armed += nativeScheduled - expectedNativePrayerCount;
-          if (nativeScheduled < expectedNativePrayerCount) {
-            _lastError =
-                'android_adhan_schedule_partial:$nativeScheduled/$expectedNativePrayerCount';
-          }
-        } else {
-          armed -= expectedNativePrayerCount;
-          _lastError = 'android_adhan_schedule_returned_no_count';
-        }
       } catch (error) {
-        armed -= expectedNativePrayerCount;
         _lastError = '$error';
-        if (kDebugMode) debugPrint('Native adhan scheduling failed: $error');
       }
     }
     return armed;

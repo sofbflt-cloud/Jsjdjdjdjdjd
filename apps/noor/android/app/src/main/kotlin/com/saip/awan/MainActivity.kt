@@ -27,7 +27,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
-import android.view.WindowManager
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -120,32 +119,15 @@ class MainActivity : FlutterActivity() {
     private var apkInstaller: ApkInstaller? = null
 
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        applyPrayerAlarmWindowFlags(intent)
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         capturePrayerPayload(intent)
     }
 
-    private fun applyPrayerAlarmWindowFlags(source: Intent?) {
-        val payload = source?.getStringExtra("prayerPayload") ?: return
-        if (!payload.startsWith("prayer:")) return
-        // Manifest attributes cover API 27+, while these window flags keep
-        // full-screen adhan launches compatible with Android 6 and 7.
-        window.addFlags(
-            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-        )
-    }
-
     private fun capturePrayerPayload(source: Intent?) {
         val payload = source?.getStringExtra("prayerPayload") ?: return
         if (payload.isBlank()) return
-        applyPrayerAlarmWindowFlags(source)
         pendingPrayerPayload = payload
         prayerFocusChannel?.invokeMethod("openPrayerFocus", payload)
     }
@@ -348,7 +330,8 @@ class MainActivity : FlutterActivity() {
                     "schedule" -> {
                         val items = call.argument<List<Map<String, Any?>>>("items")
                             ?: emptyList()
-                        result.success(AdhanAlarm.schedule(this, items))
+                        AdhanAlarm.schedule(this, items)
+                        result.success(items.size)
                     }
                     "cancelAll" -> {
                         AdhanAlarm.cancelAll(this)

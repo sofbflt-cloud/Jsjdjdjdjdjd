@@ -33,11 +33,11 @@ class QuranPdfReaderScreen extends StatefulWidget {
 
 class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
   static const List<String> _pdfUrls = <String>[
-    // Primary PDF host.
+    // The direct file link supplied for this release.
+    'https://www.mediafire.com/download/q6633wfx6omluxu',
+    // Fallback host. The downloaded bytes must pass the same SHA-256,
+    // file-size and 576-page checks before they are accepted.
     'https://www.islamdoc.com/Coran/WARSH__MADINAH.pdf',
-    // Independent mirror for networks that cannot reach the primary host.
-    // It is accepted only if it matches the exact same SHA-256, size and pages.
-    'https://archive.org/download/quran-pdf-warsh/%D9%85%D8%B5%D8%AD%D9%81%20%D8%A7%D9%84%D9%85%D8%AF%D9%8A%D9%86%D8%A9-%D9%88%D8%B1%D8%B4.pdf',
   ];
   static const int _expectedBytes = 153106439;
   static const int _pageCount = 576;

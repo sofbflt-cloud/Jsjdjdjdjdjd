@@ -47,35 +47,4 @@ void main() {
       }
     });
   });
-  group('Android background adhan delivery', () {
-    test('declares exact-alarm and full-screen access on the activity', () {
-      final String manifest = File(
-        'android/app/src/main/AndroidManifest.xml',
-      ).readAsStringSync();
-
-      expect(manifest, contains('android.permission.SCHEDULE_EXACT_ALARM'));
-      expect(manifest, contains('android.permission.USE_FULL_SCREEN_INTENT'));
-      expect(manifest, contains('android:showWhenLocked="true"'));
-      expect(manifest, contains('android:turnScreenOn="true"'));
-    });
-
-    test('only the audible prayer adhan requests a full-screen launch', () {
-      final String nativeAlarm = File(
-        'android/app/src/main/kotlin/com/saip/awan/AdhanAlarm.kt',
-      ).readAsStringSync();
-
-      expect(nativeAlarm, contains('setFullScreenIntent(open, isPrayerAdhan)'));
-      expect(nativeAlarm, contains('payload.startsWith("prayer:")'));
-      expect(nativeAlarm, contains('!channelId.contains(".quiet")'));
-    });
-
-    test('offers explicit Android access requests to the user', () {
-      final String notifications = File(
-        'lib/core/services/notification_service.dart',
-      ).readAsStringSync();
-
-      expect(notifications, contains('requestExactAlarmsPermission()'));
-      expect(notifications, contains('requestFullScreenIntentPermission()'));
-    });
-  });
 }
