@@ -65,11 +65,28 @@ def clear_app_data() -> None:
 
 
 def grant_runtime_permissions() -> None:
-    for permission in (
+    sdk_value = adb(
+        "shell", "getprop", "ro.build.version.sdk",
+        capture=True,
+    ).strip()
+    try:
+        sdk = int(sdk_value)
+    except ValueError as exc:
+        raise RuntimeError(
+            f"Could not determine Android SDK level for runtime permissions: {sdk_value!r}"
+        ) from exc
+
+    permissions = [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.POST_NOTIFICATIONS",
-    ):
+    ]
+    # POST_NOTIFICATIONS was introduced in Android 13 (API 33). Attempting to
+    # grant it on Android 11 makes PackageManager emit an Unknown permission
+    # error, so only request it on releases where it exists.
+    if sdk >= 33:
+        permissions.append("android.permission.POST_NOTIFICATIONS")
+
+    for permission in permissions:
         adb("shell", "pm", "grant", PACKAGE, permission, check=False)
 
 
