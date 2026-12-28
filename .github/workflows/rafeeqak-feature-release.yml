@@ -9,6 +9,7 @@ on:
       - 'apps/noor/**'
       - 'tools/sign_android_apks.py'
       - 'tools/rafeeqak_analyzer_fixes.py'
+      - '.github/workflows/rafeeqak-feature-release.yml'
 
 permissions:
   contents: write
@@ -85,51 +86,69 @@ jobs:
         working-directory: apps/noor
         run: flutter pub get
 
-      - name: Generate the committed app icon and splash resources
+      - name: Generate launcher and splash from the supplied Quran Majeed artwork
         working-directory: apps/noor
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          from PIL import Image, ImageDraw
+          from PIL import Image
 
-          size = 1024
-          background = (9, 39, 31, 255)
-          gold = (222, 184, 92, 255)
-          cream = (250, 239, 203, 255)
+          source_path = Path("img/quran_app_icon.jpg")
+          if not source_path.is_file():
+              raise SystemExit("The supplied Quran Majeed launcher image is missing.")
+          source = Image.open(source_path).convert("RGB")
+          if source.width < 300 or source.height < 300:
+              raise SystemExit(f"Launcher source is unexpectedly small: {source.size}")
 
-          def draw(path: str, adaptive: bool = False) -> None:
-              image = Image.new("RGBA", (size, size), (0, 0, 0, 0) if adaptive else background)
-              canvas = ImageDraw.Draw(image)
-              if not adaptive:
-                  canvas.rounded_rectangle((24, 24, 1000, 1000), radius=190, fill=background)
-                  for radius in range(380, 490, 26):
-                      canvas.arc((512-radius, 512-radius, 512+radius, 512+radius),
-                                 205, 335, fill=(39, 86, 68, 255), width=5)
-              canvas.arc((205, 95, 819, 785), 180, 360, fill=gold, width=30)
-              canvas.line((205, 440, 205, 785), fill=gold, width=30)
-              canvas.line((819, 440, 819, 785), fill=gold, width=30)
-              canvas.ellipse((260, 270, 555, 565), fill=gold)
-              canvas.ellipse((345, 235, 610, 520),
-                             fill=background if not adaptive else (0, 0, 0, 0))
-              canvas.polygon([(270, 590), (512, 650), (512, 825), (270, 760)],
-                             fill=cream, outline=gold)
-              canvas.polygon([(512, 650), (754, 590), (754, 760), (512, 825)],
-                             fill=(239, 220, 170, 255), outline=gold)
-              canvas.line((512, 650, 512, 824), fill=gold, width=8)
-              for y in (675, 705, 735):
-                  canvas.line((310, y, 474, y+39), fill=(142, 111, 52, 255), width=5)
-                  canvas.line((550, y+39, 714, y), fill=(142, 111, 52, 255), width=5)
-              canvas.line((330, 850, 694, 850), fill=gold, width=16)
-              canvas.line((512, 825, 512, 906), fill=gold, width=12)
-              output = Path(path)
-              output.parent.mkdir(parents=True, exist_ok=True)
-              image.save(output)
+          # Keep the complete silver Arabic mark and English subtitle. Only the
+          # black canvas is made transparent for the adaptive foreground.
+          mask = source.convert("L").point(lambda value: 255 if value > 24 else 0)
+          bounds = mask.getbbox()
+          if bounds is None:
+              raise SystemExit("The supplied Quran Majeed artwork is empty.")
+          padding = 44
+          bounds = (
+              max(0, bounds[0] - padding),
+              max(0, bounds[1] - padding),
+              min(source.width, bounds[2] + padding),
+              min(source.height, bounds[3] + padding),
+          )
+          art = source.crop(bounds).convert("RGBA")
+          luminance = art.convert("L")
+          alpha = luminance.point(
+              lambda value: max(0, min(255, int((value - 8) * 255 / 62)))
+          )
+          art.putalpha(alpha)
 
-          draw("img/icon_legacy.png")
-          draw("img/adaptive_foreground.png", True)
-          draw("img/logo_mark.png", True)
+          def centered(size: int, safe: int) -> Image.Image:
+              scale = min(safe / art.width, safe / art.height)
+              resized = art.resize(
+                  (round(art.width * scale), round(art.height * scale)),
+                  Image.Resampling.LANCZOS,
+              )
+              canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+              canvas.alpha_composite(
+                  resized,
+                  ((size - resized.width) // 2, (size - resized.height) // 2),
+              )
+              return canvas
+
+          foreground = centered(1024, 700)
+          legacy = Image.new("RGBA", (1024, 1024), (0, 0, 0, 255))
+          legacy.alpha_composite(foreground)
+          small_foreground = centered(512, 355)
+          splash_mark = Image.new("RGBA", (512, 512), (0, 0, 0, 255))
+          splash_mark.alpha_composite(small_foreground)
+
+          Path("img").mkdir(parents=True, exist_ok=True)
+          Path("assets/images").mkdir(parents=True, exist_ok=True)
+          legacy.save("img/icon_legacy.png", optimize=True)
+          foreground.save("img/adaptive_foreground.png", optimize=True)
+          splash_mark.save("img/logo_mark.png", optimize=True)
+          splash_mark.save("assets/images/rafiqak_logo.png", optimize=True)
+          print(f"Generated launcher assets from {source_path} ({source.width}x{source.height}).")
           PY
           dart run flutter_launcher_icons
           dart run flutter_native_splash:create
