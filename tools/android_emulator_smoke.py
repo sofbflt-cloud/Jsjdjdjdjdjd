@@ -427,68 +427,68 @@ def main() -> int:
         screenshot(args.output, "02-dashboard-offline.png")
         report["checks"]["dashboard_opens_after_initialization"] = process_is_alive()
 
-def wait_for_mushaf_download(report: dict[str, object], interactions: list[str]) -> None:
-    """Exercise the actual first-run Warsh download, not the retired bundled-text reader."""
-    prompt_title = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
-    download_now = ["تنزيل الآن", "Download now"]
-    download_button = ["تنزيل المصحف الآن", "Download Mushaf"]
-    page_markers = ["من 576", "of 576", "/ 576"]
+    def wait_for_mushaf_download(report: dict[str, object], interactions: list[str]) -> None:
+        """Exercise the actual first-run Warsh download, not the retired bundled-text reader."""
+        prompt_title = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
+        download_now = ["تنزيل الآن", "Download now"]
+        download_button = ["تنزيل المصحف الآن", "Download Mushaf"]
+        page_markers = ["من 576", "of 576", "/ 576"]
 
-    if not wait_for(prompt_title, timeout=45):
-        raise RuntimeError("The first-launch Warsh Mushaf download prompt was not shown.")
+        if not wait_for(prompt_title, timeout=45):
+            raise RuntimeError("The first-launch Warsh Mushaf download prompt was not shown.")
 
-    report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
-    if not tap_labels(download_now, timeout=20, scroll=False, report=interactions):
-        raise RuntimeError("The first-launch Mushaf prompt did not expose Download now.")
+        report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
+        if not tap_labels(download_now, timeout=20, scroll=False, report=interactions):
+            raise RuntimeError("The first-launch Mushaf prompt did not expose Download now.")
 
-    if not wait_for(download_button, timeout=45):
-        if not wait_for(page_markers, timeout=8):
-            raise RuntimeError("The PDF reader did not expose its download action after the first-launch prompt.")
-        report["checks"]["warsh_mushaf_already_available"] = True
-        return
-
-    if not tap_labels(download_button, timeout=20, scroll=False, report=interactions):
-        raise RuntimeError("The complete Warsh Mushaf download button could not be activated.")
-    report["checks"]["warsh_mushaf_download_started"] = True
-    screenshot(FAILURE_OUTPUT, "03-warsh-download-started.png")
-
-    deadline = time.time() + 37 * 60
-    last_capture = 0.0
-    while time.time() < deadline:
-        if wait_for(page_markers, timeout=2):
-            report["checks"]["warsh_mushaf_downloaded_and_opened"] = True
-            screenshot(FAILURE_OUTPUT, "04-warsh-mushaf-page-1.png")
+        if not wait_for(download_button, timeout=45):
+            if not wait_for(page_markers, timeout=8):
+                raise RuntimeError("The PDF reader did not expose its download action after the first-launch prompt.")
+            report["checks"]["warsh_mushaf_already_available"] = True
             return
-        if visible(["تعذّر تنزيل المصحف", "The download failed", "لم تُحفظ نسخة غير مكتملة", "could not be verified"]):
-            raise RuntimeError("The app reported a Warsh Mushaf download or integrity-validation error.")
-        if time.time() - last_capture > 90:
-            screenshot(FAILURE_OUTPUT, "03-warsh-download-progress.png")
-            last_capture = time.time()
-        time.sleep(3)
 
-    raise RuntimeError("The 576-page Warsh Mushaf did not finish downloading and opening within 37 minutes.")
+        if not tap_labels(download_button, timeout=20, scroll=False, report=interactions):
+            raise RuntimeError("The complete Warsh Mushaf download button could not be activated.")
+        report["checks"]["warsh_mushaf_download_started"] = True
+        screenshot(FAILURE_OUTPUT, "03-warsh-download-started.png")
+
+        deadline = time.time() + 37 * 60
+        last_capture = 0.0
+        while time.time() < deadline:
+            if wait_for(page_markers, timeout=2):
+                report["checks"]["warsh_mushaf_downloaded_and_opened"] = True
+                screenshot(FAILURE_OUTPUT, "04-warsh-mushaf-page-1.png")
+                return
+            if visible(["تعذّر تنزيل المصحف", "The download failed", "لم تُحفظ نسخة غير مكتملة", "could not be verified"]):
+                raise RuntimeError("The app reported a Warsh Mushaf download or integrity-validation error.")
+            if time.time() - last_capture > 90:
+                screenshot(FAILURE_OUTPUT, "03-warsh-download-progress.png")
+                last_capture = time.time()
+            time.sleep(3)
+
+        raise RuntimeError("The 576-page Warsh Mushaf did not finish downloading and opening within 37 minutes.")
 
 
-def verify_mushaf_offline(report: dict[str, object], interactions: list[str]) -> None:
-    """Disable networking, restart the app, and reopen the locally saved PDF."""
-    adb("shell", "svc", "wifi", "disable", check=False)
-    adb("shell", "svc", "data", "disable", check=False)
-    report["network_disabled_on_emulator"] = True
-    report["checks"]["network_disabled_after_download"] = True
+    def verify_mushaf_offline(report: dict[str, object], interactions: list[str]) -> None:
+        """Disable networking, restart the app, and reopen the locally saved PDF."""
+        adb("shell", "svc", "wifi", "disable", check=False)
+        adb("shell", "svc", "data", "disable", check=False)
+        report["network_disabled_on_emulator"] = True
+        report["checks"]["network_disabled_after_download"] = True
 
-    adb("shell", "am", "force-stop", PACKAGE, check=False)
-    launch_app()
-    if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=75):
-        raise RuntimeError("The dashboard did not reopen after networking was disabled.")
+        adb("shell", "am", "force-stop", PACKAGE, check=False)
+        launch_app()
+        if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=75):
+            raise RuntimeError("The dashboard did not reopen after networking was disabled.")
 
-    if not tap_labels(["القرآن الكريم", "Quran"], timeout=30, report=interactions):
-        raise RuntimeError("The Quran shortcut was not reachable after the offline restart.")
-    if not wait_for(["من 576", "of 576", "/ 576"], timeout=45):
-        raise RuntimeError("The saved Warsh PDF did not reopen after the app restarted offline.")
+        if not tap_labels(["القرآن الكريم", "Quran"], timeout=30, report=interactions):
+            raise RuntimeError("The Quran shortcut was not reachable after the offline restart.")
+        if not wait_for(["من 576", "of 576", "/ 576"], timeout=45):
+            raise RuntimeError("The saved Warsh PDF did not reopen after the app restarted offline.")
 
-    screenshot(FAILURE_OUTPUT, "05-warsh-mushaf-offline-after-restart.png")
-    report["checks"]["warsh_mushaf_reopens_offline_after_restart"] = True
-    back_to_dashboard(interactions)
+        screenshot(FAILURE_OUTPUT, "05-warsh-mushaf-offline-after-restart.png")
+        report["checks"]["warsh_mushaf_reopens_offline_after_restart"] = True
+        back_to_dashboard(interactions)
 
 
     # The Quran route is a one-time downloadable PDF, not a bundled text index.
