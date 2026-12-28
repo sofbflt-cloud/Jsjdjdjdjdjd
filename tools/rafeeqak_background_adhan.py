@@ -36,6 +36,7 @@ FILES = {
         "android/app/src/main/kotlin/com/saip/awan/AdhanAlarm.kt",
         (
             "setFullScreenIntent(open, isPrayerAdhan && canUseFullScreen)",
+            "val isFullAdhan = channel.contains(\"s-adhan1\") || channel.contains(\"s-adhan2\")",
             "AdhanPlaybackService.start(context, title, body, channel, countdown, payload)",
             "rearmAfterTimeZoneChange",
             "fun schedule(context: Context, items: List<Map<String, Any?>>): Int",
