@@ -193,10 +193,11 @@ jobs:
           cp build/app/outputs/bundle/release/app-release.aab ../../release/RAFIQAK-Android.aab
           cd ../../release
           sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab > SHA256SUMS.txt
+          APP_VERSION="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
           cat > BUILD-INFO.txt <<EOF
           Application: رفيقك
           Package: com.saip.awan
-          Version: 1.2.2+117
+          Version: ${APP_VERSION}
           Source branch: ${GITHUB_REF_NAME}
           Source commit: ${GITHUB_SHA}
           Flutter channel: stable
@@ -294,7 +295,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: rafeeqak-v1.2.2-ci.${{ github.run_number }}
-          name: رفيقك Android 1.2.2 · build 117
+          name: رفيقك Android 1.2.2
           body: |
             Rafeeqak 1.2.2 Android release.
 
