@@ -23,6 +23,7 @@ class AppSettings {
     this.longitude = 31.2357,
     this.cityAr = 'القاهرة',
     this.cityEn = 'Cairo',
+    this.timeZoneId,
     this.calcMethod = 'egyptian',
     this.prayerTimesSource = 'authority',
     this.madhab = 'shafi',
@@ -104,6 +105,9 @@ class AppSettings {
   final double longitude;
   final String cityAr;
   final String cityEn;
+
+  /// IANA zone for the selected location; null follows the device zone.
+  final String? timeZoneId;
 
   /// True when the coordinates are still the built-in default because no fix
   /// has ever been taken — automatic mode that has not answered yet.
@@ -270,6 +274,7 @@ class AppSettings {
     double? longitude,
     String? cityAr,
     String? cityEn,
+    String? timeZoneId,
     String? calcMethod,
     String? prayerTimesSource,
     String? madhab,
@@ -336,6 +341,7 @@ class AppSettings {
       longitude: longitude ?? this.longitude,
       cityAr: cityAr ?? this.cityAr,
       cityEn: cityEn ?? this.cityEn,
+      timeZoneId: timeZoneId ?? this.timeZoneId,
       calcMethod: calcMethod ?? this.calcMethod,
       prayerTimesSource: prayerTimesSource ?? this.prayerTimesSource,
       madhab: madhab ?? this.madhab,
@@ -408,6 +414,7 @@ class AppSettings {
         'longitude': longitude,
         'cityAr': cityAr,
         'cityEn': cityEn,
+        'timeZoneId': timeZoneId,
         'calcMethod': calcMethod,
         'prayerTimesSource': prayerTimesSource,
         'madhab': madhab,
@@ -510,6 +517,7 @@ class AppSettings {
       longitude: (json['longitude'] as num?)?.toDouble() ?? defaults.longitude,
       cityAr: pick<String>('cityAr', defaults.cityAr),
       cityEn: pick<String>('cityEn', defaults.cityEn),
+      timeZoneId: json['timeZoneId'] is String ? json['timeZoneId'] as String : defaults.timeZoneId,
       calcMethod: pick<String>('calcMethod', defaults.calcMethod),
       prayerTimesSource: pick<String>('prayerTimesSource', defaults.prayerTimesSource),
       madhab: pick<String>('madhab', defaults.madhab),
