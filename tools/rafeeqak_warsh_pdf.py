@@ -85,7 +85,8 @@ replace_once(
     shell_path,
     "  bool _focusVisible = false;\n",
     "  bool _focusVisible = false;\n"
-    "  bool _startupReady = false;\n",
+    "  bool _startupReady = false;\n"
+    "  String? _deferredPrayerPayload;\n",
     "defer prayer focus until startup prompts finish",
 )
 replace_once(
@@ -101,8 +102,13 @@ replace_once(
     shell_path,
     "    await _consumePendingPrayerPayload();\n"
     "    await _maybeShowLatestPrayer();\n",
-    "    await _consumePendingPrayerPayload();\n"
     "    _startupReady = true;\n"
+    "    final String? deferredPayload = _deferredPrayerPayload;\n"
+    "    _deferredPrayerPayload = null;\n"
+    "    if (deferredPayload != null) {\n"
+    "      await _openPrayerFocusFromPayload(deferredPayload);\n"
+    "    }\n"
+    "    await _consumePendingPrayerPayload();\n"
     "    await _maybeShowLatestPrayer();\n",
     "defer prayer focus until startup prompts finish",
 )
@@ -113,6 +119,21 @@ replace_once(
     "  Future<void> _maybeShowLatestPrayer() async {\n"
     "    if (!mounted || _focusVisible || !_startupReady) return;\n",
     "prevent prayer focus from covering startup prompts",
+)
+replace_once(
+    shell_path,
+    "  Future<void> _openPrayerFocusFromPayload(String payload) async {\n"
+    "    if (!mounted || _focusVisible || !ref.read(settingsProvider).prayerFocusEnabled) {\n"
+    "      return;\n"
+    "    }\n",
+    "  Future<void> _openPrayerFocusFromPayload(String payload) async {\n"
+    "    if (!mounted) return;\n"
+    "    if (!_startupReady) {\n"
+    "      _deferredPrayerPayload = payload;\n"
+    "      return;\n"
+    "    }\n"
+    "    if (_focusVisible || !ref.read(settingsProvider).prayerFocusEnabled) return;\n",
+    "defer native prayer screen while first-run Mushaf prompt is open",
 )
 
 prompt_method = r"""
@@ -260,9 +281,16 @@ class QuranShortcutCard extends StatelessWidget {
 write(card_path, card_source)
 
 
-# 4) Fail early if upstream changes remove the screen that this patch depends on.
+# 4) Prefer the exact MediaFire file supplied for this release, and fail early
+# if upstream removes the verified 576-page PDF reader.
+replace_once(
+    "lib/features/quran_tafseer/presentation/screens/quran_pdf_reader_screen.dart",
+    "  static const String _pdfUrl =\\n      'https://www.islamdoc.com/Coran/WARSH__MADINAH.pdf';",
+    "  static const String _pdfUrl =\\n      'https://www.mediafire.com/download/q6633wfx6omluxu';",
+    "use the user-provided MediaFire file",
+)
 reader = read("lib/features/quran_tafseer/presentation/screens/quran_pdf_reader_screen.dart")
-if "package:pdfx/pdfx.dart" not in reader or "_expectedBytes = 153106439" not in reader:
+if "package:pdfx/pdfx.dart" not in reader or "_expectedBytes = 153106439" not in reader or "mediafire.com/download/q6633wfx6omluxu" not in reader:
     raise SystemExit("The Warsh PDF reader is missing or no longer targets the verified 576-page PDF.")
 
 print("Warsh Mushaf integration applied: pdfx dependency, first-launch prompt, and direct PDF dashboard route.")

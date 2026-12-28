@@ -459,9 +459,13 @@ def main() -> int:
         # Dismiss it here so the upgrade's data-retention checks can continue;
         # the Quran-specific section below opens the reader and downloads it.
         mushaf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
-        if wait_for(mushaf_prompt, timeout=45):
+        if wait_for_without_prayer_commitment(
+            mushaf_prompt, timeout=45, report=interactions
+        ):
             report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
-            if not tap_labels(["لاحقًا", "Later"], timeout=12, scroll=False, report=interactions):
+            if not tap_labels_without_prayer_commitment(
+                ["لاحقًا", "Later"], timeout=20, scroll=False, report=interactions
+            ):
                 raise RuntimeError("The first-launch Mushaf prompt could not be dismissed with Later.")
         if not wait_for_without_prayer_commitment(
             ["صلوات اليوم", "today prayers", "الفجر"],
@@ -501,9 +505,13 @@ def main() -> int:
         launch_app()
         time.sleep(8)
         mushaf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
-        if wait_for(mushaf_prompt, timeout=45):
+        if wait_for_without_prayer_commitment(
+            mushaf_prompt, timeout=45, report=interactions
+        ):
             report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
-            if not tap_labels(["لاحقًا", "Later"], timeout=12, scroll=False, report=interactions):
+            if not tap_labels_without_prayer_commitment(
+                ["لاحقًا", "Later"], timeout=20, scroll=False, report=interactions
+            ):
                 raise RuntimeError("The first-launch Mushaf prompt could not be dismissed with Later.")
         if not wait_for_without_prayer_commitment(
             ["متابعة", "Continue"],
@@ -533,9 +541,13 @@ def main() -> int:
         download_button = ["تنزيل المصحف الآن", "Download Mushaf"]
         page_markers = ["من 576", "of 576", "/ 576"]
 
-        if wait_for(prompt_title, timeout=8):
+        if wait_for_without_prayer_commitment(
+            prompt_title, timeout=8, report=interactions
+        ):
             report["checks"]["first_launch_mushaf_download_prompt_shown"] = True
-            if not tap_labels(download_now, timeout=20, scroll=False, report=interactions):
+            if not tap_labels_without_prayer_commitment(
+                download_now, timeout=20, scroll=False, report=interactions
+            ):
                 raise RuntimeError("The first-launch Mushaf prompt did not expose Download now.")
         else:
             checks = report.get("checks", {})

@@ -26,9 +26,9 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
         raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
     return source.replace(old, new, 1)
 
-# Use the attached image as a single black-and-silver lockup. Keep the Arabic
-# calligraphy and English caption entirely inside Android's adaptive safe zone.
-asset_path = TOOL_DIR / "assets/rafeeqak-icon.webp.b64"
+# Use the user's supplied Quran Majeed artwork and keep the full Arabic
+# calligraphy plus English caption inside Android's adaptive-icon safe zone.
+asset_path = TOOL_DIR / "assets/quran-majeed-icon.jpg.b64"
 if not asset_path.is_file():
     raise SystemExit(f"Missing supplied icon asset: {asset_path}")
 source_bytes = base64.b64decode(asset_path.read_text(encoding="ascii").strip(), validate=True)

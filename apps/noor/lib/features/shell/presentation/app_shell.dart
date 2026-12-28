@@ -53,6 +53,7 @@ class _AppShellState extends ConsumerState<AppShell>
   Timer? _focusPollTimer;
   bool _focusVisible = false;
   bool _startupReady = false;
+  String? _deferredPrayerPayload;
 
   @override
   void initState() {
@@ -81,8 +82,13 @@ class _AppShellState extends ConsumerState<AppShell>
     } catch (_) {}
     await _topUpAdhanSchedule();
     await _armSilenceWindows();
-    await _consumePendingPrayerPayload();
     _startupReady = true;
+    final String? deferredPayload = _deferredPrayerPayload;
+    _deferredPrayerPayload = null;
+    if (deferredPayload != null) {
+      await _openPrayerFocusFromPayload(deferredPayload);
+    }
+    await _consumePendingPrayerPayload();
     await _maybeShowLatestPrayer();
   }
 
@@ -202,9 +208,12 @@ class _AppShellState extends ConsumerState<AppShell>
   }
 
   Future<void> _openPrayerFocusFromPayload(String payload) async {
-    if (!mounted || _focusVisible || !ref.read(settingsProvider).prayerFocusEnabled) {
+    if (!mounted) return;
+    if (!_startupReady) {
+      _deferredPrayerPayload = payload;
       return;
     }
+    if (_focusVisible || !ref.read(settingsProvider).prayerFocusEnabled) return;
     final String prefix = payload.startsWith('prayer-followup:')
         ? 'prayer-followup:'
         : 'prayer:';
