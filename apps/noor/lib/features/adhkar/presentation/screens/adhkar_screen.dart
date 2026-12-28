@@ -4,7 +4,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:awan/core/utils/extensions.dart';
 import 'package:awan/features/adhkar/data/adhkar_progress_store.dart';
-import 'package:awan/features/adhkar/data/adhkar_reminders.dart';
 import 'package:awan/features/adhkar/domain/entities/adhkar_item.dart';
 import 'package:awan/features/adhkar/presentation/providers/adhkar_providers.dart';
 import 'package:awan/features/adhkar/presentation/screens/adhkar_player_screen.dart';
