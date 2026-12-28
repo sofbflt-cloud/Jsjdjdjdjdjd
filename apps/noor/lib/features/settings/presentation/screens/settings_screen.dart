@@ -228,8 +228,8 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: Text(
                   settings.prayerTimesSource == 'authority'
                       ? (ui.isArabic
-                          ? 'مواقيت حسب موقعك وطريقة البلد، مع حفظ آخر جدول للعمل دون إنترنت'
-                          : 'Country/authority timetable for your location, cached for offline use')
+                          ? 'جدول Iqamah: جدول الجهة الوطنية عند توفره، وإلا طريقة الحساب المعتادة للبلد؛ ويُحفظ للعمل دون إنترنت'
+                          : 'Iqamah data: national timetable when published, otherwise the country's usual calculation method; cached for offline use')
                       : (ui.isArabic
                           ? 'حساب محلي يعمل دون إنترنت'
                           : 'On-device calculation, works offline'),
@@ -270,7 +270,7 @@ class SettingsScreen extends ConsumerWidget {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       onPressed: () => launchUrl(
-                        Uri.parse('https://iqamah.org'),
+                        Uri.parse('https://iqamah.org/guide/'),
                         mode: LaunchMode.externalApplication,
                       ),
                       child: Text(
