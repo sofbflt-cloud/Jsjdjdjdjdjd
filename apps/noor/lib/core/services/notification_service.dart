@@ -180,8 +180,6 @@ class NotificationService {
             ),
           ),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          uiLocalNotificationDateInterpretation:
-              UILocalNotificationDateInterpretation.absoluteTime,
           payload: 'father:mercy',
         );
         scheduled++;
@@ -218,8 +216,6 @@ class NotificationService {
             ),
           ),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          uiLocalNotificationDateInterpretation:
-              UILocalNotificationDateInterpretation.absoluteTime,
           payload: 'salawat:12h',
         );
         scheduled++;
@@ -727,8 +723,6 @@ class NotificationService {
           // Required on 17.x (iOS < 15 wall-clock semantics); harmless on newer
           // releases because it is interpreted as the absolute instant, which is
           // exactly what a prayer time is.
-          uiLocalNotificationDateInterpretation:
-              UILocalNotificationDateInterpretation.absoluteTime,
           payload: item.payload,
         );
         armed++;
