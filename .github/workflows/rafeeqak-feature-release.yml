@@ -149,8 +149,18 @@ jobs:
             echo "Flutter analyzer reported errors; refusing to continue."
             exit 1
           fi
+          # Isar 3.1 code generation emits experimental_member_use warnings
+          # inside generated *.g.dart files. Those generated calls are retained
+          # by the pinned generator; all warnings in hand-written source/tests
+          # are release-blocking.
+          NON_GENERATED_WARNINGS="$(grep -E '^warning •' "$LOG" | grep -vE '\.g\.dart:' || true)"
+          if [ -n "$NON_GENERATED_WARNINGS" ]; then
+            echo "Unhandled warnings in handwritten source or tests:"
+            printf '%s\n' "$NON_GENERATED_WARNINGS"
+            exit 1
+          fi
           if [ "$STATUS" -ne 0 ]; then
-            echo "Analyzer returned warnings or infos; see the log artifact."
+            echo "Analyzer exited non-zero only for reviewed generated Isar warnings/infos; see the log artifact."
           fi
 
       - name: Run the complete Flutter test suite
