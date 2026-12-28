@@ -15,6 +15,7 @@ import 'package:awan/core/theme/app_settings_provider.dart';
 import 'package:awan/core/utils/clock_shift.dart';
 import 'package:awan/core/utils/date_x.dart';
 import 'package:awan/features/prayer_engine/domain/repositories/prayer_repository.dart';
+import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/monthly_timetable_screen.dart';
 import 'package:awan/features/mosque_radar/presentation/screens/radar_screen.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/quran_home_screen.dart';
@@ -279,6 +280,30 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.calculate_outlined),
+                title: Text(ui.isArabic ? 'طريقة حساب المواقيت' : 'Prayer calculation method'),
+                subtitle: Text(_prayerMethodLabel(PrayerMethod.fromKey(settings.calcMethod), ui.isArabic)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _pickPrayerMethod(context, ref),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.balance_outlined),
+                title: Text(ui.isArabic ? 'مذهب حساب العصر' : 'Asr juristic school'),
+                subtitle: Text(_asrMadhabLabel(AsrMadhab.fromKey(settings.madhab), ui.isArabic)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _pickAsrMadhab(context, ref),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.public_outlined),
+                title: Text(ui.isArabic ? 'قاعدة العروض العليا' : 'High-latitude rule'),
+                subtitle: Text(_highLatitudeLabel(HighLatitude.fromKey(settings.highLatitudeRule), ui.isArabic)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _pickHighLatitudeRule(context, ref),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.schedule_outlined),
@@ -685,6 +710,140 @@ String _dstDeviceLine(AppLocalizations l10n) {
       ' · $offset';
 }
 
+String _prayerMethodLabel(PrayerMethod method, bool arabic) {
+  final String name = switch (method) {
+    PrayerMethod.muslimWorldLeague => 'Muslim World League',
+    PrayerMethod.egyptian => 'Egyptian General Authority of Survey',
+    PrayerMethod.ummAlQura => 'Umm Al-Qura',
+    PrayerMethod.karachi => 'University of Islamic Sciences, Karachi',
+    PrayerMethod.northAmerica => 'ISNA / North America',
+    PrayerMethod.kuwait => 'Kuwait',
+    PrayerMethod.qatar => 'Qatar',
+    PrayerMethod.dubai => 'Dubai',
+    PrayerMethod.turkiye => 'Türkiye Diyanet',
+    PrayerMethod.singapore => 'Singapore',
+    PrayerMethod.tehran => 'Tehran',
+    PrayerMethod.jordan => 'Jordan',
+    PrayerMethod.tunisia => 'Tunisia',
+    PrayerMethod.algerian => 'Algerian method',
+    PrayerMethod.morocco => 'Morocco method',
+    PrayerMethod.france => 'France method',
+    PrayerMethod.indonesian => 'Indonesia Kemenag method',
+    PrayerMethod.moonsightingCommittee => 'Moonsighting Committee',
+    PrayerMethod.gulfRegion => 'Gulf Region',
+    PrayerMethod.other => 'Other',
+  };
+  if (!arabic) return name;
+  return switch (method) {
+    PrayerMethod.muslimWorldLeague => 'رابطة العالم الإسلامي',
+    PrayerMethod.egyptian => 'الهيئة المصرية العامة للمساحة',
+    PrayerMethod.ummAlQura => 'أم القرى',
+    PrayerMethod.karachi => 'جامعة العلوم الإسلامية – كراتشي',
+    PrayerMethod.northAmerica => 'ISNA – أمريكا الشمالية',
+    PrayerMethod.kuwait => 'الكويت',
+    PrayerMethod.qatar => 'قطر',
+    PrayerMethod.dubai => 'دبي',
+    PrayerMethod.turkiye => 'ديانت – تركيا',
+    PrayerMethod.singapore => 'سنغافورة',
+    PrayerMethod.tehran => 'طهران',
+    PrayerMethod.jordan => 'الأردن',
+    PrayerMethod.tunisia => 'تونس',
+    PrayerMethod.algerian => 'الطريقة الجزائرية',
+    PrayerMethod.morocco => 'الطريقة المغربية',
+    PrayerMethod.france => 'طريقة فرنسا',
+    PrayerMethod.indonesian => 'طريقة وزارة الشؤون الدينية – إندونيسيا',
+    PrayerMethod.moonsightingCommittee => 'لجنة تحري الهلال',
+    PrayerMethod.gulfRegion => 'منطقة الخليج',
+    PrayerMethod.other => 'أخرى',
+  };
+}
+
+String _asrMadhabLabel(AsrMadhab madhab, bool arabic) =>
+    madhab == AsrMadhab.hanafi
+        ? (arabic ? 'حنفي' : 'Hanafi')
+        : (arabic ? 'شافعي / مالكي / حنبلي' : 'Shafi‘i / Maliki / Hanbali');
+
+String _highLatitudeLabel(HighLatitude rule, bool arabic) => switch (rule) {
+      HighLatitude.middleOfTheNight => arabic ? 'منتصف الليل' : 'Middle of the night',
+      HighLatitude.seventhOfTheNight => arabic ? 'سبع الليل' : 'Seventh of the night',
+      HighLatitude.twilightAngle => arabic ? 'زاوية الشفق' : 'Twilight angle',
+    };
+
+Future<T?> _choosePrayerSetting<T>({
+  required BuildContext context,
+  required String title,
+  required T current,
+  required List<T> values,
+  required String Function(T value) label,
+}) => showModalBottomSheet<T>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (BuildContext sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+              child: Text(title, style: Theme.of(sheetContext).textTheme.titleLarge),
+            ),
+            for (final T value in values)
+              RadioListTile<T>(
+                value: value,
+                groupValue: current,
+                title: Text(label(value)),
+                onChanged: (T? selected) => Navigator.of(sheetContext).pop(selected),
+              ),
+          ],
+        ),
+      ),
+    );
+
+Future<void> _pickPrayerMethod(BuildContext context, WidgetRef ref) async {
+  final bool arabic = ref.read(settingsProvider).isArabic;
+  final PrayerMethod current = PrayerMethod.fromKey(ref.read(settingsProvider).calcMethod);
+  final PrayerMethod? picked = await _choosePrayerSetting<PrayerMethod>(
+    context: context,
+    title: arabic ? 'طريقة حساب أوقات الصلاة' : 'Prayer calculation method',
+    current: current,
+    values: PrayerMethod.values,
+    label: (PrayerMethod value) => _prayerMethodLabel(value, arabic),
+  );
+  if (picked == null || picked == current) return;
+  await ref.read(settingsControllerProvider.notifier).setCalculationMethod(picked.key);
+  if (context.mounted) await _reschedule(context, ref);
+}
+
+Future<void> _pickAsrMadhab(BuildContext context, WidgetRef ref) async {
+  final bool arabic = ref.read(settingsProvider).isArabic;
+  final AsrMadhab current = AsrMadhab.fromKey(ref.read(settingsProvider).madhab);
+  final AsrMadhab? picked = await _choosePrayerSetting<AsrMadhab>(
+    context: context,
+    title: arabic ? 'مذهب حساب العصر' : 'Asr juristic school',
+    current: current,
+    values: AsrMadhab.values,
+    label: (AsrMadhab value) => _asrMadhabLabel(value, arabic),
+  );
+  if (picked == null || picked == current) return;
+  await ref.read(settingsControllerProvider.notifier).setMadhab(picked.key);
+  if (context.mounted) await _reschedule(context, ref);
+}
+
+Future<void> _pickHighLatitudeRule(BuildContext context, WidgetRef ref) async {
+  final bool arabic = ref.read(settingsProvider).isArabic;
+  final HighLatitude current = HighLatitude.fromKey(ref.read(settingsProvider).highLatitudeRule);
+  final HighLatitude? picked = await _choosePrayerSetting<HighLatitude>(
+    context: context,
+    title: arabic ? 'قاعدة العروض العليا' : 'High-latitude rule',
+    current: current,
+    values: HighLatitude.values,
+    label: (HighLatitude value) => _highLatitudeLabel(value, arabic),
+  );
+  if (picked == null || picked == current) return;
+  await ref.read(settingsControllerProvider.notifier).setHighLatitudeRule(picked.key);
+  if (context.mounted) await _reschedule(context, ref);
+}
 class _Section extends StatelessWidget {
   const _Section({required this.title, required this.children});
 
