@@ -20,7 +20,7 @@ double mushafDownloadProgress({
   final int totalBytes =
       reportedTotalBytes > 0 ? reportedTotalBytes : expectedBytes;
   if (totalBytes <= 0 || receivedBytes <= 0) return 0;
-  return (receivedBytes / totalBytes).clamp(0.0, 1.0);
+  return (receivedBytes / totalBytes).clamp(0.0, 1.0).toDouble();
 }
 
 /// The complete Madinah Mushaf, Warsh narration, kept in private app storage.
