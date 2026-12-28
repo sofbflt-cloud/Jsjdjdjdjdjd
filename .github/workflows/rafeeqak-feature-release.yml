@@ -10,6 +10,7 @@ on:
       - 'tools/sign_android_apks.py'
       - 'tools/rafeeqak_analyzer_fixes.py'
       - 'tools/android_emulator_smoke.py'
+      - 'tools/test_android_emulator_smoke.py'
       - '.github/workflows/rafeeqak-feature-release.yml'
   workflow_dispatch:
 
@@ -157,6 +158,9 @@ jobs:
 
       - name: Apply reviewed handwritten Dart analyzer fixes
         run: python3 tools/rafeeqak_analyzer_fixes.py apps/noor
+
+      - name: Validate Android emulator smoke-test automation
+        run: python3 tools/test_android_emulator_smoke.py
 
       - name: Run static analysis
         working-directory: apps/noor
