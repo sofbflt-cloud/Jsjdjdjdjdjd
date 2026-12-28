@@ -430,6 +430,25 @@ object AdhanNotification {
 
         // Normally Flutter creates these channels before planning alarms. This
         // native fallback recreates the requested clip if that call was delayed.
+        val vibrationOnly = channelId.contains(".vibrate")
+        val intentionallySilent = channelId.contains(".quiet") ||
+            channelId == "muslim.prayer-focus"
+        if (vibrationOnly || intentionallySilent) {
+            val channel = NotificationChannel(
+                channelId,
+                "تنبيه الصلاة",
+                if (vibrationOnly) NotificationManager.IMPORTANCE_HIGH
+                else NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "تنبيه صلاة هادئ دون تشغيل ملف الأذان"
+                setSound(null, null)
+                enableVibration(vibrationOnly)
+                if (vibrationOnly) vibrationPattern = longArrayOf(0L, 300L, 250L, 300L)
+            }
+            manager.createNotificationChannel(channel)
+            return channelId
+        }
+
         val rawName = when {
             channelId.contains("s-adhan2") -> "adhan_2"
             channelId.contains("s-tanbih1") -> "tanbih_1"
