@@ -42,7 +42,107 @@ def adb(
     *args: str, check: bool = True, capture: bool = False,
     timeout: float = 90,
 ) -> str:
-    return run(["adb", *args], check=check, capture=capture, timeout=timeout)
+    """Run adb with recovery for a transiently unavailable host daemon/device."""
+    command = ["adb", *args]
+    last_output = ""
+    for attempt in range(5):
+        result = subprocess.run(
+            command,
+            check=False,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=timeout,
+        )
+        last_output = result.stdout or ""
+        if result.returncode == 0:
+            if not capture and last_output:
+                sys.stdout.write(last_output)
+            return last_output if capture else ""
+
+        lowered = last_output.casefold()
+        transient = any(
+            marker in lowered
+            for marker in (
+                "unable to connect to adb daemon",
+                "cannot connect to daemon",
+                "failed to start daemon",
+                "connection refused",
+                "device offline",
+                "no devices/emulators found",
+                "no devices found",
+            )
+        )
+        if not transient or attempt == 4:
+            if check:
+                raise subprocess.CalledProcessError(
+                    result.returncode, command, output=last_output
+                )
+            if not capture and last_output:
+                sys.stdout.write(last_output)
+            return last_output if capture else ""
+
+        # The emulator action occasionally starts the emulator before its host
+        # adb daemon is ready. Re-create the daemon and retry the same command
+        # rather than interpreting a transport outage as an app failure.
+        subprocess.run(
+            ["adb", "start-server"],
+            check=False,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=30,
+        )
+        time.sleep(min(3.0, 0.75 * (attempt + 1)))
+
+    if check:
+        raise RuntimeError(f"adb command did not complete: {last_output}")
+    return last_output if capture else ""
+
+
+def wait_for_emulator_ready(timeout: float = 300) -> None:
+    """Wait for a boot-complete Android device and repair adb during startup."""
+    subprocess.run(
+        ["adb", "start-server"],
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=30,
+    )
+    deadline = time.time() + timeout
+    last_state = "not detected"
+    last_devices = ""
+    while time.time() < deadline:
+        last_devices = adb("devices", "-l", check=False, capture=True, timeout=20)
+        try:
+            last_state = adb("get-state", capture=True, timeout=20).strip()
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+            last_state = str(exc)
+            time.sleep(2)
+            continue
+        if last_state == "device":
+            boot = adb(
+                "shell", "getprop", "sys.boot_completed",
+                check=False, capture=True, timeout=20,
+            ).strip()
+            if boot == "1":
+                # Wait for Android's package manager and window manager too;
+                # sys.boot_completed alone can precede first-launch readiness.
+                adb(
+                    "shell", "cmd", "package", "list", "packages", check=False,
+                    capture=True, timeout=30,
+                )
+                adb(
+                    "shell", "wm", "size", check=False,
+                    capture=True, timeout=20,
+                )
+                return
+        time.sleep(3)
+    raise RuntimeError(
+        "Android emulator did not become ready: "
+        f"state={last_state!r}; devices={last_devices[-1200:]!r}"
+    )
 
 
 def install(apk: Path, replace: bool = False) -> None:
@@ -134,6 +234,32 @@ def normal(value: str) -> str:
         if unicodedata.category(char) not in {"Cf", "Mn", "Me"}
     )
     return " ".join(normalized.split()).casefold()
+
+
+def hierarchy_matches(root: ET.Element, labels: Iterable[str]) -> bool:
+    """Match both visible widget text and accessibility content descriptions."""
+    needles = [normal(label) for label in labels]
+    if not needles:
+        return False
+    for node in root.iter("node"):
+        values = (
+            normal(node.attrib.get("text", "")),
+            normal(node.attrib.get("content-desc", "")),
+        )
+        if any(needle and needle in value for needle in needles for value in values):
+            return True
+    return False
+
+
+def hierarchy_labels(root: ET.Element) -> list[str]:
+    """Return the non-empty visible text and accessibility labels for reports."""
+    labels: list[str] = []
+    for node in root.iter("node"):
+        for attribute in ("text", "content-desc"):
+            value = node.attrib.get(attribute, "").strip()
+            if value and value not in labels:
+                labels.append(value)
+    return labels
 
 
 def locate(root: ET.Element, labels: Iterable[str]) -> tuple[str, str] | None:
@@ -277,18 +403,10 @@ def visible(labels: str | list[str]) -> bool:
     candidates = [labels] if isinstance(labels, str) else labels
     try:
         root = dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
-    except Exception:
+    except (OSError, ET.ParseError, RuntimeError, subprocess.SubprocessError):
         return False
     root = recover_system_ui_not_responding(root)
-    needles = [normal(item) for item in candidates]
-    for node in root.iter("node"):
-        values = (
-            normal(node.attrib.get("text", "")),
-            normal(node.attrib.get("content-desc", "")),
-        )
-        if any(needle in value for needle in needles for value in values):
-            return True
-    return False
+    return hierarchy_matches(root, candidates)
 
 
 def wait_for(labels: str | list[str], timeout: float = 30) -> bool:
@@ -454,6 +572,12 @@ def main() -> int:
     interactions: list[str] = report["interactions"]  # type: ignore[assignment]
     FAILURE_REPORT = report
     tasbih_data_verified = False
+
+    # Initialize/repair adb before the first package-manager or install call.
+    # This avoids a false app failure when the emulator process starts before
+    # the runner's host adb daemon is listening on port 5037.
+    wait_for_emulator_ready()
+    report["checks"]["android_emulator_boot_completed"] = True
 
     # A real upgrade test must create user data in the previous public app,
     # then update that same package without clearing its app data.
@@ -652,16 +776,23 @@ def main() -> int:
         else:
             try:
                 root = dump_hierarchy(args.output / "first-launch-failure-ui.xml")
-                report["first_launch_visible_text"] = [
-                    node.attrib.get("text", "")
-                    for node in root.iter("node")
-                    if node.attrib.get("text", "")
-                ][:120]
+                report["first_launch_visible_labels"] = hierarchy_labels(root)[:160]
+                # UIAutomator can recover on the final capture after transient
+                # adb/system-UI stalls. A dashboard already present in that
+                # authoritative final tree is a successful landing state, not
+                # a failed first-run navigation.
+                if hierarchy_matches(root, dashboard_markers) and process_is_alive():
+                    report["checks"]["clean_first_launch_direct_dashboard_entry"] = True
+                    report["checks"]["dashboard_visible_on_final_accessibility_capture"] = True
+                else:
+                    raise RuntimeError(
+                        "Neither the optional Continue screen nor the prayer dashboard appeared after first-run initialization."
+                    )
             except Exception as hierarchy_error:
                 report["first_launch_ui_capture_error"] = str(hierarchy_error)
-            raise RuntimeError(
-                "Neither the optional Continue screen nor the prayer dashboard appeared after first-run initialization."
-            )
+                raise RuntimeError(
+                    "Neither the optional Continue screen nor the prayer dashboard appeared after first-run initialization."
+                ) from hierarchy_error
         screenshot(args.output, "02-dashboard-offline.png")
         report["checks"]["clean_first_launch"] = process_is_alive()
         report["checks"]["dashboard_opens_after_initialization"] = process_is_alive()
