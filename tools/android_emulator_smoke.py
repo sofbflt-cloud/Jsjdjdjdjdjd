@@ -262,8 +262,8 @@ def dismiss_prayer_commitment(report: list[str]) -> bool:
         raise RuntimeError("The prayer commitment screen could not select a status.")
     if not tap_labels(
         ["تأكيد العهد", "تأكيد", "Confirm"],
-        timeout=10,
-        scroll=False,
+        timeout=25,
+        scroll=True,
         report=report,
     ):
         try:
@@ -272,12 +272,12 @@ def dismiss_prayer_commitment(report: list[str]) -> bool:
             (FAILURE_OUTPUT / "prayer-commitment-hierarchy.xml").write_bytes(
                 ET.tostring(hierarchy, encoding="utf-8")
             )
-            visible_text = [
-                normal(node.attrib.get("text", ""))
+            visible_labels = [
+                normal(node.attrib.get("text") or node.attrib.get("content-desc", ""))
                 for node in hierarchy.iter("node")
-                if node.attrib.get("text")
+                if node.attrib.get("text") or node.attrib.get("content-desc")
             ]
-            report.append("commitment-visible-text:" + repr(visible_text[-30:]))
+            report.append("commitment-visible-labels:" + repr(visible_labels[-40:]))
         except RuntimeError as exc:
             report.append("commitment-hierarchy-error:" + str(exc))
         raise RuntimeError("The prayer commitment screen could not be confirmed.")
