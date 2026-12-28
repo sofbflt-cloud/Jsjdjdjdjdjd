@@ -214,6 +214,9 @@ jobs:
       - name: Apply location authority prayer times and offline cache
         run: python3 tools/rafeeqak_v2_iqamah.py apps/noor
 
+      - name: Apply reviewed handwritten Dart analyzer fixes
+        run: python3 tools/rafeeqak_analyzer_fixes.py apps/noor
+
 
       - name: Commit the complete source tree to main
         shell: bash
