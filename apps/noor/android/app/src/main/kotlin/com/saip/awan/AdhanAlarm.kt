@@ -281,7 +281,14 @@ object AdhanNotification {
         val isPrayerAdhan = payload.startsWith("prayer:") &&
             !channelId.contains(".quiet")
 
-        val notification = Notification.Builder(context, channel)
+        // Notification channels exist only on Android 8+. Keep the receiver
+        // compatible with the app's minSdk (23) as well.
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(context, channel)
+        } else {
+            Notification.Builder(context)
+        }
+        val notification = builder
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(body)
@@ -292,8 +299,12 @@ object AdhanNotification {
             .setOngoing(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:"))
             .setContentIntent(open)
             .setFullScreenIntent(open, isPrayerAdhan)
-            .setTimeoutAfter(TIMEOUT_MS)
             .apply {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                    setPriority(Notification.PRIORITY_MAX)
+                } else {
+                    setTimeoutAfter(TIMEOUT_MS)
+                }
                 if (countdownTo > 0L) {
                     setWhen(countdownTo)
                     setShowWhen(true)
