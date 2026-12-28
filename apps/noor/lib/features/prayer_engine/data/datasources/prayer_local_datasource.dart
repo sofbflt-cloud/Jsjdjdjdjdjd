@@ -59,8 +59,8 @@ class PrayerLocalDatasource {
     int month,
     PrayerCalcSpec spec,
   ) async {
-    final DateTime start = PrayerTimeZone.date(year, month, 1, spec.timeZoneId);
-    final DateTime end = PrayerTimeZone.date(year, month + 1, 1, spec.timeZoneId);
+    final DateTime start = DateTime(year, month, 1);
+    final DateTime end = DateTime(year, month + 1, 1);
     final List<CachedPrayerDay> rows = await _db.cachedPrayerDays
         .filter()
         .dateGreaterThan(start.subtract(const Duration(days: 1)))
@@ -104,7 +104,7 @@ class PrayerLocalDatasource {
       times[_order[i]] = PrayerTimeZone.fromEpochMilliseconds(row.times[i], spec.timeZoneId);
     }
     return DayPrayerTimes(
-      date: PrayerTimeZone.date(row.date.year, row.date.month, row.date.day, spec.timeZoneId),
+      date: DateTime(row.date.year, row.date.month, row.date.day),
       times: times,
       spec: spec,
       computedAt: row.computedAt,
