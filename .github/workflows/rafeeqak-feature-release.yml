@@ -10,6 +10,7 @@ on:
       - 'tools/sign_android_apks.py'
       - 'tools/rafeeqak_analyzer_fixes.py'
       - '.github/workflows/rafeeqak-feature-release.yml'
+  workflow_dispatch:
 
 permissions:
   contents: write
