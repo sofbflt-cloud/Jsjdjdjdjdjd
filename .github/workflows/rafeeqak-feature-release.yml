@@ -290,7 +290,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
   emulator-smoke:
-    name: Clean-install, download Warsh Mushaf, and verify Android offline use
+    name: Clean-install, internal Quran reader and offline verification
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -307,7 +307,7 @@ jobs:
           name: RAFIQAK-1.2.2-APK-build
           path: release
 
-      - name: Install current release, download Warsh Mushaf, and test offline restart
+      - name: Install current release, verify internal Quran and test offline restart
         timeout-minutes: 60
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -373,7 +373,7 @@ jobs:
             - Universal and ABI-specific release APK builds.
             - Signature verification against the existing public sideload certificate.
             - Clean installation and first-run setup on an Android 11 emulator.
-            - Offline Quran download, navigation and restart smoke tests.
+            - Bundled in-app Quran reader, surah/juz/hizb/page navigation, verse tafsir and offline restart smoke tests.
             - Quran assets and core shortcut destinations opened with emulator Wi-Fi and mobile data disabled.
 
             See BUILD-INFO.txt and SHA256SUMS.txt for build and integrity details.
