@@ -267,6 +267,11 @@ object AdhanNotification {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        // Only the actual adhan may wake the lock screen. Quiet-mode and
+        // delayed prayer-focus notifications remain ordinary notifications.
+        val isPrayerAdhan = payload.startsWith("prayer:") &&
+            !channelId.contains(".quiet")
+
         val notification = Notification.Builder(context, channel)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
@@ -277,6 +282,7 @@ object AdhanNotification {
             .setAutoCancel(!(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:")))
             .setOngoing(payload.startsWith("prayer:") || payload.startsWith("prayer-followup:"))
             .setContentIntent(open)
+            .setFullScreenIntent(open, isPrayerAdhan)
             .setTimeoutAfter(TIMEOUT_MS)
             .apply {
                 if (countdownTo > 0L) {
