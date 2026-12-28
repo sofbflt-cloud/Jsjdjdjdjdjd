@@ -45,6 +45,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Run Flutter doctor diagnostics
+        run: flutter doctor -v
+
       - name: Install image tooling for launcher generation
         run: |
           sudo apt-get update
