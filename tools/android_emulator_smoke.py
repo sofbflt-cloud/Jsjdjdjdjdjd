@@ -298,6 +298,7 @@ def main() -> int:
     }
     interactions: list[str] = report["interactions"]  # type: ignore[assignment]
     FAILURE_REPORT = report
+    tasbih_data_verified = False
 
     # A real upgrade test must create user data in the previous public app,
     # then update that same package without clearing its app data.
@@ -363,6 +364,7 @@ def main() -> int:
         if not wait_for(["٢", "2"], timeout=12):
             raise RuntimeError("The retained Tasbih counter did not continue from 1 to 2.")
         report["checks"]["tasbih_counter_continues_after_upgrade"] = True
+        tasbih_data_verified = True
         adb("shell", "input", "keyevent", "4")
         time.sleep(1.5)
         back_to_dashboard(interactions)
@@ -441,11 +443,16 @@ def main() -> int:
         passed_actions.append(label)
         if label == "السبحة":
             screenshot(args.output, "05-tasbih-screen.png")
-            if not tap_labels(["٠"], timeout=8, scroll=False, report=interactions):
-                raise RuntimeError("Tasbih counter button could not be activated.")
-            if not wait_for(["١"], timeout=8):
-                raise RuntimeError("Tasbih counter did not increment from zero to one.")
-            report["checks"]["tasbih_counter_increments"] = True
+            if tasbih_data_verified:
+                if not wait_for(["٢", "2"], timeout=8):
+                    raise RuntimeError("Tasbih did not reopen with the saved counter value after upgrade.")
+                report["checks"]["tasbih_screen_reopened_with_saved_counter"] = True
+            else:
+                if not tap_labels(["٠", "0"], timeout=8, scroll=False, report=interactions):
+                    raise RuntimeError("Tasbih counter button could not be activated.")
+                if not wait_for(["١", "1"], timeout=8):
+                    raise RuntimeError("Tasbih counter did not increment from zero to one.")
+                report["checks"]["tasbih_counter_increments"] = True
         adb("shell", "input", "keyevent", "4")
         time.sleep(1.5)
         back_to_dashboard(interactions)
