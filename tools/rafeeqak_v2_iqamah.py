@@ -410,38 +410,38 @@ if "Prayer times by Iqamah" not in dashboard:
     dashboard = replace_once(
         dashboard,
         """      body: Column(
-            children: <Widget>[
-              const SilentNowBanner(),
-              Expanded(child: body),
-            ],
-          ),""",
+        children: <Widget>[
+          const SilentNowBanner(),
+          Expanded(child: body),
+        ],
+      ),""",
         """      body: Column(
-            children: <Widget>[
-              const SilentNowBanner(),
-              Expanded(child: body),
-              if (settings.prayerTimesSource == 'authority')
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 2),
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.outline,
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                        minimumSize: const Size(0, 24),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
-                      child: Text(
-                        'Prayer times by Iqamah',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
-                      ),
-                    ),
+        children: <Widget>[
+          const SilentNowBanner(),
+          Expanded(child: body),
+          if (settings.prayerTimesSource == 'authority')
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 2),
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.outline,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                    minimumSize: const Size(0, 24),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => launchUrl(Uri.parse('https://iqamah.org')),
+                  child: Text(
+                    'Prayer times by Iqamah',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
                   ),
                 ),
-            ],
-          ),""",
+              ),
+            ),
+        ],
+      ),""",
         "replace prominent dashboard link with quiet source credit",
     )
 if "Prayer times by Iqamah" not in dashboard or "https://iqamah.org" not in dashboard:
