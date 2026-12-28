@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.util.Log
@@ -288,6 +289,39 @@ object AdhanNotification {
         } else {
             Notification.Builder(context)
         }
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            // Android 6/7 have no notification channels. Apply the selected
+            // adhan sound directly, or the device alarm sound for the system tone.
+            val vibrateOnly = channelId.contains(".vibrate")
+            val silent = channelId.contains(".quiet")
+            if (!silent && !vibrateOnly) {
+                val rawName = when {
+                    channelId.contains("s-adhan2") -> "adhan_2"
+                    channelId.contains("s-adhan1") -> "adhan_1"
+                    else -> null
+                }
+                val rawId = rawName?.let {
+                    context.resources.getIdentifier(it, "raw", context.packageName)
+                } ?: 0
+                val sound = if (rawId != 0) {
+                    Uri.parse("android.resource://" + context.packageName + "/" + rawId)
+                } else {
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                }
+                builder.setSound(
+                    sound,
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+            }
+            if (!silent && (isPrayerAdhan || vibrateOnly)) {
+                builder.setVibrate(longArrayOf(0L, 300L, 250L, 300L))
+            }
+        }
+
         val notification = builder
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
