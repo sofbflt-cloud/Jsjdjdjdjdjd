@@ -35,7 +35,8 @@ class CalculatePrayerTimes {
     }
 
     // The calendar day our *entity* is keyed by (local midnight) …
-    final DateTime day = PrayerTimeZone.date(date.year, date.month, date.day, spec.timeZoneId);
+    // The calendar key is a wall-date only. Solar instants below carry the IANA zone.
+    final DateTime day = DateTime(date.year, date.month, date.day);
 
     // … but `adhan_dart` is handed the same calendar day as **UTC midnight**.
     //
