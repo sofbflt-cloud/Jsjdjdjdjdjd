@@ -34,7 +34,7 @@ adhkar_source = (ROOT / adhkar_path).read_text(encoding="utf-8")
 if "AdhkarReminderSettings" not in adhkar_source and "AdhkarReminders" not in adhkar_source:
     patch(
         adhkar_path,
-        "import 'package:awan/features/adhkar/data/adhkar_reminders.dart';\\n",
+        "import 'package:awan/features/adhkar/data/adhkar_reminders.dart';\n",
         "",
         "remove unused adhkar reminders import",
     )
@@ -50,7 +50,7 @@ shell_source = (ROOT / shell_path).read_text(encoding="utf-8")
 if "settingsControllerProvider" not in shell_source and "SettingsController" not in shell_source:
     patch(
         shell_path,
-        "import 'package:awan/core/settings/settings_controller.dart';\\n",
+        "import 'package:awan/core/settings/settings_controller.dart';\n",
         "",
         "remove unused shell settings controller import",
     )
