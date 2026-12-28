@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/quran-notifications-tasbih-polish
+      - fix/native-quran-adhan-release
       - main
     paths:
       - 'apps/noor/**'
@@ -11,6 +12,9 @@ on:
       - 'tools/rafeeqak_analyzer_fixes.py'
       - 'tools/android_emulator_smoke.py'
       - 'tools/test_android_emulator_smoke.py'
+      - 'tools/rafeeqak_native_quran.py'
+      - 'tools/rafeeqak_background_adhan.py'
+      - 'tools/templates/background_adhan/**'
       - '.github/workflows/rafeeqak-feature-release.yml'
   workflow_dispatch:
 
@@ -55,6 +59,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-pil
+
+      - name: Apply internal Quran index and full-length adhan playback
+        run: |
+          python3 tools/rafeeqak_background_adhan.py apps/noor
+          python3 tools/rafeeqak_native_quran.py apps/noor
 
       - name: Restore the public-release sideload signing identity
         id: stable-sideload
