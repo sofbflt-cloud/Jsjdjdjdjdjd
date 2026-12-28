@@ -298,8 +298,8 @@ jobs:
             "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.1-ci.116/RAFIQAK-Android-x86_64.apk" \
             -o "release/RAFIQAK-Android-previous.apk"
 
-      - name: Install previous version, download Warsh Mushaf, and test offline restart
-        timeout-minutes: 55
+      - name: Install previous version, handle slow Android startup, download Warsh Mushaf, and test offline restart
+        timeout-minutes: 60
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # Hosted Linux runners need the TCG fallback when KVM is unavailable.
