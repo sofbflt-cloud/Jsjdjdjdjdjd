@@ -46,14 +46,31 @@ def adb(
     command = ["adb", *args]
     last_output = ""
     for attempt in range(5):
-        result = subprocess.run(
-            command,
-            check=False,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=timeout,
-        )
+        try:
+            result = subprocess.run(
+                command,
+                check=False,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired as exc:
+            last_output = str(exc)
+            if attempt == 4:
+                if check:
+                    raise
+                return last_output if capture else ""
+            subprocess.run(
+                ["adb", "start-server"],
+                check=False,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=30,
+            )
+            time.sleep(min(3.0, 0.75 * (attempt + 1)))
+            continue
         last_output = result.stdout or ""
         if result.returncode == 0:
             if not capture and last_output:
