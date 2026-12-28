@@ -330,8 +330,7 @@ class MainActivity : FlutterActivity() {
                     "schedule" -> {
                         val items = call.argument<List<Map<String, Any?>>>("items")
                             ?: emptyList()
-                        AdhanAlarm.schedule(this, items)
-                        result.success(items.size)
+                        result.success(AdhanAlarm.schedule(this, items))
                     }
                     "cancelAll" -> {
                         AdhanAlarm.cancelAll(this)
