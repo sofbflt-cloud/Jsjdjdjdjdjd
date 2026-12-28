@@ -266,11 +266,11 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             ?: AdhanNotification.FALLBACK_CHANNEL
         val countdown = intent.getLongExtra("countdown", 0L)
         val payload = intent.getStringExtra("payload") ?: ""
-        // Complete recordings use the media-playback service. Silent and
-        // vibration-only choices remain notification-only and never start audio.
-        if (payload.startsWith("prayer:") &&
-            !channel.contains(".quiet") &&
-            !channel.contains(".vibrate")) {
+        // Only the two complete adhan recordings use the media-playback
+        // service. Short tanbih tones and the phone's system alarm sound remain
+        // on their selected notification channels; quiet/vibrate never plays audio.
+        val isFullAdhan = channel.contains("s-adhan1") || channel.contains("s-adhan2")
+        if (payload.startsWith("prayer:") && isFullAdhan) {
             AdhanPlaybackService.start(context, title, body, channel, countdown, payload)
             return
         }
