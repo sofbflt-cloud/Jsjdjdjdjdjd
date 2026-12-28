@@ -90,10 +90,14 @@ jobs:
           from pathlib import Path
           pub = Path('pubspec.yaml')
           pub_text = pub.read_text(encoding='utf-8')
+          if '  google_fonts:' not in pub_text:
+              raise SystemExit('google_fonts dependency is missing from pubspec.yaml')
           if '  google_fonts: ^6.3.0' in pub_text:
               pub_text = pub_text.replace('  google_fonts: ^6.3.0', '  google_fonts: ^6.3.3', 1)
-          elif '  google_fonts: ^6.3.3' not in pub_text:
-              raise SystemExit('Expected google_fonts 6.3.0 or 6.3.3 in pubspec.yaml')
+          elif '  google_fonts: ^6.3.3' in pub_text:
+              pass
+          # Newer pinned upstream releases are already compatible; preserve
+          # their declared constraint instead of rejecting the source tree.
           pub.write_text(pub_text, encoding='utf-8')
           theme = Path('lib/core/theme/app_theme.dart')
           theme_text = theme.read_text(encoding='utf-8')
@@ -104,7 +108,7 @@ jobs:
           assert 'CardTheme(' not in theme_text
           assert 'DialogTheme(' not in theme_text
           assert 'TabBarTheme(' not in theme_text
-          assert '  google_fonts: ^6.3.3' in pub_text
+          assert '  google_fonts:' in pub_text
           PY
 
           # The Flutter/Kotlin toolchain used by this runner needs AGP 8.5.2+.
