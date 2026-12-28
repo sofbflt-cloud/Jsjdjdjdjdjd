@@ -100,8 +100,8 @@ jobs:
           if not source_path.is_file():
               raise SystemExit("The supplied Quran Majeed launcher image is missing.")
           source = Image.open(source_path).convert("RGB")
-          if source.width < 300 or source.height < 300:
-              raise SystemExit(f"Launcher source is unexpectedly small: {source.size}")
+          if source.width < 256 or source.height < 256:
+              raise SystemExit(f"Launcher source must be at least 256px in each dimension: {source.size}")
 
           # Keep the complete silver Arabic mark and English subtitle. Only the
           # black canvas is made transparent for the adaptive foreground.
