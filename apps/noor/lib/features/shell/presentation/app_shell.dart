@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:awan/core/constants/app_constants.dart';
@@ -18,7 +16,6 @@ import 'package:awan/core/theme/app_settings_provider.dart';
 import 'package:awan/features/prayer_engine/domain/repositories/prayer_repository.dart';
 import 'package:awan/features/prayer_engine/presentation/providers/prayer_providers.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/dashboard_screen.dart';
-import 'package:awan/features/quran_tafseer/presentation/screens/quran_pdf_reader_screen.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/monthly_timetable_screen.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/qibla_screen.dart';
 import 'package:awan/features/settings/presentation/screens/about_screen.dart';
@@ -47,8 +44,6 @@ class _AppShellState extends ConsumerState<AppShell>
 
   /// Five prayers a day, so 25 pending notifications is a week of runway.
   static const MethodChannel _prayerFocusChannel = MethodChannel('muslim/prayer_focus');
-  static const String _warshPromptSeenKey = 'warsh_mushaf_first_launch_prompt_seen_v1';
-  static const int _warshMushafExpectedBytes = 153106439;
   final PrayerConfirmationStore _confirmationStore = const PrayerConfirmationStore();
   Timer? _focusPollTimer;
   bool _focusVisible = false;
@@ -74,7 +69,6 @@ class _AppShellState extends ConsumerState<AppShell>
 
   Future<void> _startup() async {
     await _requestFirstRunPermissions();
-    await _maybePromptForWarshMushaf();
     try {
       await ref.read(notificationServiceProvider).topUpCommunityReminders();
     } catch (_) {}
@@ -82,65 +76,6 @@ class _AppShellState extends ConsumerState<AppShell>
     await _armSilenceWindows();
     await _consumePendingPrayerPayload();
     await _maybeShowLatestPrayer();
-  }
-
-  Future<void> _maybePromptForWarshMushaf() async {
-    final preferences = ref.read(sharedPreferencesProvider);
-    if (preferences.getBool(_warshPromptSeenKey) == true) return;
-
-    // A previously downloaded copy should not trigger the first-run prompt
-    // again, including after an app update or a restored app-data backup.
-    try {
-      final Directory supportDirectory = await getApplicationSupportDirectory();
-      final File savedMushaf = File(
-        '${supportDirectory.path}/quran/warsh_madinah.pdf',
-      );
-      if (await savedMushaf.exists() &&
-          await savedMushaf.length() == _warshMushafExpectedBytes) {
-        await preferences.setBool(_warshPromptSeenKey, true);
-        return;
-      }
-    } catch (_) {
-      // The reader performs its own storage check and offers a retry.
-    }
-
-    if (!mounted) return;
-    final bool arabic = ref.read(settingsProvider).localeCode == 'ar';
-    final bool? download = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        title: Text(
-          arabic ? 'تنزيل المصحف الكامل' : 'Download the complete Mushaf',
-        ),
-        content: Text(
-          arabic
-              ? 'هل تريد تنزيل مصحف المدينة النبوية برواية ورش عن نافع؟ سيُحفظ داخل التطبيق ويعمل دون إنترنت بعد اكتمال التنزيل.'
-              : 'Download the complete Madinah Mushaf in the Warsh narration? It will be saved inside the app and available offline after the download finishes.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(arabic ? 'لاحقًا' : 'Later'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            icon: const Icon(Icons.download_rounded),
-            label: Text(arabic ? 'تنزيل الآن' : 'Download now'),
-          ),
-        ],
-      ),
-    );
-
-    if (!mounted || download == null) return;
-    await preferences.setBool(_warshPromptSeenKey, true);
-    if (download) {
-      await Navigator.of(context, rootNavigator: true).push<void>(
-        MaterialPageRoute<void>(
-          builder: (BuildContext _) => const QuranPdfReaderScreen(),
-        ),
-      );
-    }
   }
 
   Future<void> _requestFirstRunPermissions() async {

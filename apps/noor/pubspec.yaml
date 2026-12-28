@@ -2,7 +2,7 @@ name: awan
 description: "رفيقك — مواقيت الصلاة والقرآن والأذكار"
 publish_to: 'none'
 
-version: 1.2.2+161
+version: 1.2.2+162
 environment:
   sdk: ^3.5.3
 
@@ -41,7 +41,6 @@ dependencies:
 
   # content / parsing
   archive: ^4.4.0
-  pdfx: ^2.11.1
   xml: ^6.5.0
 
 
