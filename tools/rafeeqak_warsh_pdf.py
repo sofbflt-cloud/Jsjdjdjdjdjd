@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+import subprocess
 
 ROOT = Path(sys.argv[1]).resolve()
 
@@ -307,4 +308,15 @@ write(reader_relative, reader)
 print(
     "Warsh Mushaf integration applied: pdfx dependency, maintained verified PDF "
     "reader template, first-launch prompt, and direct PDF dashboard route."
+)
+
+# The release workflow assembles a clean upstream checkout. Apply the same
+# product-owned background-adhan files after that source is assembled, so the
+# release APK cannot silently lose its Android alarm receivers or permissions.
+background_script = Path(__file__).resolve().with_name("rafeeqak_background_adhan.py")
+if not background_script.is_file():
+    raise SystemExit(f"Required background adhan integration script is missing: {background_script}")
+subprocess.run(
+    [sys.executable, str(background_script), str(ROOT)],
+    check=True,
 )
