@@ -5,6 +5,7 @@ on:
     branches:
       - feature/quran-notifications-tasbih-polish
       - fix/native-quran-adhan-release
+      - fix/warsh-native-reader-prayer-times
       - main
     paths:
       - 'apps/noor/**'
@@ -13,6 +14,7 @@ on:
       - 'tools/android_emulator_smoke.py'
       - 'tools/test_android_emulator_smoke.py'
       - 'tools/rafeeqak_native_quran.py'
+      - 'tools/rafeeqak_worldwide_prayer.py'
       - 'tools/rafeeqak_background_adhan.py'
       - 'tools/templates/background_adhan/**'
       - '.github/workflows/rafeeqak-feature-release.yml'
@@ -64,6 +66,7 @@ jobs:
         run: |
           python3 tools/rafeeqak_background_adhan.py apps/noor
           python3 tools/rafeeqak_native_quran.py apps/noor
+          python3 tools/rafeeqak_worldwide_prayer.py apps/noor
 
       - name: Restore the public-release sideload signing identity
         id: stable-sideload
