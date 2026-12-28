@@ -47,6 +47,7 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = context.l10n;
     final AppUiSettings ui = ref.watch(appSettingsProvider);
+    final AppSettings settings = ref.watch(settingsProvider);
     final AsyncValue<PrayerTimesEntity> today =
         ref.watch(prayerControllerProvider);
 
