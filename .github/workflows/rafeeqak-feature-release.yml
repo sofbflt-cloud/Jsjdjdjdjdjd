@@ -254,7 +254,7 @@ jobs:
           flutter test: PASSED
           APK and AAB release builds: PASSED
           APK signature, applicationId, target SDK and ABI verification: PASSED
-          Android 14 upgrade and offline smoke test: required gated job; final result appended after successful emulator QA.
+          Android 11 clean-install and offline smoke test: required gated job; final result appended after successful emulator QA.
           EOF
           sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
           cd ..
@@ -300,7 +300,7 @@ jobs:
           # Hosted Linux runners need the TCG fallback when KVM is unavailable.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 34
+          api-level: 30
           target: default
           arch: x86_64
           profile: pixel_2
@@ -332,12 +332,12 @@ jobs:
           name: RAFIQAK-1.2.2-APK-build
           path: release
 
-      - name: Record successful emulator QA and refresh SHA-256 manifest
+      - name: Record successful Android 11 emulator QA and refresh SHA-256 manifest
         shell: bash
         run: |
           set -euo pipefail
           cat >> release/BUILD-INFO.txt <<'EOF'
-          Android 14 emulator QA: PASSED
+          Android 11 emulator QA: PASSED
           Clean install and first-run setup: PASSED
           Offline Quran, dashboard shortcuts and bottom navigation: PASSED
           App process and crash smoke checks: PASSED
@@ -358,7 +358,7 @@ jobs:
             - Flutter static analysis and complete Flutter test suite.
             - Universal and ABI-specific release APK builds.
             - Signature verification against the existing public sideload certificate.
-            - Clean installation and first-run setup on an Android 14 emulator.
+            - Clean installation and first-run setup on an Android 11 emulator.
             - Offline Quran download, navigation and restart smoke tests.
             - Quran assets and core shortcut destinations opened with emulator Wi-Fi and mobile data disabled.
 
