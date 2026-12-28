@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:awan/core/l10n/l10n.dart';
@@ -46,6 +47,7 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = context.l10n;
     final AppUiSettings ui = ref.watch(appSettingsProvider);
+    final AppSettings settings = ref.watch(settingsProvider);
     final AsyncValue<PrayerTimesEntity> today =
         ref.watch(prayerControllerProvider);
 
@@ -70,6 +72,30 @@ class DashboardScreen extends ConsumerWidget {
         children: <Widget>[
           const SilentNowBanner(),
           Expanded(child: body),
+          if (settings.prayerTimesSource == 'authority')
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 1),
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.58),
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                    minimumSize: const Size(0, 18),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => launchUrl(
+                    Uri.parse('https://iqamah.org'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  child: Text(
+                    'Prayer times by Iqamah',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 9),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
