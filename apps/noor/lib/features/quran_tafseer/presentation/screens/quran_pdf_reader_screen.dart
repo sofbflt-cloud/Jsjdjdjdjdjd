@@ -262,8 +262,14 @@ class _QuranPdfReaderScreenState extends State<QuranPdfReaderScreen> {
           ? 'تعذّر التحقق من ملف المصحف. لم تُحفظ نسخة غير مكتملة.'
           : 'The Mushaf could not be verified. An incomplete copy was not saved.';
     } finally {
-      if (partialFile != null && await partialFile.exists()) {
-        await partialFile.delete();
+      try {
+        if (partialFile != null && await partialFile.exists()) {
+          await partialFile.delete();
+        }
+      } catch (cleanupError) {
+        // A cleanup failure must not leave the page permanently in its
+        // downloading state. The next attempt removes the stale .part file.
+        debugPrint('Could not remove partial Warsh Mushaf file: $cleanupError');
       }
       _cancelToken = null;
       if (mounted) {
