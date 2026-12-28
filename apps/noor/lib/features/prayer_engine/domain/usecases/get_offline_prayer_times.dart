@@ -15,6 +15,7 @@ class OfflinePrayerParams {
     this.madhab = AsrMadhab.shafi,
     this.highLatitude = HighLatitude.middleOfTheNight,
     this.adjustments = const <String, int>{},
+    this.timeZoneId,
     this.now,
   });
 
@@ -30,6 +31,7 @@ class OfflinePrayerParams {
 
   /// Per-prayer tweaks in minutes (`{'fajr': 5}`).
   final Map<String, int> adjustments;
+  final String? timeZoneId;
 
   /// Injectable clock, so tests are deterministic.
   final DateTime? now;
@@ -41,6 +43,7 @@ class OfflinePrayerParams {
         madhab: madhab,
         highLatitude: highLatitude,
         adjustments: adjustments,
+        timeZoneId: timeZoneId,
       );
 }
 
