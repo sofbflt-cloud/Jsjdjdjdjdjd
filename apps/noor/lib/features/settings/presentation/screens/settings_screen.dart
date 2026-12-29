@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,6 +10,7 @@ import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/core/services/audio_manager_service.dart';
 import 'package:awan/core/services/location/app_location.dart';
 import 'package:awan/core/services/location/cities.dart';
+import 'package:awan/core/services/location/location_service.dart';
 import 'package:awan/core/settings/app_settings.dart';
 import 'package:awan/core/settings/settings_controller.dart';
 import 'package:awan/core/theme/app_settings_provider.dart';
@@ -608,22 +610,50 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _pickCity(BuildContext context, WidgetRef ref) async {
     final AppLocalizations l10n = context.l10n;
-    final CityPreset? preset = await showModalBottomSheet<CityPreset>(
+    final LocationService locationService = ref.read(locationServiceProvider);
+    final Object? selected = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
-      builder: (BuildContext sheetContext) => _CityPicker(l10n: l10n),
+      builder: (BuildContext sheetContext) => _CityPicker(
+        l10n: l10n,
+        locationService: locationService,
+        languageCode: Localizations.localeOf(context).languageCode,
+      ),
     );
-    if (preset == null) return;
-    await ref.read(locationActionProvider.notifier).chooseCity(
-          AppLocation(
-            latitude: preset.latitude,
-            longitude: preset.longitude,
-            cityAr: preset.nameAr,
-            cityEn: preset.nameEn,
-            timeZoneId: preset.timeZoneId,
-          ),
-          method: preset.method,
-        );
+    if (selected == null) return;
+
+    if (selected is CityPreset) {
+      await ref.read(locationActionProvider.notifier).chooseCity(
+            AppLocation(
+              latitude: selected.latitude,
+              longitude: selected.longitude,
+              cityAr: selected.nameAr,
+              cityEn: selected.nameEn,
+              timeZoneId: selected.timeZoneId,
+            ),
+            method: selected.method,
+          );
+    } else if (selected is AppLocation) {
+      // A searched city must carry the timezone of its own coordinates. Never
+      // substitute the phone's timezone for a remote city (it shifts every alarm).
+      final String? zone = selected.timeZoneId ??
+          await locationService.timeZoneForCoordinates(
+            selected.latitude,
+            selected.longitude,
+          );
+      if (zone == null || zone.isEmpty) {
+        if (context.mounted) {
+          _toast(context, l10n.locationUnavailable);
+        }
+        return;
+      }
+      await ref.read(locationActionProvider.notifier).chooseCity(
+            selected.copyWith(timeZoneId: zone),
+          );
+    } else {
+      return;
+    }
+    if (!context.mounted) return;
     await _reschedule(context, ref);
   }
 
@@ -992,9 +1022,15 @@ void _toast(BuildContext context, String message) {
 }
 
 class _CityPicker extends StatefulWidget {
-  const _CityPicker({required this.l10n});
+  const _CityPicker({
+    required this.l10n,
+    required this.locationService,
+    required this.languageCode,
+  });
 
   final AppLocalizations l10n;
+  final LocationService locationService;
+  final String languageCode;
 
   @override
   State<_CityPicker> createState() => _CityPickerState();
@@ -1002,6 +1038,59 @@ class _CityPicker extends StatefulWidget {
 
 class _CityPickerState extends State<_CityPicker> {
   String _query = '';
+  Timer? _debounce;
+  bool _searching = false;
+  String? _searchError;
+  List<AppLocation> _worldResults = const <AppLocation>[];
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    setState(() {
+      _query = value;
+      _searchError = null;
+    });
+    final String query = value.trim();
+    if (query.length < 3) {
+      setState(() {
+        _worldResults = const <AppLocation>[];
+        _searching = false;
+      });
+      return;
+    }
+
+    // Nominatim's public service is rate-limited. Debounce to at most one
+    // request per pause in typing; local presets remain available offline.
+    _debounce = Timer(const Duration(milliseconds: 1100), () async {
+      if (!mounted) return;
+      setState(() => _searching = true);
+      try {
+        final List<AppLocation> results =
+            await widget.locationService.searchCities(
+          query,
+          languageCode: widget.languageCode,
+        );
+        if (!mounted) return;
+        setState(() {
+          _worldResults = results;
+          _searchError = results.isEmpty ? widget.l10n.noResults : null;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _worldResults = const <AppLocation>[];
+          _searchError = widget.l10n.locationUnavailable;
+        });
+      } finally {
+        if (mounted) setState(() => _searching = false);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1024,29 +1113,60 @@ class _CityPickerState extends State<_CityPicker> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: TextField(
               autofocus: true,
-              onChanged: (String value) => setState(() => _query = value),
+              onChanged: _onQueryChanged,
               decoration: InputDecoration(
                 hintText: widget.l10n.searchHint,
                 prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searching
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : null,
               ),
             ),
           ),
           const Divider(height: 1),
           Expanded(
-            child: matches.isEmpty
-                ? Center(child: Text(widget.l10n.noResults))
-                : ListView.builder(
-                    itemCount: matches.length,
-                    itemBuilder: (BuildContext context, int index) {
-                      final CityPreset city = matches[index];
-                      return ListTile(
-                        leading: const Icon(Icons.location_city_outlined),
-                        title: Text(city.nameAr),
-                        subtitle: Text('${city.nameEn} · ${city.countryAr}'),
-                        onTap: () => Navigator.of(context).pop(city),
-                      );
-                    },
+            child: ListView(
+              children: <Widget>[
+                for (final CityPreset city in matches)
+                  ListTile(
+                    leading: const Icon(Icons.location_city_outlined),
+                    title: Text(city.nameAr),
+                    subtitle: Text('${city.nameEn} · ${city.countryAr}'),
+                    onTap: () => Navigator.of(context).pop(city),
                   ),
+                if (_worldResults.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(16, 12, 16, 4),
+                    child: Text('Other cities and places'),
+                  ),
+                for (final AppLocation location in _worldResults)
+                  ListTile(
+                    leading: const Icon(Icons.public_outlined),
+                    title: Text(location.cityAr ?? location.cityEn ?? ''),
+                    subtitle: Text(
+                      '${location.countryCode?.toUpperCase() ?? ''} · '
+                      '${location.latitude.toStringAsFixed(4)}, '
+                      '${location.longitude.toStringAsFixed(4)}',
+                    ),
+                    onTap: () => Navigator.of(context).pop(location),
+                  ),
+                if (_searchError != null && matches.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      _searchError!,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
