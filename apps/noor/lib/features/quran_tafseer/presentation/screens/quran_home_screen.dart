@@ -175,7 +175,8 @@ class QuranHomeScreen extends ConsumerWidget {
         builder: (_) => const WarshMushafReaderScreen(),
       ),
     );
-  }}
+  }
+}
 
 /// «متابعة القراءة» — where the reader was, in one line, with one button.
 class _ResumeCard extends StatelessWidget {
