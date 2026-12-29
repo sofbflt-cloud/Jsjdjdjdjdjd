@@ -5,6 +5,18 @@ allprojects {
     }
 }
 
+// Keep AndroidX Core on the API-35-compatible line while the hosted runner
+// provides android-36. Core 1.18.0 moved to compileSdk 36.1 and 1.19.0
+// requires API 37; neither API level is part of this runner's installed SDK.
+subprojects {
+    configurations.configureEach {
+        resolutionStrategy.force(
+            "androidx.core:core:1.17.0",
+            "androidx.core:core-ktx:1.17.0"
+        )
+    }
+}
+
 rootProject.buildDir = "../build"
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
