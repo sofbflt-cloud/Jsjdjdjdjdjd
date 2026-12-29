@@ -60,12 +60,12 @@ class NotificationService {
       );
 
       await _plugin.initialize(
-        const InitializationSettings(android: android, iOS: darwin),
-        onDidReceiveNotificationResponse: (NotificationResponse response) {
+settings: const InitializationSettings(android: android, iOS: darwin),
+onDidReceiveNotificationResponse: (NotificationResponse response) {
           final String? payload = response.payload;
           if (payload != null) onTap?.call(payload);
-        },
-      );
+        }
+);
       _initialized = true;
     } catch (error) {
       _lastError = '$error';
@@ -156,11 +156,11 @@ class NotificationService {
       final tz.TZDateTime at = now.add(Duration(hours: 24 * index));
       try {
         await _plugin.zonedSchedule(
-          fatherReminderNotificationId + index - 1,
-          'دعاء لوالد مطوّر رفيقك',
-          'اللهم اغفر لوالد مطوّر رفيقك وارحمه، وعافه واعف عنه، وأكرم نزله ووسّع مدخله.',
-          at,
-          const NotificationDetails(
+id: fatherReminderNotificationId + index - 1,
+title: 'دعاء لوالد مطوّر رفيقك',
+body: 'اللهم اغفر لوالد مطوّر رفيقك وارحمه، وعافه واعف عنه، وأكرم نزله ووسّع مدخله.',
+scheduledDate: at,
+notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(
               fatherReminderChannelId,
               'دعاء لوالد مطوّر رفيقك',
@@ -179,9 +179,9 @@ class NotificationService {
               interruptionLevel: InterruptionLevel.passive,
             ),
           ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: 'father:mercy',
-        );
+androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+payload: 'father:mercy'
+);
         scheduled++;
       } catch (error) {
         _lastError = '$error';
@@ -193,11 +193,11 @@ class NotificationService {
       final tz.TZDateTime at = now.add(Duration(hours: 12 * index));
       try {
         await _plugin.zonedSchedule(
-          _salawatReminderBaseId + index,
-          'الصلاة على النبي ﷺ',
-          'اللهم صلِّ وسلم وبارك على نبينا محمد ﷺ.',
-          at,
-          const NotificationDetails(
+id: _salawatReminderBaseId + index,
+title: 'الصلاة على النبي ﷺ',
+body: 'اللهم صلِّ وسلم وبارك على نبينا محمد ﷺ.',
+scheduledDate: at,
+notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(
               _salawatChannelId,
               'الصلاة على النبي ﷺ',
@@ -215,9 +215,9 @@ class NotificationService {
               interruptionLevel: InterruptionLevel.passive,
             ),
           ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: 'salawat:12h',
-        );
+androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+payload: 'salawat:12h'
+);
         scheduled++;
       } catch (error) {
         _lastError = '$error';
@@ -235,7 +235,9 @@ class NotificationService {
           request.id < fatherReminderNotificationId + _fatherReminderSlots;
       final bool salawat = request.id > _salawatReminderBaseId &&
           request.id <= _salawatReminderBaseId + _salawatReminderSlots;
-      if (father || salawat) await _plugin.cancel(request.id);
+      if (father || salawat) await _plugin.cancel(
+id: request.id
+);
     }
   }
 
@@ -262,7 +264,9 @@ class NotificationService {
     for (final PendingNotificationRequest request in pending) {
       if (request.id > _salawatReminderBaseId &&
           request.id <= _salawatReminderBaseId + _salawatReminderSlots) {
-        await _plugin.cancel(request.id);
+        await _plugin.cancel(
+id: request.id
+);
       }
     }
   }
@@ -592,7 +596,9 @@ class NotificationService {
           request.id >= fatherReminderNotificationId &&
           request.id < fatherReminderNotificationId + _fatherReminderSlots;
       if (!isSalawat && !isFatherReminder) {
-        await _plugin.cancel(request.id);
+        await _plugin.cancel(
+id: request.id
+);
       }
     }
     int armed = 0;
@@ -653,11 +659,11 @@ class NotificationService {
 
       try {
         await _plugin.zonedSchedule(
-          item.id,
-          item.title,
-          item.body,
-          tz.TZDateTime.from(item.at, tz.local),
-          NotificationDetails(
+id: item.id,
+title: item.title,
+body: item.body,
+scheduledDate: tz.TZDateTime.from(item.at, tz.local),
+notificationDetails: NotificationDetails(
             android: AndroidNotificationDetails(
               channel,
               channelName ?? 'Adhan',
@@ -717,14 +723,14 @@ class NotificationService {
                   : InterruptionLevel.timeSensitive,
             ),
           ),
-          // Reminders must remain deliverable when Android exact-alarm
+// Reminders must remain deliverable when Android exact-alarm
           // access is denied. Native prayer alarms keep their own fallback.
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          // Required on 17.x (iOS < 15 wall-clock semantics); harmless on newer
+// Required on 17.x (iOS < 15 wall-clock semantics); harmless on newer
           // releases because it is interpreted as the absolute instant, which is
           // exactly what a prayer time is.
-          payload: item.payload,
-        );
+          payload: item.payload
+);
         armed++;
       } catch (error) {
         _lastError = '$error';
@@ -790,7 +796,9 @@ class NotificationService {
     for (final PendingNotificationRequest request in pending) {
       // Silence windows belong to the audio manager, not to the adhan set.
       if (NotificationIds.isAdhanId(request.id)) {
-        await _plugin.cancel(request.id);
+        await _plugin.cancel(
+id: request.id
+);
       }
     }
     if (Platform.isAndroid) {
@@ -856,17 +864,17 @@ class NotificationService {
     }
     try {
       await _plugin.show(
-        NotificationIds.lockScreenCard,
-        title,
-        body,
-        const NotificationDetails(
+id: NotificationIds.lockScreenCard,
+title: title,
+body: body,
+notificationDetails: const NotificationDetails(
           iOS: DarwinNotificationDetails(
             presentAlert: false,
             presentSound: false,
           ),
         ),
-        payload: 'lockscreen:next',
-      );
+payload: 'lockscreen:next'
+);
       return true;
     } catch (error) {
       _lastError = '$error';
@@ -881,7 +889,9 @@ class NotificationService {
       if (Platform.isAndroid) {
         await _cardChannel.invokeMethod<void>('cancelCard');
       } else {
-        await _plugin.cancel(NotificationIds.lockScreenCard);
+        await _plugin.cancel(
+id: NotificationIds.lockScreenCard
+);
       }
     } catch (error) {
       _lastError = '$error';
