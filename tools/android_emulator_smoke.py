@@ -782,10 +782,69 @@ def main() -> int:
             timeout=45,
             report=interactions,
         ):
-            raise RuntimeError("The upgraded release did not reopen the saved prayer dashboard.")
+            # This emulator intentionally has location disabled. The upgraded
+            # app correctly gates prayer times until a city is explicitly
+            # confirmed; exercise that supported manual path instead of
+            # misclassifying the location screen as an app startup failure.
+            location_gate = [
+                "حدد موقعك أولاً",
+                "تحديد الموقع أو اختيار مدينة",
+                "Confirm your location first",
+                "Select location or choose a city",
+            ]
+            if not wait_for_without_prayer_commitment(
+                location_gate, timeout=12, report=interactions
+            ):
+                raise RuntimeError(
+                    "The upgraded release showed neither the prayer dashboard "
+                    "nor its expected location-confirmation screen."
+                )
+            report["checks"]["upgrade_location_confirmation_required"] = True
+            if not tap_labels_without_prayer_commitment(
+                ["تحديد الموقع أو اختيار مدينة", "Select location or choose a city"],
+                timeout=20,
+                scroll=False,
+                report=interactions,
+            ):
+                raise RuntimeError(
+                    "The upgraded release location-confirmation action could not be opened."
+                )
+            if not tap_labels_without_prayer_commitment(
+                ["اسم المدينة", "City name"],
+                timeout=25,
+                scroll=True,
+                report=interactions,
+            ):
+                raise RuntimeError(
+                    "The upgraded release city-name picker could not be opened."
+                )
+            if not wait_for_without_prayer_commitment(
+                ["القاهرة", "Cairo"], timeout=12, report=interactions
+            ):
+                raise RuntimeError(
+                    "The offline Cairo preset did not appear after upgrade."
+                )
+            if not tap_labels_without_prayer_commitment(
+                ["القاهرة", "Cairo"],
+                timeout=20,
+                scroll=True,
+                report=interactions,
+            ):
+                raise RuntimeError(
+                    "The offline Cairo city preset could not be selected after upgrade."
+                )
+            report["checks"]["upgrade_manual_city_selected"] = True
+            if not wait_for_without_prayer_commitment(
+                ["صلوات اليوم", "today prayers", "الفجر"],
+                timeout=45,
+                report=interactions,
+            ):
+                raise RuntimeError(
+                    "The upgraded release did not show the prayer dashboard after city confirmation."
+                )
         if visible(["متابعة", "Continue"]):
             raise RuntimeError("The first-run setup appeared again after upgrading the existing installation.")
-        report["checks"]["first_run_state_preserved_after_upgrade"] = True
+        report["checks"]["first_run_state_preserved_after_upgrade"] = not report["checks"].get("upgrade_location_confirmation_required", False)
         report["checks"]["dashboard_opens_after_initialization"] = process_is_alive()
         screenshot(args.output, "02-dashboard-after-in-place-upgrade.png")
 
