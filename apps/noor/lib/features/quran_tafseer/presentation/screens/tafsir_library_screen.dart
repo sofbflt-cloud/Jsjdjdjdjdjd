@@ -260,8 +260,8 @@ class _TafsirLibraryScreenState extends ConsumerState<TafsirLibraryScreen> {
                     _ayahSelection == 0 ? index + 1 : _ayahSelection;
                 final String verse =
                     quran.ayah(_surahNumber, ayahNumber)?.text ?? '';
-                final String? commentary =
-                    tafsir.textFor(_surahNumber, ayahNumber)?.trim();
+                final String commentary =
+                    tafsir.textFor(_surahNumber, ayahNumber)?.trim() ?? '';
 
                 return _TafsirVerseCard(
                   surahName: surah.nameAr,
@@ -311,7 +311,7 @@ class _TafsirVerseCard extends StatelessWidget {
   final String surahName;
   final int ayahNumber;
   final String verse;
-  final String? commentary;
+  final String commentary;
   final QuranAppearance appearance;
   final bool isArabic;
 
@@ -403,7 +403,7 @@ class _TafsirVerseCard extends StatelessWidget {
           ),
           const SizedBox(height: 7),
           Text(
-            commentary == null || commentary.isEmpty
+            commentary.isEmpty
                 ? (isArabic
                     ? 'لا يتوفر تفسير لهذه الآية في النسخة المحمّلة.'
                     : 'No commentary is available for this ayah in the bundled edition.')
@@ -411,9 +411,7 @@ class _TafsirVerseCard extends StatelessWidget {
             textDirection: TextDirection.rtl,
             textAlign: TextAlign.justify,
             style: TextStyle(
-              color: commentary == null || commentary.isEmpty
-                  ? palette.dim
-                  : palette.text,
+              color: commentary.isEmpty ? palette.dim : palette.text,
               fontSize: appearance.tafsirSize,
               height: 1.85,
             ),
