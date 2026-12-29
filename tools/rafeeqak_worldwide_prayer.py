@@ -744,7 +744,7 @@ import 'package:awan/features/prayer_engine/domain/usecases/calculate_prayer_tim
 
 void main() {
   final CalculatePrayerTimes engine = CalculatePrayerTimes();
-  const DateTime sampleDay = DateTime(2026, 12, 28);
+  final DateTime sampleDay = DateTime(2026, 12, 28);
 
   const List<({
     String city,
