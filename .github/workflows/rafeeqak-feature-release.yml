@@ -18,6 +18,7 @@ on:
       - 'tools/rafeeqak_background_adhan.py'
       - 'tools/quran-source-overrides.tar.xz'
       - 'tools/patch_warsh_mushaf_display.py'
+      - 'tools/prepare_warsh_mushaf_images.py'
       - 'tools/templates/background_adhan/**'
       - '.github/workflows/rafeeqak-feature-release.yml'
   pull_request:
