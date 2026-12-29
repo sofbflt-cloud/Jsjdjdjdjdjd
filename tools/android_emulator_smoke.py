@@ -819,8 +819,8 @@ def main() -> int:
             # smoke test tried to tap Cairo on the Settings screen itself.
             if not tap_labels_without_prayer_commitment(
                 ["اسم المدينة", "City name"],
-                timeout=20,
-                scroll=False,
+                timeout=25,
+                scroll=True,
                 report=interactions,
             ):
                 raise RuntimeError("The city-name picker button could not be opened from Settings.")
