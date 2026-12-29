@@ -40,8 +40,8 @@ class AdhkarReminders {
       requestSoundPermission: false,
     );
     await _plugin.initialize(
-      const InitializationSettings(android: android, iOS: darwin),
-    );
+settings: const InitializationSettings(android: android, iOS: darwin)
+);
     if (Platform.isAndroid) {
       final AndroidFlutterLocalNotificationsPlugin? androidPlugin =
           _plugin.resolvePlatformSpecificImplementation<
@@ -132,8 +132,12 @@ class AdhkarReminders {
 
   Future<void> cancel() async {
     await _ensure();
-    await _plugin.cancel(morningId);
-    await _plugin.cancel(eveningId);
+    await _plugin.cancel(
+id: morningId
+);
+    await _plugin.cancel(
+id: eveningId
+);
   }
 
   Future<void> _schedule({
@@ -145,8 +149,12 @@ class AdhkarReminders {
     required String eveningBody,
   }) async {
     await _ensure();
-    await _plugin.cancel(morningId);
-    await _plugin.cancel(eveningId);
+    await _plugin.cancel(
+id: morningId
+);
+    await _plugin.cancel(
+id: eveningId
+);
     await _one(morningId, morning, morningTitle, morningBody, 'adhkar:morning');
     await _one(eveningId, evening, eveningTitle, eveningBody, 'adhkar:evening');
   }
@@ -169,11 +177,11 @@ class AdhkarReminders {
     );
     if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
     await _plugin.zonedSchedule(
-      id,
-      title,
-      body,
-      at,
-      const NotificationDetails(
+id: id,
+title: title,
+body: body,
+scheduledDate: at,
+notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           channelId,
           'أذكار الصباح والمساء',
@@ -184,11 +192,11 @@ class AdhkarReminders {
         ),
         iOS: DarwinNotificationDetails(),
       ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
+androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: DateTimeComponents.time,
-      payload: payload,
-    );
+matchDateTimeComponents: DateTimeComponents.time,
+payload: payload
+);
   }
 }
