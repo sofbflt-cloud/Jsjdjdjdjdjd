@@ -793,7 +793,7 @@ def main() -> int:
                 raise RuntimeError("The prayer dashboard did not appear after first-run setup.")
         elif wait_for_without_prayer_commitment(
             dashboard_markers,
-            timeout=45,
+            timeout=8,
             report=interactions,
         ):
             report["checks"]["clean_first_launch_direct_dashboard_entry"] = True
