@@ -302,6 +302,15 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Upload installable ARM64 APK separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.2-ARM64-installer
+          path: release/RAFIQAK-Android-arm64.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload Flutter analysis log
         if: always()
         uses: actions/upload-artifact@v4
