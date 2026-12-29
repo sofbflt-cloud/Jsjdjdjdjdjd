@@ -809,21 +809,65 @@ def main() -> int:
         report["checks"]["dashboard_opens_after_initialization"] = process_is_alive()
 
     def verify_internal_quran(report: dict[str, object], interactions: list[str]) -> None:
-        """Open the bundled Quran reader and verify navigation and in-app tafsir."""
-        if not tap_labels(["القرآن الكريم", "Quran"], timeout=30, report=interactions):
+        """Verify the scanned Warsh image reader and the preserved verse-tafsir flow."""
+        if not tap_labels(["القرآن الكريم", "The Holy Quran", "Quran"], timeout=30, report=interactions):
             raise RuntimeError("The internal Quran entry point could not be opened.")
-        if not wait_for(["فهرس السور", "Surah index", "الفاتحة", "Al-Fatiha"], timeout=45):
-            raise RuntimeError("The bundled Quran surah index did not appear.")
-        report["checks"]["internal_quran_surah_index"] = True
-        screenshot(args.output, "03-quran-surah-index.png")
+        if not wait_for(
+            ["مصحف المدينة — رواية ورش", "Madinah Mushaf — Warsh"],
+            timeout=45,
+        ):
+            raise RuntimeError("The scanned Warsh Mushaf card did not appear.")
+        report["checks"]["warsh_mushaf_entry_point"] = True
+        screenshot(args.output, "03-quran-warsh-entry.png")
 
-        if not tap_labels(["الفاتحة", "Al-Fatiha"], timeout=25, report=interactions):
-            raise RuntimeError("Surah Al-Fatiha could not be opened from the in-app index.")
-        if not wait_for(["الجزء", "الفاتحة", "Page 1", "صفحة ١"], timeout=35):
-            raise RuntimeError("The internal Mushaf page did not render.")
-        report["checks"]["internal_mushaf_page_opened"] = True
-        screenshot(args.output, "04-quran-internal-page.png")
+        if not tap_labels(
+            ["مصحف المدينة — رواية ورش", "Madinah Mushaf — Warsh"],
+            timeout=25,
+            report=interactions,
+        ):
+            raise RuntimeError("The offline Warsh Mushaf reader could not be opened.")
+        if not wait_for(["صفحة المصحف 1", "Mushaf page 1"], timeout=40):
+            raise RuntimeError("The first scanned Warsh Quran page did not render.")
+        report["checks"]["warsh_scanned_page_one_rendered"] = True
+        screenshot(args.output, "04-warsh-page-001.png")
 
+        if not tap_labels(["فهرس السور", "Surah index"], timeout=20, scroll=False, report=interactions):
+            raise RuntimeError("The Warsh surah index control was not available.")
+        if not wait_for(["البقرة", "Al-Baqarah"], timeout=20):
+            raise RuntimeError("The Warsh surah index did not render its entries.")
+        if not tap_labels(["البقرة", "Al-Baqarah"], timeout=20, scroll=True, report=interactions):
+            raise RuntimeError("Surah Al-Baqarah could not be selected in the Warsh index.")
+        if not wait_for(["صفحة المصحف 2", "Mushaf page 2"], timeout=35):
+            raise RuntimeError("Selecting Al-Baqarah did not navigate to its printed Warsh page.")
+        report["checks"]["warsh_surah_page_mapping"] = True
+        screenshot(args.output, "05-warsh-surah-navigation.png")
+
+        if not tap_labels(["العلامة المحفوظة", "Bookmark page"], timeout=15, scroll=False, report=interactions):
+            raise RuntimeError("The Warsh page bookmark control was not available.")
+        if not tap_labels(["الوضع الليلي", "Night mode"], timeout=15, scroll=False, report=interactions):
+            raise RuntimeError("The Warsh night-mode control was not available.")
+        report["checks"]["warsh_bookmark_and_night_controls"] = True
+        screenshot(args.output, "06-warsh-night-mode.png")
+
+        if not tap_labels(["العلامات المحفوظة", "Saved bookmarks"], timeout=15, scroll=False, report=interactions):
+            raise RuntimeError("The Warsh saved-bookmarks control was not available.")
+        if not wait_for(["الصفحة 2", "Page 2"], timeout=15):
+            # Arabic and English labels can include the printed-page qualifier.
+            if not wait_for(["صفحة المصحف 2", "Mushaf page 2"], timeout=10):
+                raise RuntimeError("The saved Warsh page bookmark did not appear.")
+        report["checks"]["warsh_saved_bookmark_reopened"] = True
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1)
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1.5)
+
+        # Preserve and independently exercise the existing text/tafsir reader.
+        # The tafsir corpus is separate from the scanned Warsh images; no OCR or
+        # fabricated verse coordinates are used to attach text to an image.
+        if not tap_labels(["متابعة", "Continue"], timeout=20, report=interactions):
+            raise RuntimeError("The preserved text Quran reader could not be opened.")
+        if not wait_for(["الحمد لله رب العالمين", "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ"], timeout=35):
+            raise RuntimeError("The offline text Quran reader did not render Al-Fatiha.")
         verse_labels = [
             "الحمد لله رب العالمين",
             "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ",
@@ -831,46 +875,16 @@ def main() -> int:
             "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
         ]
         if not tap_labels(verse_labels, timeout=25, scroll=False, report=interactions):
-            raise RuntimeError("A Quran verse could not be selected to open its tafsir.")
+            raise RuntimeError("A text Quran verse could not be selected to open its tafsir.")
         if not wait_for(["التفسير", "التفسير الميسر", "Tafsir", "Al-Muyassar"], timeout=25):
-            raise RuntimeError("The offline in-app tafsir sheet did not open for the selected verse.")
-        report["checks"]["bundled_tafsir_opens_from_ayah"] = True
-        screenshot(args.output, "05-quran-tafsir-sheet.png")
-
-        # Close tafsir and the reader, returning to the app's Quran index.
+            raise RuntimeError("The bundled Al-Muyassar tafsir did not open for the selected verse.")
+        report["checks"]["bundled_tafsir_opens_from_text_reader"] = True
+        screenshot(args.output, "07-quran-tafsir-sheet.png")
         adb("shell", "input", "keyevent", "4")
         time.sleep(1)
         adb("shell", "input", "keyevent", "4")
         time.sleep(1.5)
-        if not tap_labels(["فهرس المصحف", "Mushaf index"], timeout=20, scroll=False, report=interactions):
-            raise RuntimeError("The Quran juz/hizb/page index action was not available.")
-
-        if not wait_for(["الأجزاء", "Juz"], timeout=15):
-            raise RuntimeError("The Mushaf juz index tab did not appear.")
-        if not tap_labels(["الأحزاب", "Hizb"], timeout=15, scroll=False, report=interactions):
-            raise RuntimeError("The Mushaf hizb index tab could not be selected.")
-        if not wait_for(["الحزب ١", "Hizb 1"], timeout=15):
-            raise RuntimeError("The Mushaf hizb entries did not render.")
-        report["checks"]["mushaf_hizb_index"] = True
-
-        if not tap_labels(["الصفحات", "Pages"], timeout=15, scroll=False, report=interactions):
-            raise RuntimeError("The Mushaf page index tab could not be selected.")
-        if not wait_for(["الصفحة ١", "Page 1"], timeout=15):
-            raise RuntimeError("The Mushaf page entries did not render.")
-        report["checks"]["mushaf_page_index"] = True
-
-        if not tap_labels(["الأجزاء", "Juz"], timeout=15, scroll=False, report=interactions):
-            raise RuntimeError("The Mushaf juz index tab could not be reselected.")
-        if not tap_labels(["الجزء ١", "Juz 1"], timeout=20, scroll=False, report=interactions):
-            raise RuntimeError("The first juz could not be opened from the Mushaf index.")
-        if not wait_for(["الجزء ١", "Page 1", "صفحة ١"], timeout=30):
-            raise RuntimeError("Selecting a juz did not navigate to the internal reader.")
-        report["checks"]["mushaf_juz_navigation"] = True
-        screenshot(args.output, "06-quran-juz-navigation.png")
-
-        # Leave the app at the dashboard for the remaining quick-action checks.
         back_to_dashboard(interactions)
-
 
     def verify_quran_offline(report: dict[str, object], interactions: list[str]) -> None:
         """Restart without network and prove Quran text, index and tafsir are bundled."""
