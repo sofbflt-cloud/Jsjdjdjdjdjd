@@ -21,7 +21,7 @@ void main() {
 
   test('all requested cities produce ordered offline prayer times in all seasons', () {
     final CalculatePrayerTimes engine = CalculatePrayerTimes();
-    const List<DateTime> dates = <DateTime>[
+    final List<DateTime> dates = <DateTime>[
       DateTime(2026, 3, 20),
       DateTime(2026, 6, 21),
       DateTime(2026, 12, 21),
