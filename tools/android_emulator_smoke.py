@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Offline, clean-install and upgrade smoke test for the Rafeeqak Android APK.
 
-Uses Android's accessibility tree to activate the bundled Quran reader, surah /
-juz / hizb / page navigation, and verse tafsir. The same journey is repeated
-after networking is disabled and the app is restarted.
+Uses Android's accessibility tree to activate the scanned Warsh image reader,
+printed surah navigation, bookmarks, and the separately retained verse-tafsir
+reader. The same journey is repeated after networking is disabled and restart.
 """
 from __future__ import annotations
 
@@ -317,25 +317,39 @@ def locate(root: ET.Element, labels: Iterable[str]) -> tuple[str, str] | None:
 
 
 def recover_system_ui_not_responding(root: ET.Element) -> ET.Element:
-    """Dismiss the emulator's transient System UI ANR dialog by choosing Wait."""
+    """Dismiss known emulator boot ANRs without hiding application failures.
+
+    The hosted Android 11 image can show a stale ANR for its Settings
+    FallbackHome while the application is already running underneath it.
+    That is an emulator/launcher failure, not the app under test. Close only
+    that Settings fallback-home process; keep the existing Wait action for
+    System UI because killing System UI would invalidate the emulator session.
+    """
     visible_text = " ".join(
         normal(value)
         for node in root.iter("node")
         for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", ""))
         if value
     )
-    if "system ui" not in visible_text or not (
+    not_responding = (
         "isn't responding" in visible_text or "not responding" in visible_text
-    ):
+    )
+    if not not_responding:
         return root
 
-    wait_action = locate(root, ["Wait", "انتظار"])
-    if wait_action is None:
+    if "settings" in visible_text:
+        action = locate(root, ["Close app", "إغلاق التطبيق"])
+    elif "system ui" in visible_text:
+        action = locate(root, ["Wait", "انتظار"])
+    else:
         return root
 
-    _, coordinates = wait_action
+    if action is None:
+        return root
+
+    _, coordinates = action
     adb("shell", "input", "tap", *coordinates.split(","))
-    time.sleep(1.5)
+    time.sleep(2.5)
     try:
         return dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
     except RuntimeError:
@@ -703,9 +717,8 @@ def main() -> int:
         adb("shell", "am", "force-stop", PACKAGE, check=False)
         launch_app()
         time.sleep(8)
-        # The current release asks once for the Warsh PDF on first launch.
-        # Dismiss it here so the upgrade's data-retention checks can continue;
-        # the Quran-specific section below opens the reader and downloads it.
+        # The scanned Warsh edition is bundled in the release; no PDF download
+        # prompt or runtime Quran download is expected.
         legacy_pdf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
         if wait_for_without_prayer_commitment(
             legacy_pdf_prompt, timeout=6, report=interactions
