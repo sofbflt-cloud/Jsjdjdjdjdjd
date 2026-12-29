@@ -112,6 +112,7 @@ def patch_quran_home(root: Path) -> None:
             ),
             const SizedBox(height: 10),
 """
+        card = card.replace(chr(92) + "n", newline)
         updated = updated.replace(anchor, card + "            _ResumeCard(", 1)
 
     if tafsir_import not in updated or "TafsirLibraryScreen()" not in updated:
