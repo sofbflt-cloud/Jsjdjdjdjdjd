@@ -27,7 +27,7 @@ class _BootstrapDependencies {
 }
 
 class _StartupBootstrap extends StatefulWidget {
-  const _StartupBootstrap({super.key});
+  const _StartupBootstrap();
 
   @override
   State<_StartupBootstrap> createState() => _StartupBootstrapState();
