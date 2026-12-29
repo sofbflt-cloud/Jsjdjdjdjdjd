@@ -336,6 +336,14 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
+      - name: Upload universal APK for 32-bit and 64-bit Android phones
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.2-Universal-installer
+          path: release/RAFIQAK-Android.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload Flutter analysis log
         if: always()
@@ -388,7 +396,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-boot-timeout: 900
-          script: python3 tools/android_emulator_smoke.py --previous-apk "release/previous/RAFIQAK-Android-previous-x86_64.apk" --current-apk "release/RAFIQAK-Android-x86_64.apk" --output "emulator-smoke"
+          script: python3 tools/android_emulator_smoke.py --previous-apk "release/previous/RAFIQAK-Android-previous-x86_64.apk" --current-apk "release/RAFIQAK-Android.apk" --output "emulator-smoke"
 
       - name: Upload emulator screenshots, interactions and failure report
         if: always()
