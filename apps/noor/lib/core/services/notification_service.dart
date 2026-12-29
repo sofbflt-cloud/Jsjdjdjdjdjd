@@ -30,6 +30,9 @@ import 'package:awan/features/prayer_engine/domain/entities/scheduled_adhan.dart
 ///   the *alarm* audio usage, so it sounds like an alarm rather than a message,
 ///   even when the app is closed.
 class NotificationService {
+  static const MethodChannel _prayerFocusChannel =
+      MethodChannel('muslim/prayer_focus');
+
   NotificationService({FlutterLocalNotificationsPlugin? plugin})
       : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
@@ -387,6 +390,35 @@ id: request.id
     }
 
     return (exactAlarm: exactAlarm, fullScreen: fullScreen);
+  }
+
+  /// True when Android already exempts this app from battery optimization.
+  /// The exemption is optional and is never requested without a user action.
+  Future<bool> batteryOptimizationExempt() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _prayerFocusChannel.invokeMethod<bool>(
+            'batteryOptimizationExempt',
+          ) ??
+          false;
+    } catch (error) {
+      _lastError = 'battery_optimization_status:$error';
+      return false;
+    }
+  }
+
+  /// Opens Android's user-managed battery optimization allow-list.
+  Future<bool> openBatteryOptimizationSettings() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _prayerFocusChannel.invokeMethod<bool>(
+            'openBatteryOptimizationSettings',
+          ) ??
+          false;
+    } catch (error) {
+      _lastError = 'battery_optimization_settings:$error';
+      return false;
+    }
   }
 
   /// Creates/updates the three channels. On Android 8+ the channel — not the

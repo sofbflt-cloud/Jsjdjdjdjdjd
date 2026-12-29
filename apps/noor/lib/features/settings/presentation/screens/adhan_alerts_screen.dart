@@ -84,6 +84,54 @@ class AdhanAlertsScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    SizedBox(height: 8.h),
+                    Text(
+                      settings.isArabic
+                          ? 'بعض الهواتف تقيّد التنبيهات في الخلفية. يمكنك مراجعة قائمة استثناءات توفير البطارية يدوياً.'
+                          : 'Some phones restrict background alerts. You can review the battery-optimization allow-list manually.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    SizedBox(height: 6.h),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final NotificationService service =
+                              ref.read(notificationServiceProvider);
+                          final bool exempt =
+                              await service.batteryOptimizationExempt();
+                          if (!context.mounted) return;
+                          if (exempt) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(settings.isArabic
+                                    ? 'التطبيق مستثنى بالفعل من تحسين البطارية.'
+                                    : 'The app is already exempt from battery optimization.'),
+                              ),
+                            );
+                            return;
+                          }
+                          final bool opened =
+                              await service.openBatteryOptimizationSettings();
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(opened
+                                  ? (settings.isArabic
+                                      ? 'اختر رفيقك من قائمة التطبيقات واسمح بالتشغيل دون قيود.'
+                                      : 'Select Rafeeqak in the list and allow unrestricted background activity.')
+                                  : (settings.isArabic
+                                      ? 'تعذر فتح إعدادات توفير البطارية على هذا الجهاز.'
+                                      : 'Could not open battery optimization settings on this device.')),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.battery_saver_outlined),
+                        label: Text(settings.isArabic
+                            ? 'إعدادات توفير البطارية'
+                            : 'Battery optimization settings'),
+                      ),
+                    ),
                   ],
                 ),
               ),
