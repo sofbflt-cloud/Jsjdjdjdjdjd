@@ -75,7 +75,7 @@ if "final bool isArabic =" not in home:
         "    final bool isArabic = Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';\n",
         "Quran index language flag",
     )
-if "onPressed: () => _showMushafIndex(" not in home:
+if "WarshMushafReaderScreen" not in home and "onPressed: () => _showMushafIndex(" not in home:
     home = replace_once(
         home,
         """        actions: <Widget>[
