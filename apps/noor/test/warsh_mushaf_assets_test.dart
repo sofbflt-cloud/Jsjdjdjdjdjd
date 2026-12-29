@@ -34,7 +34,7 @@ void main() {
     // Page numbers read visually from the printed juz headers in this edition.
     const List<int> expected = <int>[
       3, 22, 39, 56, 73, 88, 108, 121, 143, 158,
-      177, 195, 213, 231, 249, 263, 273, 301, 326, 345,
+      177, 195, 213, 231, 249, 263, 288, 301, 326, 345,
       359, 382, 401, 415, 438, 452, 477, 497, 512, 533,
     ];
     expect(WarshMushafReaderScreen.juzStartPageCount, 30);
