@@ -82,7 +82,7 @@ def patch_quran_home(root: Path) -> None:
     if "TafsirLibraryScreen()" not in updated:
         if updated.count(anchor) != 1:
             raise SystemExit("Could not safely locate the Quran home resume-card anchor.")
-        card = """            Card(
+        card = """            const SizedBox(height: 10),\n            Card(
               elevation: 0,
               color: palette.surface,
               shape: RoundedRectangleBorder(
