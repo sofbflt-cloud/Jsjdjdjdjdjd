@@ -759,6 +759,7 @@ void main() {
     double latitude,
     double longitude,
     String expectedMethod,
+    String timeZoneId,
   })>[
     (city: 'Makkah', countryCode: 'sa', latitude: 21.3891, longitude: 39.8579, expectedMethod: 'ummAlQura', timeZoneId: 'Asia/Riyadh'),
     (city: 'Cairo', countryCode: 'eg', latitude: 30.0444, longitude: 31.2357, expectedMethod: 'egyptian', timeZoneId: 'Africa/Cairo'),
