@@ -223,11 +223,13 @@ new_picker = """    final Object? selected = await showModalBottomSheet<Object>(
 if "selected is AppLocation" not in source:
     source = replace_once(source, old_picker, new_picker, "global city selection")
 
-begin = source.find("class _CityPicker extends StatefulWidget")
-finish = source.find('/// Kept for the step that adds a "reset everything" action;', begin)
-if begin < 0 or finish < 0:
-    raise SystemExit("City picker boundaries not found.")
-picker = r'''class _CityPicker extends StatefulWidget {
+# Preserve a hand-reviewed, debounced city picker if the app already has one.
+if "Nominatim's public service is rate-limited." not in source:
+    begin = source.find("class _CityPicker extends StatefulWidget")
+    finish = source.find('/// Kept for the step that adds a "reset everything" action;', begin)
+    if begin < 0 or finish < 0:
+        raise SystemExit("City picker boundaries not found.")
+    picker = r'''class _CityPicker extends StatefulWidget {
   const _CityPicker({
     required this.l10n,
     required this.locationService,
@@ -347,7 +349,7 @@ class _CityPickerState extends State<_CityPicker> {
 }
 
 '''
-source = source[:begin] + picker + source[finish:]
+    source = source[:begin] + picker + source[finish:]
 
 # Add calculation-method, Asr-school and high-latitude selectors.
 source = replace_once(
