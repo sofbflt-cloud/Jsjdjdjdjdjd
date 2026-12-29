@@ -1132,6 +1132,16 @@ class _CityPickerState extends State<_CityPicker> {
               ),
             ),
           ),
+          const Padding(
+            padding: EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 6),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                '© OpenStreetMap contributors',
+                style: TextStyle(fontSize: 11),
+              ),
+            ),
+          ),
           const Divider(height: 1),
           Expanded(
             child: ListView(
