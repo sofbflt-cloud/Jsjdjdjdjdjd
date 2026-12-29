@@ -1,5 +1,4 @@
 import 'package:awan/core/constants/app_constants.dart';
-import 'package:awan/core/utils/prayer_time_zone.dart';
 import 'package:awan/core/settings/app_settings.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 import 'package:awan/features/prayer_engine/domain/entities/scheduled_adhan.dart';
