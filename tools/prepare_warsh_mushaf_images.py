@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -44,6 +45,21 @@ def sha256(path: Path) -> str:
 
 
 def download(destination: Path) -> None:
+    local_source = os.environ.get("WARSH_MUSHAF_SOURCE_PDF")
+    if local_source:
+        source_path = Path(local_source)
+        if not source_path.is_file():
+            raise SystemExit(f"WARSH_MUSHAF_SOURCE_PDF is not a file: {source_path}")
+        shutil.copyfile(source_path, destination)
+        actual_size = destination.stat().st_size
+        actual_hash = sha256(destination)
+        if actual_size != EXPECTED_SIZE or actual_hash != EXPECTED_SHA256:
+            destination.unlink(missing_ok=True)
+            raise SystemExit(
+                f"Local source integrity mismatch: bytes={actual_size}, sha256={actual_hash}"
+            )
+        return
+
     errors: list[str] = []
     for url in SOURCE_URLS:
         try:
