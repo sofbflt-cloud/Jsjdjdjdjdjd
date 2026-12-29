@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:awan/features/quran_tafseer/presentation/screens/quran_search_screen.dart';
 
 /// Offline image reader for the supplied Madinah Mushaf (Warsh narration).
 ///
@@ -37,6 +36,24 @@ class WarshMushafReaderScreen extends StatefulWidget {
   }
 
   static int pdfPageForSurah(int surah) => printedPageForSurah(surah) + 3;
+
+  /// Verified juz start pages copied from the printed headings in this edition.
+  static const List<int> _juzStartPrintedPages = <int>[
+    1, 25, 42, 59, 76, 89, 109, 124, 146, 164,
+    180, 198, 221, 234, 247, 266, 290, 304, 329, 348,
+    362, 385, 404, 418, 441, 455, 480, 500, 515, 536,
+  ];
+
+  static int get juzStartPageCount => _juzStartPrintedPages.length;
+
+  static int printedPageForJuz(int juz) {
+    if (juz < 1 || juz > _juzStartPrintedPages.length) {
+      throw RangeError.range(juz, 1, _juzStartPrintedPages.length, 'juz');
+    }
+    return _juzStartPrintedPages[juz - 1];
+  }
+
+  static int pdfPageForJuz(int juz) => printedPageForJuz(juz) + 3;
 
 
   @override
@@ -308,6 +325,53 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
     if (selected != null) _goToPdfPage(selected);
   }
 
+  Future<void> _showJuzIndex() async {
+    final int? selected = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (BuildContext context) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.78,
+          child: Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  _isArabic ? 'فهرس الأجزاء — رواية ورش' : 'Juz index — Warsh',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: WarshMushafReaderScreen.juzStartPageCount,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (BuildContext context, int index) {
+                    final int juz = index + 1;
+                    final int printedPage =
+                        WarshMushafReaderScreen.printedPageForJuz(juz);
+                    return ListTile(
+                      leading: CircleAvatar(child: Text(juz.toString())),
+                      title: Text(_isArabic ? 'الجزء ${juz}' : 'Juz ${juz}'),
+                      subtitle: Text(_isArabic
+                          ? 'صفحة ${printedPage}'
+                          : 'Page ${printedPage}'),
+                      trailing: const Icon(Icons.chevron_left),
+                      onTap: () => Navigator.of(context).pop(
+                        WarshMushafReaderScreen.pdfPageForJuz(juz),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selected != null) _goToPdfPage(selected);
+  }
+
   Future<void> _goToPageDialog() async {
     final int? selected = await showDialog<int>(
       context: context,
@@ -361,18 +425,14 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
         title: Text(_isArabic ? 'مصحف المدينة — ورش' : 'Madinah Mushaf — Warsh'),
         actions: <Widget>[
           IconButton(
-            tooltip: _isArabic ? 'البحث في القرآن' : 'Search the Quran',
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => const QuranSearchScreen(),
-              ),
-            ),
-            icon: const Icon(Icons.search),
-          ),
-          IconButton(
             tooltip: _isArabic ? 'فهرس السور' : 'Surah index',
             onPressed: _showSurahIndex,
             icon: const Icon(Icons.list_alt),
+          ),
+          IconButton(
+            tooltip: _isArabic ? 'فهرس الأجزاء' : 'Juz index',
+            onPressed: _showJuzIndex,
+            icon: const Icon(Icons.menu_book_outlined),
           ),
           IconButton(
             tooltip: _isArabic ? 'علامة الصفحة' : 'Bookmark page',

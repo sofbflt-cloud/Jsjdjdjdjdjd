@@ -354,7 +354,81 @@ shortcut = replace_once(shortcut,
     "Madinah Mushaf · Warsh narration · 576 pages",
     "Surah and Juz index · Tafsir",
     "Quran shortcut English description")
+shortcut = replace_once(shortcut,
+    "import 'package:awan/features/quran_tafseer/presentation/screens/quran_home_screen.dart';",
+    "import 'package:awan/features/quran_tafseer/presentation/screens/warsh_mushaf_reader_screen.dart';",
+    "Quran shortcut image reader import")
+shortcut = replace_once(shortcut,
+    "builder: (_) => const QuranHomeScreen(),",
+    "builder: (_) => const WarshMushafReaderScreen(),",
+    "Quran shortcut image reader route")
+shortcut = replace_once(shortcut,
+    "فهرس السور والأجزاء · التفسير",
+    "المصحف المصوّر · ورش عن نافع · 576 صفحة",
+    "Quran shortcut Arabic image description")
+shortcut = replace_once(shortcut,
+    "Surah and Juz index · Tafsir",
+    "Offline image Mushaf · Warsh narration · 576 pages",
+    "Quran shortcut English image description")
 write(shortcut_path, shortcut)
+
+settings_path = "lib/features/settings/presentation/screens/settings_screen.dart"
+settings = read(settings_path)
+settings = replace_once(settings,
+    "import 'package:awan/features/quran_tafseer/presentation/screens/quran_home_screen.dart';\n",
+    "import 'package:awan/features/quran_tafseer/presentation/screens/quran_home_screen.dart';\n"
+    "import 'package:awan/features/quran_tafseer/presentation/screens/warsh_mushaf_reader_screen.dart';\n",
+    "Quran image reader Settings import")
+old_quran_setting = """              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(l10n.quran),
+                subtitle: Text('${l10n.surahIndex} · ${l10n.tafsir}'),
+                trailing: Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Icons.chevron_left
+                      : Icons.chevron_right,
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const QuranHomeScreen()),
+                ),
+              ),"""
+new_quran_setting = """              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(ui.isArabic ? 'مصحف المدينة — ورش' : 'Madinah Mushaf — Warsh'),
+                subtitle: Text(ui.isArabic
+                    ? '576 صفحة مصوّرة · يعمل دون إنترنت'
+                    : '576 scanned pages · Works offline'),
+                trailing: Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Icons.chevron_left
+                      : Icons.chevron_right,
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const WarshMushafReaderScreen()),
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.text_snippet_outlined),
+                title: Text(ui.isArabic
+                    ? 'النص والبحث والتفسير (رواية حفص)'
+                    : 'Text, search and tafsir (Hafs)'),
+                subtitle: Text(ui.isArabic
+                    ? 'المحتوى النصي الحالي منفصل عن مصحف ورش المصوّر'
+                    : 'The existing text corpus is separate from the Warsh image Mushaf'),
+                trailing: Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Icons.chevron_left
+                      : Icons.chevron_right,
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const QuranHomeScreen()),
+                ),
+              ),"""
+settings=once(settings,old_quran_setting,new_quran_setting,"Quran settings entry points")
+write(settings_path, settings)
 
 shell_path = "lib/features/shell/presentation/app_shell.dart"
 shell = read(shell_path)

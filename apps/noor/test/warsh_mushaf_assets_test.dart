@@ -30,6 +30,20 @@ void main() {
     expect(WarshMushafReaderScreen.pdfPageForSurah(114), 562);
   });
 
+  test('Warsh juz index maps all 30 juz to the printed edition pages', () {
+    const List<int> expected = <int>[
+      1, 25, 42, 59, 76, 89, 109, 124, 146, 164,
+      180, 198, 221, 234, 247, 266, 290, 304, 329, 348,
+      362, 385, 404, 418, 441, 455, 480, 500, 515, 536,
+    ];
+    expect(WarshMushafReaderScreen.juzStartPageCount, 30);
+    for (int juz = 1; juz <= 30; juz++) {
+      expect(WarshMushafReaderScreen.printedPageForJuz(juz), expected[juz - 1]);
+      expect(WarshMushafReaderScreen.pdfPageForJuz(juz), expected[juz - 1] + 3);
+    }
+    expect(() => WarshMushafReaderScreen.printedPageForJuz(31), throwsRangeError);
+  });
+
   test('build contains the complete verified 576-page image set', () async {
     final Map<String, dynamic> manifest = jsonDecode(
       await rootBundle.loadString('assets/warsh_mushaf/manifest.json'),
