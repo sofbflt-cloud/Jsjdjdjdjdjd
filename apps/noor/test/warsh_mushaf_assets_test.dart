@@ -27,7 +27,6 @@ void main() {
     expect(WarshMushafReaderScreen.printedPageForSurah(84), 543);
     expect(WarshMushafReaderScreen.printedPageForSurah(86), 545);
     expect(WarshMushafReaderScreen.printedPageForSurah(114), 559);
-    expect(WarshMushafReaderScreen.printedPageForSurah(114), 559);
     expect(WarshMushafReaderScreen.pdfPageForSurah(114), 562);
   });
 
