@@ -46,7 +46,6 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
   static const int _firstQuranPdfPage = 4;
   static const int _lastQuranPdfPage = 562;
   static const int _firstPrintedQuranPage = 1;
-  static const int _lastPrintedQuranPage = 559;
   static const String _lastPageKey = 'warsh_madinah_last_page_v1';
   static const String _bookmarksKey = 'warsh_madinah_page_bookmarks_v1';
 
