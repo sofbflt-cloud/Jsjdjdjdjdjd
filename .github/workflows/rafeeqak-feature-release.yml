@@ -74,16 +74,17 @@ jobs:
       - name: Run Flutter doctor diagnostics
         run: flutter doctor -v
 
-      - name: Install image tooling for launcher generation
+      - name: Install image and PDF extraction tooling
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-pil
+          sudo apt-get install -y python3-pil poppler-utils
 
-      - name: Apply internal Quran index and full-length adhan playback
+      - name: Apply internal Quran index, generate Warsh page images and full-length adhan playback
         run: |
           python3 tools/rafeeqak_background_adhan.py apps/noor
           python3 tools/rafeeqak_native_quran.py apps/noor
           python3 tools/rafeeqak_worldwide_prayer.py apps/noor
+          python3 tools/prepare_warsh_mushaf_images.py apps/noor
 
       - name: Restore the public-release sideload signing identity
         id: stable-sideload
