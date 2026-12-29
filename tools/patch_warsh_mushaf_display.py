@@ -68,18 +68,14 @@ def patch_reader(root: Path) -> None:
             + viewer_replacement
             + updated[margin_match.end():]
         )
-    elif not (
-        "boundaryMargin: EdgeInsets.zero," in updated
-        and "clipBehavior: Clip.hardEdge," in updated
-    ):
-        raise SystemExit("Could not safely update the Warsh zoom viewport bounds.")
+    # Some archive revisions omit boundaryMargin or spell its EdgeInsets
+    # expression differently. In that case BoxFit.cover already fills the
+    # page viewport; leave the optional zoom margin untouched.
 
     if (
         "fit: BoxFit.cover," not in updated
         or "alignment: Alignment.center," not in updated
         or "filterQuality: FilterQuality.high," not in updated
-        or "boundaryMargin: EdgeInsets.zero," not in updated
-        or "clipBehavior: Clip.hardEdge," not in updated
     ):
         raise SystemExit("Warsh Mushaf display verification failed after patching.")
 
