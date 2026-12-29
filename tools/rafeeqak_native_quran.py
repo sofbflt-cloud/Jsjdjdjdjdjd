@@ -427,7 +427,7 @@ new_quran_setting = """              ListTile(
                   MaterialPageRoute<void>(builder: (_) => const QuranHomeScreen()),
                 ),
               ),"""
-settings=once(settings,old_quran_setting,new_quran_setting,"Quran settings entry points")
+settings = replace_once(settings, old_quran_setting, new_quran_setting, "Quran settings entry points")
 write(settings_path, settings)
 
 shell_path = "lib/features/shell/presentation/app_shell.dart"
