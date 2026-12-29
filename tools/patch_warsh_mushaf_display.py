@@ -83,7 +83,7 @@ def patch_reader(root: Path) -> None:
         reader.write_text(updated, encoding="utf-8")
     print(
         "Warsh Mushaf display updated: full-viewport proportional page, "
-        "centered crop, high-quality scaling, and clipped zoom bounds."
+        "centered crop, and high-quality scaling."
     )
 
 
