@@ -20,6 +20,15 @@ class WarshMushafReaderScreen extends StatefulWidget {
 }
 
 class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
+  static int printedPageForSurah(int surah) {
+    if (surah < 1 || surah > _surahStartPrintedPages.length) {
+      throw RangeError.range(surah, 1, _surahStartPrintedPages.length, 'surah');
+    }
+    return _surahStartPrintedPages[surah - 1];
+  }
+
+  static int pdfPageForSurah(int surah) => printedPageForSurah(surah) + 3;
+
   static const int _pageCount = 576;
   static const int _firstQuranPdfPage = 4;
   static const int _lastQuranPdfPage = 562;
@@ -384,12 +393,11 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                         child: Semantics(
                           image: true,
                           label: _pageDescription(page),
-                          child: Image.asset(
-                            _assetForPage(page),
-                            fit: BoxFit.contain,
-                            width: double.infinity,
-                            height: double.infinity,
-                            errorBuilder: (context, error, stackTrace) =>
+                          child: SizedBox.expand(
+                            child: Image.asset(
+                              _assetForPage(page),
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) =>
                                 Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(24),
@@ -402,6 +410,7 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                                 ),
                               ),
                             ),
+                          ),
                           ),
                         ),
                       );
@@ -453,8 +462,12 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                                 max: _pageCount.toDouble(),
                                 divisions: _pageCount - 1,
                                 value: _currentPdfPage.toDouble(),
-                                onChanged: (double value) =>
-                                    _goToPdfPage(value.round()),
+                                onChanged: (double value) {
+                                  final int target = value.round().clamp(1, _pageCount).toInt();
+                                  if (_pageController.hasClients) {
+                                    _pageController.jumpToPage(target - 1);
+                                  }
+                                },
                               ),
                             ),
                             IconButton(
