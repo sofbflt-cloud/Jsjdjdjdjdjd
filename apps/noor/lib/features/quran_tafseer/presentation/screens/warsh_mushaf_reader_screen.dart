@@ -14,12 +14,18 @@ class WarshMushafReaderScreen extends StatefulWidget {
   /// 1-based page number in the original 576-page source document.
   final int initialPdfPage;
 
-  @override
-  State<WarshMushafReaderScreen> createState() =>
-      _WarshMushafReaderScreenState();
-}
+  static const List<int> _surahStartPrintedPages = <int>[
+    1, 2, 42, 66, 92, 111, 131, 154, 163, 180, 192, 205, 217, 222,
+    229, 234, 247, 258, 269, 276, 286, 295, 304, 312, 321, 328, 338,
+    346, 356, 364, 370, 373, 376, 386, 391, 397, 402, 409, 414, 422,
+    431, 436, 442, 448, 451, 455, 459, 464, 468, 471, 473, 476, 479,
+    481, 484, 487, 491, 495, 498, 501, 504, 506, 507, 509, 510, 512,
+    514, 517, 519, 521, 523, 525, 527, 528, 530, 532, 534, 535, 537,
+    538, 540, 541, 542, 543, 544, 545, 545, 546, 547, 548, 549, 550,
+    550, 551, 551, 552, 552, 553, 554, 554, 555, 555, 556, 556, 556,
+    557, 557, 557, 558, 558, 558, 559, 559, 559,
+  ];
 
-class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
   static int printedPageForSurah(int surah) {
     if (surah < 1 || surah > _surahStartPrintedPages.length) {
       throw RangeError.range(surah, 1, _surahStartPrintedPages.length, 'surah');
@@ -29,6 +35,13 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
 
   static int pdfPageForSurah(int surah) => printedPageForSurah(surah) + 3;
 
+
+  @override
+  State<WarshMushafReaderScreen> createState() =>
+      _WarshMushafReaderScreenState();
+}
+
+class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
   static const int _pageCount = 576;
   static const int _firstQuranPdfPage = 4;
   static const int _lastQuranPdfPage = 562;
@@ -59,17 +72,6 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
 
   /// Printed page starts copied from the two original surah-index pages
   /// (PDF pages 574–575). These values are the edition's own 1–559 numbering.
-  static const List<int> _surahStartPrintedPages = <int>[
-    1, 2, 42, 66, 92, 111, 131, 154, 163, 180, 192, 205, 217, 222,
-    229, 234, 247, 258, 269, 276, 286, 295, 304, 312, 321, 328, 338,
-    346, 356, 364, 370, 373, 376, 386, 391, 397, 402, 409, 414, 422,
-    431, 436, 442, 448, 451, 455, 459, 464, 468, 471, 473, 476, 479,
-    481, 484, 487, 491, 495, 498, 501, 504, 506, 507, 509, 510, 512,
-    514, 517, 519, 521, 523, 525, 527, 528, 530, 532, 534, 535, 537,
-    538, 540, 541, 542, 543, 544, 545, 545, 546, 547, 548, 549, 550,
-    550, 551, 551, 552, 552, 553, 554, 554, 555, 555, 556, 556, 556,
-    557, 557, 557, 558, 558, 558, 559, 559, 559,
-  ];
 
   late final PageController _pageController;
   late final TransformationController _zoomController;
@@ -275,7 +277,7 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                   itemCount: _surahNames.length,
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (BuildContext context, int index) {
-                    final int printedPage = _surahStartPrintedPages[index];
+                    final int printedPage = WarshMushafReaderScreen._surahStartPrintedPages[index];
                     final int pdfPage = printedPage + 3;
                     return ListTile(
                       leading: CircleAvatar(
