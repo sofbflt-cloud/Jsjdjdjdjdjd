@@ -17,6 +17,7 @@ on:
       - 'tools/rafeeqak_worldwide_prayer.py'
       - 'tools/rafeeqak_background_adhan.py'
       - 'tools/quran-source-overrides.tar.xz'
+      - 'tools/patch_warsh_mushaf_display.py'
       - 'tools/templates/background_adhan/**'
       - '.github/workflows/rafeeqak-feature-release.yml'
   pull_request:
@@ -108,6 +109,7 @@ jobs:
               raise SystemExit(f"Uploaded Quran source files are missing: {missing}")
           print("Applied all 4 source files from the uploaded improved archive.")
           PY
+          python3 tools/patch_warsh_mushaf_display.py apps/noor
 
       - name: Restore the public-release sideload signing identity
         id: stable-sideload
