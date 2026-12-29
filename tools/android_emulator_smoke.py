@@ -851,7 +851,7 @@ def main() -> int:
 
         if not tap_labels(["العلامات المحفوظة", "Saved bookmarks"], timeout=15, scroll=False, report=interactions):
             raise RuntimeError("The Warsh saved-bookmarks control was not available.")
-        if not wait_for(["صفحة 2", "Page 2"], timeout=15):
+        if not wait_for(["الصفحة 2", "Page 2"], timeout=15):
             # Arabic and English labels can include the printed-page qualifier.
             if not wait_for(["صفحة المصحف 2", "Mushaf page 2"], timeout=10):
                 raise RuntimeError("The saved Warsh page bookmark did not appear.")
