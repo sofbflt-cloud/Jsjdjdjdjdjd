@@ -798,8 +798,8 @@ def main() -> int:
         ):
             report["checks"]["clean_first_launch_direct_dashboard_entry"] = True
         elif wait_for_without_prayer_commitment(
-            ["حدّد موقعك أولاً", "Select your location first"],
-            timeout=8,
+            ["تحديد الموقع أو اختيار مدينة", "Select location or choose a city"],
+            timeout=12,
             report=interactions,
         ):
             # Current onboarding intentionally refuses to calculate or schedule
