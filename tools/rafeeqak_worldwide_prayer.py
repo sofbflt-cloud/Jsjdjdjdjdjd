@@ -741,6 +741,7 @@ test_source = r'''import 'package:flutter_test/flutter_test.dart';
 import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 import 'package:awan/features/prayer_engine/domain/usecases/calculate_prayer_times.dart';
+import 'package:awan/core/utils/prayer_time_zone.dart';
 
 void main() {
   final CalculatePrayerTimes engine = CalculatePrayerTimes();
@@ -819,6 +820,53 @@ void main() {
     expect(calculationMethodForCountryCode('zz'), 'muslimWorldLeague');
     expect(PrayerMethod.fromKey('unlisted-method'),
         PrayerMethod.muslimWorldLeague);
+  });
+
+  test('IANA DST rules and Morocco legal-time change are current', () {
+    expect(
+      PrayerTimeZone.date(2026, 1, 14, 'Africa/Casablanca').timeZoneOffset,
+      const Duration(hours: 1),
+    );
+    expect(
+      PrayerTimeZone.date(2026, 3, 21, 'Africa/Casablanca').timeZoneOffset,
+      Duration.zero,
+    );
+    expect(
+      PrayerTimeZone.date(2026, 3, 23, 'Africa/Casablanca').timeZoneOffset,
+      const Duration(hours: 1),
+    );
+    expect(
+      PrayerTimeZone.date(2026, 9, 21, 'Africa/Casablanca').timeZoneOffset,
+      Duration.zero,
+    );
+    expect(
+      PrayerTimeZone.date(2026, 12, 29, 'Africa/Casablanca').timeZoneOffset,
+      Duration.zero,
+    );
+    expect(
+      PrayerTimeZone.date(2026, 1, 15, 'Europe/London').timeZoneOffset,
+      Duration.zero,
+    );
+    expect(
+      PrayerTimeZone.date(2026, 7, 15, 'Europe/London').timeZoneOffset,
+      const Duration(hours: 1),
+    );
+    expect(
+      PrayerTimeZone.date(2026, 1, 15, 'America/New_York').timeZoneOffset,
+      const Duration(hours: -5),
+    );
+    expect(
+      PrayerTimeZone.date(2026, 7, 15, 'America/New_York').timeZoneOffset,
+      const Duration(hours: -4),
+    );
+    expect(
+      PrayerTimeZone.date(2026, 1, 15, 'Australia/Sydney').timeZoneOffset,
+      const Duration(hours: 11),
+    );
+    expect(
+      PrayerTimeZone.date(2026, 7, 15, 'Australia/Sydney').timeZoneOffset,
+      const Duration(hours: 10),
+    );
   });
 
   test('Hanafi Asr is later than Shafi Asr at Karachi', () {
