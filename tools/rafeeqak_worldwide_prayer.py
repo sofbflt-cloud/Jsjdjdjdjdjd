@@ -786,7 +786,7 @@ void main() {
         latitude: city.latitude,
         longitude: city.longitude,
         method: PrayerMethod.fromKey(methodKey),
-        madhab: AsrMadhab.shafi,
+        madhab: city.city == 'Karachi' ? AsrMadhab.hanafi : AsrMadhab.shafi,
         highLatitude: HighLatitude.middleOfTheNight,
         timeZoneId: city.timeZoneId,
       );
@@ -810,7 +810,8 @@ void main() {
             at.minute.toString().padLeft(2, '0');
       }).join(',');
       print('PRAYER_COMPARE|' + city.city + '|' + methodKey + '|' +
-          city.timeZoneId + '|' + formatted);
+          city.timeZoneId + '|' +
+          (city.city == 'Karachi' ? 'hanafi' : 'shafi') + '|' + formatted);
     });
   }
 
