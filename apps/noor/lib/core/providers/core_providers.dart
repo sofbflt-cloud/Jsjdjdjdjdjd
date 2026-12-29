@@ -212,7 +212,11 @@ class LocationController extends StateNotifier<LocationUiState> {
       timeZoneId: locationTimeZone,
       mode: 'manual',
     );
-    if (method != null) await _settings.setCalculationMethod(method);
+    final String? selectedMethod =
+        method ?? calculationMethodForCountryCode(location.countryCode);
+    if (selectedMethod != null) {
+      await _settings.setCalculationMethod(selectedMethod);
+    }
     state = LocationUiState(busy: false, resolved: location);
   }
 }
