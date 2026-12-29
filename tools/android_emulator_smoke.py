@@ -714,13 +714,48 @@ def main() -> int:
                 "The previous public release showed neither Continue nor the prayer dashboard within 240 seconds."
             )
 
-        if not tap_labels("السبحة", timeout=22, report=interactions):
-            raise RuntimeError("The previous public release Tasbih action could not be opened.")
+        # Older public builds expose this grid tile visually but may omit its
+        # Arabic label from the accessibility tree on some Android images.
+        # Prefer semantic activation; if it is not discoverable, tap the stable
+        # first-row/left-column tile position on the standard RTL dashboard.
+        if not tap_labels("السبحة", timeout=10, report=interactions):
+            size_output = adb("shell", "wm", "size", capture=True)
+            sizes = re.findall(r"(\d+)x(\d+)", size_output)
+            if not sizes:
+                raise RuntimeError(
+                    "The previous public release Tasbih action was not accessible "
+                    f"and emulator dimensions could not be read: {size_output!r}"
+                )
+            width, height = (int(value) for value in sizes[-1])
+            adb(
+                "shell", "input", "tap",
+                str(round(width * 0.18)),
+                str(round(height * 0.425)),
+            )
+            interactions.append("tap:legacy-tasbih-coordinate-fallback")
+            time.sleep(2)
         if not wait_for(["٠", "0"], timeout=20):
+            screenshot(args.output, "previous-release-tasbih-open-failure.png")
             raise RuntimeError("The previous release Tasbih counter did not start at zero.")
-        if not tap_labels(["٠", "0"], timeout=12, scroll=False, report=interactions):
-            raise RuntimeError("Could not increment the previous release Tasbih counter.")
+        if not tap_labels(["٠", "0"], timeout=8, scroll=False, report=interactions):
+            # The counter sits in the centre of the large circular hit target.
+            # This fallback is confined to seeding data in the legacy release.
+            size_output = adb("shell", "wm", "size", capture=True)
+            sizes = re.findall(r"(\d+)x(\d+)", size_output)
+            if not sizes:
+                raise RuntimeError(
+                    "Could not read emulator dimensions to activate the legacy Tasbih counter."
+                )
+            width, height = (int(value) for value in sizes[-1])
+            adb(
+                "shell", "input", "tap",
+                str(round(width * 0.50)),
+                str(round(height * 0.53)),
+            )
+            interactions.append("tap:legacy-tasbih-counter-coordinate-fallback")
+            time.sleep(1.5)
         if not wait_for(["١", "1"], timeout=12):
+            screenshot(args.output, "previous-release-tasbih-increment-failure.png")
             raise RuntimeError("The previous release Tasbih counter did not persist its first increment.")
         report["checks"]["previous_release_user_data_seeded"] = "Tasbih counter = 1"
         adb("shell", "input", "keyevent", "4")
