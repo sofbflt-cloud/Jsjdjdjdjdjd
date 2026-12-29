@@ -150,13 +150,14 @@ write(path, source)
 # Extend the existing picker to include worldwide results without deleting presets.
 path = "lib/features/settings/presentation/screens/settings_screen.dart"
 source = read(path)
-source = replace_once(
-    source,
-    "import 'package:awan/core/services/location/app_location.dart';\n",
-    "import 'package:awan/core/services/location/app_location.dart';\n"
-    "import 'package:awan/core/services/location/location_service.dart';\n",
-    "location service import",
-)
+if "import 'package:awan/core/services/location/location_service.dart';" not in source:
+    source = replace_once(
+        source,
+        "import 'package:awan/core/services/location/app_location.dart';\n",
+        "import 'package:awan/core/services/location/app_location.dart';\n"
+        "import 'package:awan/core/services/location/location_service.dart';\n",
+        "location service import",
+    )
 source = replace_once(
     source,
     "import 'package:awan/features/prayer_engine/domain/repositories/prayer_repository.dart';\n",
