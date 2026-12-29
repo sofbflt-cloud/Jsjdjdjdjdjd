@@ -20,7 +20,7 @@ void main() {
   });
 
   test('all requested cities produce ordered offline prayer times in all seasons', () {
-    const CalculatePrayerTimes engine = CalculatePrayerTimes();
+    final CalculatePrayerTimes engine = CalculatePrayerTimes();
     const List<DateTime> dates = <DateTime>[
       DateTime(2026, 3, 20),
       DateTime(2026, 6, 21),
