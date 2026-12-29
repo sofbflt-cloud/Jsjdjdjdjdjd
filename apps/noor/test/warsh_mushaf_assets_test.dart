@@ -31,10 +31,11 @@ void main() {
   });
 
   test('Warsh juz index maps all 30 juz to the printed edition pages', () {
+    // Page numbers read visually from the printed juz headers in this edition.
     const List<int> expected = <int>[
-      1, 25, 42, 59, 76, 89, 109, 124, 146, 164,
-      180, 198, 221, 234, 247, 266, 290, 304, 329, 348,
-      362, 385, 404, 418, 441, 455, 480, 500, 515, 536,
+      3, 22, 39, 56, 73, 88, 108, 121, 143, 158,
+      177, 195, 213, 231, 249, 263, 273, 301, 326, 345,
+      359, 382, 401, 415, 438, 452, 477, 497, 512, 533,
     ];
     expect(WarshMushafReaderScreen.juzStartPageCount, 30);
     for (int juz = 1; juz <= 30; juz++) {

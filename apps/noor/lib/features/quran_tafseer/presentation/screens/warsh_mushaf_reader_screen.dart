@@ -39,9 +39,9 @@ class WarshMushafReaderScreen extends StatefulWidget {
 
   /// Verified juz start pages copied from the printed headings in this edition.
   static const List<int> _juzStartPrintedPages = <int>[
-    1, 25, 42, 59, 76, 89, 109, 124, 146, 164,
-    180, 198, 221, 234, 247, 266, 290, 304, 329, 348,
-    362, 385, 404, 418, 441, 455, 480, 500, 515, 536,
+    3, 22, 39, 56, 73, 88, 108, 121, 143, 158,
+    177, 195, 213, 231, 249, 263, 273, 301, 326, 345,
+    359, 382, 401, 415, 438, 452, 477, 497, 512, 533,
   ];
 
   static int get juzStartPageCount => _juzStartPrintedPages.length;
