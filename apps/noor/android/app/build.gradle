@@ -7,11 +7,9 @@ plugins {
 
 android {
     namespace = "com.saip.awan"
-    // Pinned to 35 rather than `flutter.compileSdkVersion` (34): workmanager and
-    // flutter_plugin_android_lifecycle are built against 35, and their merged
-    // resources reference `android:attr/lStar`, which fails the release AAPT step
-    // with "resource android:attr/lStar not found" when compiling against 34.
-    compileSdk = 37
+    // Android API 36 is available on the hosted CI runner and is compatible
+    // with the resolved Android plugins (which require API 35 or newer).
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
