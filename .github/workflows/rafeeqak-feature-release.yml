@@ -413,7 +413,8 @@ jobs:
             - Universal and ABI-specific release APK builds.
             - Signature verification against the existing public sideload certificate.
             - Clean installation and first-run setup on an Android 11 emulator.
-            - Bundled in-app Quran reader, surah/juz/hizb/page navigation, verse tafsir and offline restart smoke tests.
+            - Scanned Warsh image reader, printed surah navigation, page bookmarks and night-mode smoke tests.
+            - Separate bundled text search and Al-Muyassar tafsir smoke test; the old 604-page text index is not presented as the Warsh page index.
             - Quran assets and core shortcut destinations opened with emulator Wi-Fi and mobile data disabled.
 
             See BUILD-INFO.txt and SHA256SUMS.txt for build and integrity details.
