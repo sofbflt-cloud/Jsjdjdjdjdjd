@@ -813,13 +813,28 @@ def main() -> int:
                 report=interactions,
             ):
                 raise RuntimeError("Location onboarding appeared but the manual city picker could not be opened.")
+            # The onboarding action intentionally opens the Settings screen.
+            # Its city picker is a separate button ("اسم المدينة" / "City name");
+            # open that picker before looking for the Cairo row. The previous
+            # smoke test tried to tap Cairo on the Settings screen itself.
+            if not tap_labels_without_prayer_commitment(
+                ["اسم المدينة", "City name"],
+                timeout=20,
+                scroll=False,
+                report=interactions,
+            ):
+                raise RuntimeError("The city-name picker button could not be opened from Settings.")
+            if not wait_for_without_prayer_commitment(
+                ["القاهرة", "Cairo"], timeout=10, report=interactions
+            ):
+                raise RuntimeError("The offline Cairo preset did not appear in the city picker.")
             if not tap_labels_without_prayer_commitment(
                 ["القاهرة", "Cairo"],
                 timeout=20,
                 scroll=True,
                 report=interactions,
             ):
-                raise RuntimeError("The offline Cairo city preset could not be selected.")
+                raise RuntimeError("The offline Cairo city preset could not be selected from the picker.")
             report["checks"]["first_launch_manual_city_selected"] = True
             if not wait_for_without_prayer_commitment(
                 dashboard_markers, timeout=45, report=interactions
