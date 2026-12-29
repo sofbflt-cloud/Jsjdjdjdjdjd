@@ -40,16 +40,39 @@ def patch_reader(root: Path) -> None:
         raise SystemExit("Could not locate the Warsh page image fit setting.")
 
     indent = fit_match.group(1)
-    replacement = (
-        f"{indent}fit: BoxFit.cover,\n"
-        f"{indent}alignment: Alignment.center,\n"
-        f"{indent}filterQuality: FilterQuality.high,"
+    image_lines = image_block.splitlines()
+    fit_line = next(
+        (i for i, line in enumerate(image_lines) if re.match(r"^\\s*fit:", line)),
+        None,
     )
-    image_block = (
-        image_block[:fit_match.start()]
-        + replacement
-        + image_block[fit_match.end():]
+    if fit_line is None:
+        raise SystemExit("Could not identify the Warsh image fit line.")
+    image_lines[fit_line] = f"{indent}fit: BoxFit.cover,"
+
+    alignment_line = next(
+        (i for i, line in enumerate(image_lines) if re.match(r"^\\s*alignment:", line)),
+        None,
     )
+    if alignment_line is None:
+        image_lines.insert(fit_line + 1, f"{indent}alignment: Alignment.center,")
+    else:
+        image_lines[alignment_line] = f"{indent}alignment: Alignment.center,"
+
+    quality_line = next(
+        (i for i, line in enumerate(image_lines) if re.match(r"^\\s*filterQuality:", line)),
+        None,
+    )
+    if quality_line is None:
+        alignment_line = next(
+            i for i, line in enumerate(image_lines) if "alignment:" in line
+        )
+        image_lines.insert(
+            alignment_line + 1,
+            f"{indent}filterQuality: FilterQuality.high,",
+        )
+    else:
+        image_lines[quality_line] = f"{indent}filterQuality: FilterQuality.high,"
+    image_block = "\\n".join(image_lines) + ("\\n" if image_block.endswith("\\n") else "")
     updated = updated[:image_start] + image_block + updated[image_end:]
 
     # Do not allow the zoom surface to expose blank space around the image.
