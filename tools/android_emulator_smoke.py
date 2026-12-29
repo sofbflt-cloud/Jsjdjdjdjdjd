@@ -1029,6 +1029,20 @@ def main() -> int:
         adb("shell", "input", "keyevent", "4")
         time.sleep(1.5)
 
+        # Exercise the new Quran-home Tafsir library entry before opening
+        # the legacy continuous text reader. The default is the complete
+        # Al-Fatiha surah, rendered from the bundled Al-Muyassar edition.
+        if not tap_labels(["التفسير", "Tafsir"], timeout=20, report=interactions):
+            raise RuntimeError("The standalone Tafsir entry on the Quran home screen could not be opened.")
+        if not wait_for(["السورة كاملة", "Whole surah"], timeout=25):
+            raise RuntimeError("The standalone Tafsir screen did not show the whole-surah selector.")
+        if not wait_for(["الفاتحة", "Al-Fatiha"], timeout=20):
+            raise RuntimeError("The standalone Tafsir screen did not load its selected surah.")
+        report["checks"]["standalone_tafsir_library_opens_with_whole_surah"] = True
+        screenshot(args.output, "07-quran-tafsir-library.png")
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1.5)
+
         # Preserve and independently exercise the existing text/tafsir reader.
         # The tafsir corpus is separate from the scanned Warsh images; no OCR or
         # fabricated verse coordinates are used to attach text to an image.
