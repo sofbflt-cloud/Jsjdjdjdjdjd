@@ -66,7 +66,9 @@ void main() {
         },
       ]);
 
-      expect(results, hasLength(0));
+      expect(results, hasLength(1));
+      expect(results.single.cityEn, 'Rabat');
+      expect(results.single.countryCode, 'ma');
     });
 
     test('returns an empty list for an invalid response shape', () {
