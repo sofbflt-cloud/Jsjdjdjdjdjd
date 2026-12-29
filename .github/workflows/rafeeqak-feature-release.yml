@@ -16,6 +16,7 @@ on:
       - 'tools/rafeeqak_native_quran.py'
       - 'tools/rafeeqak_worldwide_prayer.py'
       - 'tools/rafeeqak_background_adhan.py'
+      - 'tools/quran-source-overrides.tar.xz'
       - 'tools/templates/background_adhan/**'
       - '.github/workflows/rafeeqak-feature-release.yml'
   pull_request:
@@ -85,6 +86,28 @@ jobs:
           python3 tools/rafeeqak_native_quran.py apps/noor
           python3 tools/rafeeqak_worldwide_prayer.py apps/noor
           python3 tools/prepare_warsh_mushaf_images.py apps/noor
+
+      - name: Apply the uploaded Quran UI source improvements
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s tools/quran-source-overrides.tar.xz
+          tar -tJf tools/quran-source-overrides.tar.xz
+          tar -xJf tools/quran-source-overrides.tar.xz -C apps/noor
+          python3 - <<'PY'
+          from pathlib import Path
+
+          expected = (
+              Path("apps/noor/lib/features/quran_tafseer/presentation/screens/warsh_mushaf_reader_screen.dart"),
+              Path("apps/noor/lib/features/quran_tafseer/presentation/screens/quran_home_screen.dart"),
+              Path("apps/noor/lib/features/quran_tafseer/presentation/screens/quran_reader_screen.dart"),
+              Path("apps/noor/test/warsh_mushaf_assets_test.dart"),
+          )
+          missing = [str(path) for path in expected if not path.is_file()]
+          if missing:
+              raise SystemExit(f"Uploaded Quran source files are missing: {missing}")
+          print("Applied all 4 source files from the uploaded improved archive.")
+          PY
 
       - name: Restore the public-release sideload signing identity
         id: stable-sideload
