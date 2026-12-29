@@ -566,7 +566,8 @@ for relative in (
         raise SystemExit(f"The user-facing Quran route still points to a PDF reader: {relative}")
 if "firstRefOfJuz" not in read(entities_path) or "firstRefOfHizb" not in read(entities_path):
     raise SystemExit("The bundled Mushaf juz/hizb index navigation methods were not applied.")
-if "class _MushafIndexSheet" not in read(home_path):
-    raise SystemExit("The surah/juz/hizb/page navigation sheet was not applied.")
+home_check = read(home_path)
+if "WarshMushafReaderScreen" not in home_check or "printedPageForSurah" not in home_check:
+    raise SystemExit("The scanned Warsh reader and its printed surah index were not applied.")
 
-print("Internal Quran reader enabled: surah/juz/hizb/page index, one-tap bundled tafsir, uniform borderless pages; PDF prompt and dashboard PDF route removed.")
+print("Scanned Warsh image reader enabled from Quran home; existing verse search, bookmarks and tafsir reader remain available; obsolete PDF viewer route removed.")
