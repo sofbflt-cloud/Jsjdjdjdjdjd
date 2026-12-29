@@ -10,6 +10,7 @@ import 'package:awan/features/quran_tafseer/presentation/quran_appearance.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/quran_bookmarks_screen.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/quran_reader_screen.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/quran_search_screen.dart';
+import 'package:awan/features/quran_tafseer/presentation/screens/warsh_mushaf_reader_screen.dart';
 
 /// The Quran tab: resume, the stop marker, and the index of the 114 surahs.
 ///
@@ -43,15 +44,12 @@ class QuranHomeScreen extends ConsumerWidget {
         ),
         actions: <Widget>[
           IconButton(
-            tooltip: isArabic ? 'فهرس المصحف' : 'Mushaf index',
-            icon: const Icon(Icons.toc_rounded),
-            onPressed: () => _showMushafIndex(
-              context,
-              ref,
-              textAsync.valueOrNull,
-              index,
-              appearance,
-              isArabic,
+            tooltip: isArabic ? 'فتح مصحف ورش المصوّر' : 'Open Warsh Mushaf images',
+            icon: const Icon(Icons.auto_stories_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const WarshMushafReaderScreen(),
+              ),
             ),
           ),
           IconButton(
@@ -78,6 +76,45 @@ class QuranHomeScreen extends ConsumerWidget {
         data: (QuranText text) => ListView(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 26),
           children: <Widget>[
+            Card(
+              elevation: 0,
+              color: palette.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: palette.accent.withOpacity(0.55)),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                leading: Icon(
+                  Icons.auto_stories_rounded,
+                  color: palette.accent,
+                  size: 30,
+                ),
+                title: Text(
+                  isArabic ? 'مصحف المدينة — رواية ورش' : 'Madinah Mushaf — Warsh',
+                  style: TextStyle(
+                    color: palette.text,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  isArabic
+                      ? '559 صفحة قرآنية مصوّرة · يعمل دون إنترنت'
+                      : '559 scanned Quran pages · Works offline',
+                  style: TextStyle(color: palette.dim),
+                ),
+                trailing: Icon(Icons.chevron_left, color: palette.accent),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const WarshMushafReaderScreen(),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
             _ResumeCard(
               appearance: appearance,
               text: text,
@@ -110,10 +147,17 @@ class QuranHomeScreen extends ConsumerWidget {
               _SurahTile(
                 appearance: appearance,
                 surah: surah,
-                page: index.positionOf(surah.id, 1)?.page,
+                page: WarshMushafReaderScreen.printedPageForSurah(surah.id),
                 placeLabel: surah.isMeccan ? l10n.makki : l10n.madani,
                 ayahLabel: l10n.ayahWord,
-                onTap: () => _open(context, ref, AyahRef(surah.id, 1)),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => WarshMushafReaderScreen(
+                      initialPdfPage:
+                          WarshMushafReaderScreen.pdfPageForSurah(surah.id),
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
