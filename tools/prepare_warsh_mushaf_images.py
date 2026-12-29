@@ -129,12 +129,12 @@ def download(destination: Path) -> None:
         except Exception as error:
             destination.unlink(missing_ok=True)
             errors.append(f"{url}: {error}")
-    raise SystemExit("Could not obtain the verified Warsh Mushaf:\\n" + "\\n".join(errors))
+    raise SystemExit("Could not obtain the verified Warsh Mushaf:" + chr(10) + chr(10).join(errors))
 
 
 def verify_pdf(pdf: Path) -> None:
     info = run(["pdfinfo", str(pdf)])
-    match = re.search(r"^Pages:\\s+(\\d+)\\s*$", info, re.MULTILINE)
+    match = re.search("^Pages:[ ]+([0-9]+)[ ]*$", info, re.MULTILINE)
     if match is None or int(match.group(1)) != EXPECTED_PAGES:
         reported = match.group(1) if match else "no page count"
         raise SystemExit(f"Expected {EXPECTED_PAGES} PDF pages; pdfinfo reported {reported}.")
@@ -238,7 +238,7 @@ def main() -> None:
             "generated_image_bytes": total_bytes,
         }
         (OUTPUT / "manifest.json").write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n",
+            json.dumps(manifest, ensure_ascii=False, indent=2) + chr(10),
             encoding="utf-8",
         )
         print(
