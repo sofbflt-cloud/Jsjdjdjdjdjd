@@ -797,6 +797,35 @@ def main() -> int:
             report=interactions,
         ):
             report["checks"]["clean_first_launch_direct_dashboard_entry"] = True
+        elif wait_for_without_prayer_commitment(
+            ["حدّد موقعك أولاً", "Select your location first"],
+            timeout=8,
+            report=interactions,
+        ):
+            # Current onboarding intentionally refuses to calculate or schedule
+            # prayers from a placeholder city before a location is confirmed.
+            # This emulator has GPS disabled above, so exercise the supported
+            # manual-city path rather than treating that safety screen as a hang.
+            if not tap_labels_without_prayer_commitment(
+                ["تحديد الموقع أو اختيار مدينة", "Select location or choose a city"],
+                timeout=20,
+                scroll=False,
+                report=interactions,
+            ):
+                raise RuntimeError("Location onboarding appeared but the manual city picker could not be opened.")
+            if not tap_labels_without_prayer_commitment(
+                ["القاهرة", "Cairo"],
+                timeout=20,
+                scroll=True,
+                report=interactions,
+            ):
+                raise RuntimeError("The offline Cairo city preset could not be selected.")
+            report["checks"]["first_launch_manual_city_selected"] = True
+            if not wait_for_without_prayer_commitment(
+                dashboard_markers, timeout=45, report=interactions
+            ):
+                raise RuntimeError("The prayer dashboard did not appear after selecting an offline city.")
+            report["checks"]["clean_first_launch_manual_city_entry"] = True
         else:
             try:
                 root = dump_hierarchy(args.output / "first-launch-failure-ui.xml")
