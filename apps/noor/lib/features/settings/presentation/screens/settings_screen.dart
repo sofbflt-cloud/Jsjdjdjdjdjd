@@ -617,7 +617,6 @@ class SettingsScreen extends ConsumerWidget {
       builder: (BuildContext sheetContext) => _CityPicker(
         l10n: l10n,
         locationService: locationService,
-        languageCode: Localizations.localeOf(context).languageCode,
       ),
     );
     if (selected == null) return;
@@ -1025,12 +1024,10 @@ class _CityPicker extends StatefulWidget {
   const _CityPicker({
     required this.l10n,
     required this.locationService,
-    required this.languageCode,
   });
 
   final AppLocalizations l10n;
   final LocationService locationService;
-  final String languageCode;
 
   @override
   State<_CityPicker> createState() => _CityPickerState();
@@ -1073,7 +1070,6 @@ class _CityPickerState extends State<_CityPicker> {
         final List<AppLocation> results =
             await widget.locationService.searchCities(
           query,
-          languageCode: widget.languageCode,
         );
         if (!mounted) return;
         setState(() {
