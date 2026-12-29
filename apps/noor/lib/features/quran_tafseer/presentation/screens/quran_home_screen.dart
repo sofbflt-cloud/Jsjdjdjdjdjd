@@ -28,7 +28,6 @@ class QuranHomeScreen extends ConsumerWidget {
     final QuranPalette palette = appearance.palette;
 
     final AsyncValue<QuranText> textAsync = ref.watch(quranTextProvider);
-    final MushafIndex index = ref.watch(mushafIndexProvider).valueOrNull ?? MushafIndex.empty;
     final AyahRef? lastRead = ref.watch(quranLastReadProvider).valueOrNull;
     final AyahRef? marker = ref.watch(quranStopMarkProvider).valueOrNull;
 
@@ -44,13 +43,9 @@ class QuranHomeScreen extends ConsumerWidget {
         ),
         actions: <Widget>[
           IconButton(
-            tooltip: isArabic ? 'فتح مصحف ورش المصوّر' : 'Open Warsh Mushaf images',
+            tooltip: isArabic ? 'فهرس مصحف ورش المصوّر' : 'Warsh Mushaf image index',
             icon: const Icon(Icons.auto_stories_rounded),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const WarshMushafReaderScreen(),
-              ),
-            ),
+            onPressed: () => _showMushafIndex(context),
           ),
           IconButton(
             tooltip: l10n.searchQuran,
@@ -118,7 +113,7 @@ class QuranHomeScreen extends ConsumerWidget {
             _ResumeCard(
               appearance: appearance,
               text: text,
-              index: index,
+              index: MushafIndex.empty,
               lastRead: lastRead,
               onRead: (AyahRef aref) => _open(context, ref, aref),
             ),
@@ -126,7 +121,7 @@ class QuranHomeScreen extends ConsumerWidget {
             _MarkerCard(
               appearance: appearance,
               text: text,
-              index: index,
+              index: MushafIndex.empty,
               marker: marker,
               onGo: (AyahRef aref) => _open(context, ref, aref),
               onClear: () => ref.read(quranActionsProvider).clearStopMark(),
@@ -174,43 +169,13 @@ class QuranHomeScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _showMushafIndex(
-    BuildContext context,
-    WidgetRef ref,
-    QuranText? text,
-    MushafIndex index,
-    QuranAppearance appearance,
-    bool isArabic,
-  ) async {
-    if (text == null || index.bySurah.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(isArabic
-              ? 'فهرس المصحف قيد التحميل، حاول مرة أخرى.'
-              : 'The Mushaf index is still loading. Please try again.'),
-        ),
-      );
-      return;
-    }
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: appearance.palette.surface,
-      builder: (BuildContext sheetContext) => _MushafIndexSheet(
-        text: text,
-        index: index,
-        appearance: appearance,
-        isArabic: isArabic,
-        onSelect: (AyahRef target) {
-          Navigator.of(sheetContext).pop();
-          _open(context, ref, target);
-        },
+  Future<void> _showMushafIndex(BuildContext context) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const WarshMushafReaderScreen(),
       ),
     );
-  }
-}
+  }}
 
 /// «متابعة القراءة» — where the reader was, in one line, with one button.
 class _ResumeCard extends StatelessWidget {
@@ -448,179 +413,3 @@ class _SurahTile extends StatelessWidget {
 }
 
 
-enum _MushafIndexKind { juz, hizb, page }
-
-class _MushafIndexSheet extends StatelessWidget {
-  const _MushafIndexSheet({
-    required this.text,
-    required this.index,
-    required this.appearance,
-    required this.isArabic,
-    required this.onSelect,
-  });
-
-  final QuranText text;
-  final MushafIndex index;
-  final QuranAppearance appearance;
-  final bool isArabic;
-  final ValueChanged<AyahRef> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final QuranPalette palette = appearance.palette;
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.78,
-      child: DefaultTabController(
-        length: 3,
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 15, 18, 8),
-              child: Row(
-                children: <Widget>[
-                  Icon(Icons.menu_book_rounded, color: palette.accent),
-                  const SizedBox(width: 9),
-                  Text(
-                    isArabic ? 'فهرس المصحف' : 'Mushaf index',
-                    style: TextStyle(
-                      color: palette.text,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: isArabic ? 'إغلاق' : 'Close',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close, color: palette.dim),
-                  ),
-                ],
-              ),
-            ),
-            TabBar(
-              labelColor: palette.accent,
-              unselectedLabelColor: palette.dim,
-              indicatorColor: palette.accent,
-              tabs: <Widget>[
-                Tab(text: isArabic ? 'الأجزاء' : 'Juz'),
-                Tab(text: isArabic ? 'الأحزاب' : 'Hizb'),
-                Tab(text: isArabic ? 'الصفحات' : 'Pages'),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                children: <Widget>[
-                  _MushafIndexList(
-                    kind: _MushafIndexKind.juz,
-                    text: text,
-                    index: index,
-                    appearance: appearance,
-                    isArabic: isArabic,
-                    onSelect: onSelect,
-                  ),
-                  _MushafIndexList(
-                    kind: _MushafIndexKind.hizb,
-                    text: text,
-                    index: index,
-                    appearance: appearance,
-                    isArabic: isArabic,
-                    onSelect: onSelect,
-                  ),
-                  _MushafIndexList(
-                    kind: _MushafIndexKind.page,
-                    text: text,
-                    index: index,
-                    appearance: appearance,
-                    isArabic: isArabic,
-                    onSelect: onSelect,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MushafIndexList extends StatelessWidget {
-  const _MushafIndexList({
-    required this.kind,
-    required this.text,
-    required this.index,
-    required this.appearance,
-    required this.isArabic,
-    required this.onSelect,
-  });
-
-  final _MushafIndexKind kind;
-  final QuranText text;
-  final MushafIndex index;
-  final QuranAppearance appearance;
-  final bool isArabic;
-  final ValueChanged<AyahRef> onSelect;
-
-  int get _count => switch (kind) {
-        _MushafIndexKind.juz => 30,
-        _MushafIndexKind.hizb => 60,
-        _MushafIndexKind.page => index.pageCount,
-      };
-
-  AyahRef? _target(int number) => switch (kind) {
-        _MushafIndexKind.juz => index.firstRefOfJuz(number),
-        _MushafIndexKind.hizb => index.firstRefOfHizb(number),
-        _MushafIndexKind.page => index.firstRefOfPage(number),
-      };
-
-  String _title(int number) {
-    final String digit = arabicDigits(number);
-    return switch (kind) {
-      _MushafIndexKind.juz =>
-        isArabic ? 'الجزء $digit' : 'Juz $number',
-      _MushafIndexKind.hizb =>
-        isArabic ? 'الحزب $digit' : 'Hizb $number',
-      _MushafIndexKind.page =>
-        isArabic ? 'الصفحة $digit' : 'Page $number',
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final QuranPalette palette = appearance.palette;
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
-      itemCount: _count,
-      separatorBuilder: (_, __) => Divider(
-        height: 1,
-        color: palette.divider.withOpacity(0.65),
-      ),
-      itemBuilder: (BuildContext context, int position) {
-        final int number = position + 1;
-        final AyahRef? target = _target(number);
-        final String subtitle = target == null
-            ? (isArabic ? 'غير متاح في الفهرس' : 'Not available in index')
-            : text.surah(target.surah).nameAr +
-                (isArabic ? ' · الآية ' : ' · Ayah ') +
-                arabicDigits(target.ayah);
-        return ListTile(
-          dense: true,
-          enabled: target != null,
-          title: Text(
-            _title(number),
-            style: TextStyle(
-              color: palette.text,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          subtitle: Text(
-            subtitle,
-            style: TextStyle(color: palette.dim, fontSize: 12),
-          ),
-          trailing: Icon(Icons.chevron_left, color: palette.accent),
-          onTap: target == null ? null : () => onSelect(target),
-        );
-      },
-    );
-  }
-}
