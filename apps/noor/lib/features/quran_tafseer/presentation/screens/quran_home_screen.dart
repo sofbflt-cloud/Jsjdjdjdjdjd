@@ -123,7 +123,7 @@ class QuranHomeScreen extends ConsumerWidget {
             _MarkerCard(
               appearance: appearance,
               text: text,
-              index: MushafIndex.empty,
+              index: index,
               marker: marker,
               onGo: (AyahRef aref) => _open(context, ref, aref),
               onClear: () => ref.read(quranActionsProvider).clearStopMark(),
