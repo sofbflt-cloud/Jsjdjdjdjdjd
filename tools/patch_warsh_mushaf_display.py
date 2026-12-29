@@ -21,40 +21,39 @@ def patch_reader(root: Path) -> None:
     if image_end < 0:
         image_end = min(len(updated), image_start + 3000)
     image_block = updated[image_start:image_end]
-
-    fit_match = re.search(r"(?m)^([ \\t]*)fit:\\s*BoxFit\\.(?:contain|cover),", image_block)
+    fit_match = re.search(r"(?m)^([ ]*)fit: *BoxFit[.](?:contain|cover),", image_block)
     if fit_match is None:
         raise SystemExit("Could not locate the Warsh page image fit setting.")
-    indent = fit_match.group(1)
+
     image_lines = image_block.splitlines()
-    fit_line = next((i for i, line in enumerate(image_lines) if re.match(r"^\\s*fit:", line)), None)
+    fit_line = next((i for i, line in enumerate(image_lines) if line.lstrip().startswith("fit:")), None)
     if fit_line is None:
         raise SystemExit("Could not identify the Warsh image fit line.")
-    image_lines[fit_line] = f"{indent}fit: BoxFit.cover,"
+    indent = image_lines[fit_line][:len(image_lines[fit_line]) - len(image_lines[fit_line].lstrip())]
+    image_lines[fit_line] = indent + "fit: BoxFit.cover,"
 
-    alignment_line = next((i for i, line in enumerate(image_lines) if re.match(r"^\\s*alignment:", line)), None)
+    alignment_line = next((i for i, line in enumerate(image_lines) if line.lstrip().startswith("alignment:")), None)
     if alignment_line is None:
-        image_lines.insert(fit_line + 1, f"{indent}alignment: Alignment.center,")
+        image_lines.insert(fit_line + 1, indent + "alignment: Alignment.center,")
     else:
-        image_lines[alignment_line] = f"{indent}alignment: Alignment.center,"
+        image_lines[alignment_line] = indent + "alignment: Alignment.center,"
 
-    quality_line = next((i for i, line in enumerate(image_lines) if re.match(r"^\\s*filterQuality:", line)), None)
+    quality_line = next((i for i, line in enumerate(image_lines) if line.lstrip().startswith("filterQuality:")), None)
     if quality_line is None:
         alignment_line = next(i for i, line in enumerate(image_lines) if "alignment:" in line)
-        image_lines.insert(alignment_line + 1, f"{indent}filterQuality: FilterQuality.high,")
+        image_lines.insert(alignment_line + 1, indent + "filterQuality: FilterQuality.high,")
     else:
-        image_lines[quality_line] = f"{indent}filterQuality: FilterQuality.high,"
+        image_lines[quality_line] = indent + "filterQuality: FilterQuality.high,"
 
-    image_block = "\\n".join(image_lines) + ("\\n" if image_block.endswith("\\n") else "")
+    newline = chr(10)
+    image_block = newline.join(image_lines) + (newline if updated[image_start:image_end].endswith(newline) else "")
     updated = updated[:image_start] + image_block + updated[image_end:]
 
-    margin_pattern = re.compile(
-        r"(?m)^([ \\t]*)boundaryMargin:\\s*(?:const )?EdgeInsets\\.all\\(24\\),$"
-    )
+    margin_pattern = re.compile(r"(?m)^([ ]*)boundaryMargin: *(?:const )?EdgeInsets[.]all[(]24[)],$")
     margin_match = margin_pattern.search(updated)
     if margin_match is not None:
         indent = margin_match.group(1)
-        replacement = f"{indent}boundaryMargin: EdgeInsets.zero,\\n{indent}clipBehavior: Clip.hardEdge,"
+        replacement = indent + "boundaryMargin: EdgeInsets.zero," + newline + indent + "clipBehavior: Clip.hardEdge,"
         updated = updated[:margin_match.start()] + replacement + updated[margin_match.end():]
 
     if "fit: BoxFit.cover," not in updated or "alignment: Alignment.center," not in updated or "filterQuality: FilterQuality.high," not in updated:
@@ -71,14 +70,15 @@ def patch_quran_home(root: Path) -> None:
     source = home.read_text(encoding="utf-8")
     updated = source
 
+    newline = chr(10)
     import_line = "import 'package:awan/features/quran_tafseer/presentation/screens/quran_search_screen.dart';"
     tafsir_import = "import 'package:awan/features/quran_tafseer/presentation/screens/tafsir_library_screen.dart';"
     if tafsir_import not in updated:
         if import_line not in updated:
             raise SystemExit("Could not find the Quran home screen import anchor.")
-        updated = updated.replace(import_line, import_line + "\\n" + tafsir_import, 1)
+        updated = updated.replace(import_line, import_line + newline + tafsir_import, 1)
 
-    anchor = "            const SizedBox(height: 10),\\n            _ResumeCard("
+    anchor = "            const SizedBox(height: 10)," + newline + "            _ResumeCard("
     if "TafsirLibraryScreen()" not in updated:
         if updated.count(anchor) != 1:
             raise SystemExit("Could not safely locate the Quran home resume-card anchor.")
