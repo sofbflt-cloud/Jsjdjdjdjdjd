@@ -97,6 +97,8 @@ flutter:
     # One recorded ayah, 6 s, 16 kHz mono: the demo button and the on-device
     # verification of the recitation pipeline.
     - assets/recitation/
+    # Build-generated verified Warsh Mushaf JPEG pages (576 pages).
+    - assets/warsh_mushaf/
 
   fonts:
     - family: IBMPlexSansArabic
