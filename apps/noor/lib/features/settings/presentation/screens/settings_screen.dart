@@ -229,7 +229,7 @@ class SettingsScreen extends ConsumerWidget {
                   settings.prayerTimesSource == 'authority'
                       ? (ui.isArabic
                           ? 'جدول Iqamah: جدول الجهة الوطنية عند توفره، وإلا طريقة الحساب المعتادة للبلد؛ ويُحفظ للعمل دون إنترنت'
-                          : 'Iqamah data: national timetable when published, otherwise the country's usual calculation method; cached for offline use')
+                          : 'Iqamah data: national timetable when published, otherwise the country\'s usual calculation method; cached for offline use')
                       : (ui.isArabic
                           ? 'حساب محلي يعمل دون إنترنت'
                           : 'On-device calculation, works offline'),
