@@ -202,19 +202,24 @@ class LocationService {
     String languageCode = 'ar',
   }) async {
     final String value = query.trim();
-    if (value.length < 3) return const <AppLocation>[];
+    if (value.length < 2) return const <AppLocation>[];
     final String language = languageCode.toLowerCase() == 'ar' ? 'ar,en' : 'en';
-    final Response<dynamic> response = await _dio.get<dynamic>(
-      'https://nominatim.openstreetmap.org/search',
-      queryParameters: <String, dynamic>{
-        'format': 'jsonv2',
-        'q': value,
-        'addressdetails': 1,
-        'limit': 8,
-        'accept-language': language,
-      },
-    ).timeout(const Duration(seconds: 15));
-    return parseCitySearchResults(response.data);
+    try {
+      final Response<dynamic> response = await _dio.get<dynamic>(
+        'https://nominatim.openstreetmap.org/search',
+        queryParameters: <String, dynamic>{
+          'format': 'jsonv2',
+          'q': value,
+          'addressdetails': 1,
+          'limit': 8,
+          'accept-language': language,
+        },
+      ).timeout(const Duration(seconds: 15));
+      return parseCitySearchResults(response.data);
+    } catch (_) {
+      // Searching is optional. The offline city preset list remains usable.
+      return const <AppLocation>[];
+    }
   }
 
   /// Parse Nominatim's search payload without assuming any particular country.
