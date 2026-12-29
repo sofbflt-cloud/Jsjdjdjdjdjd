@@ -2,7 +2,7 @@
 """Apply the tested background-adhan Android implementation to clean assemblies.
 
 The release workflow starts from a pinned upstream source archive, not from the
-app directory committed on main. Keep these six product-owned files as
+app directory committed on main. Keep these seven product-owned files as
 reviewable templates so the assembled APK retains the exact-alarm permission
 flow and the native alarm receiver when the upstream archive is refreshed.
 """
@@ -22,6 +22,17 @@ FILES = {
             "requestExactAlarmsPermission()",
             "requestFullScreenIntentPermission()",
             "android_adhan_schedule_partial",
+            "scheduledDate:",
+            "notificationDetails:",
+        ),
+    ),
+    "adhkar_reminders.dart": (
+        "lib/features/adhkar/data/adhkar_reminders.dart",
+        (
+            "Future<void> rearmDefaults()",
+            "matchDateTimeComponents: DateTimeComponents.time",
+            "scheduledDate:",
+            "notificationDetails:",
         ),
     ),
     "adhan_alerts_screen.dart": (
