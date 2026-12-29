@@ -52,7 +52,7 @@ void main() {
       final ByteData bytes =
           await rootBundle.load('assets/warsh_mushaf/$page');
       expect(bytes.lengthInBytes, greaterThan(1000), reason: page);
-      final Uint8List header = bytes.buffer.asUint8List(
+      final List<int> header = bytes.buffer.asUint8List(
         bytes.offsetInBytes,
         bytes.lengthInBytes,
       );
