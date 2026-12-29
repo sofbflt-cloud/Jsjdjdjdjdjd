@@ -154,7 +154,7 @@ if "Future<void> _showMushafIndex(" not in home:
         open_replacement,
         "Quran home index sheet entry point",
     )
-if "class _MushafIndexSheet" not in home:
+if "class _MushafIndexSheet" not in home and "WarshMushafReaderScreen" not in home:
     home += r'''
 
 enum _MushafIndexKind { juz, hizb, page }
