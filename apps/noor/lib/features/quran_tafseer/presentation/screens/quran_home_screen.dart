@@ -30,6 +30,8 @@ class QuranHomeScreen extends ConsumerWidget {
     final AsyncValue<QuranText> textAsync = ref.watch(quranTextProvider);
     final AyahRef? lastRead = ref.watch(quranLastReadProvider).valueOrNull;
     final AyahRef? marker = ref.watch(quranStopMarkProvider).valueOrNull;
+    final MushafIndex index =
+        ref.watch(mushafIndexProvider).valueOrNull ?? MushafIndex.empty;
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -113,7 +115,7 @@ class QuranHomeScreen extends ConsumerWidget {
             _ResumeCard(
               appearance: appearance,
               text: text,
-              index: MushafIndex.empty,
+              index: index,
               lastRead: lastRead,
               onRead: (AyahRef aref) => _open(context, ref, aref),
             ),
