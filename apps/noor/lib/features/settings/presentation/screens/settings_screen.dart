@@ -1037,6 +1037,7 @@ class _CityPickerState extends State<_CityPicker> {
   String _query = '';
   Timer? _debounce;
   bool _searching = false;
+  int _searchSerial = 0;
   String? _searchError;
   List<AppLocation> _worldResults = const <AppLocation>[];
 
@@ -1048,6 +1049,7 @@ class _CityPickerState extends State<_CityPicker> {
 
   void _onQueryChanged(String value) {
     _debounce?.cancel();
+    _searchSerial++;
     setState(() {
       _query = value;
       _searchError = null;
@@ -1063,27 +1065,31 @@ class _CityPickerState extends State<_CityPicker> {
 
     // Nominatim's public service is rate-limited. Debounce to at most one
     // request per pause in typing; local presets remain available offline.
+    final int serial = _searchSerial;
     _debounce = Timer(const Duration(milliseconds: 1100), () async {
-      if (!mounted) return;
+      if (!mounted || serial != _searchSerial) return;
       setState(() => _searching = true);
       try {
         final List<AppLocation> results =
             await widget.locationService.searchCities(
           query,
+          languageCode: Localizations.localeOf(context).languageCode,
         );
-        if (!mounted) return;
+        if (!mounted || serial != _searchSerial) return;
         setState(() {
           _worldResults = results;
           _searchError = results.isEmpty ? widget.l10n.noResults : null;
         });
       } catch (_) {
-        if (!mounted) return;
+        if (!mounted || serial != _searchSerial) return;
         setState(() {
           _worldResults = const <AppLocation>[];
           _searchError = widget.l10n.locationUnavailable;
         });
       } finally {
-        if (mounted) setState(() => _searching = false);
+        if (mounted && serial == _searchSerial) {
+          setState(() => _searching = false);
+        }
       }
     });
   }
