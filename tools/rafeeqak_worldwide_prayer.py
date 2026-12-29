@@ -744,7 +744,7 @@ import 'package:awan/features/prayer_engine/domain/usecases/calculate_prayer_tim
 
 void main() {
   final CalculatePrayerTimes engine = CalculatePrayerTimes();
-  final DateTime sampleDay = DateTime(2026, 12, 28);
+  final DateTime sampleDay = DateTime(2026, 12, 29);
 
   const List<({
     String city,
@@ -752,6 +752,7 @@ void main() {
     double latitude,
     double longitude,
     String expectedMethod,
+    String timeZoneId,
   })> cities = <({
     String city,
     String countryCode,
@@ -759,19 +760,19 @@ void main() {
     double longitude,
     String expectedMethod,
   })>[
-    (city: 'Makkah', countryCode: 'sa', latitude: 21.3891, longitude: 39.8579, expectedMethod: 'ummAlQura'),
-    (city: 'Cairo', countryCode: 'eg', latitude: 30.0444, longitude: 31.2357, expectedMethod: 'egyptian'),
-    (city: 'Algiers', countryCode: 'dz', latitude: 36.7538, longitude: 3.0588, expectedMethod: 'algerian'),
-    (city: 'Rabat', countryCode: 'ma', latitude: 34.0209, longitude: -6.8416, expectedMethod: 'morocco'),
-    (city: 'Istanbul', countryCode: 'tr', latitude: 41.0082, longitude: 28.9784, expectedMethod: 'turkiye'),
-    (city: 'London', countryCode: 'gb', latitude: 51.5072, longitude: -0.1276, expectedMethod: 'moonsightingCommittee'),
-    (city: 'Oslo', countryCode: 'no', latitude: 59.9139, longitude: 10.7522, expectedMethod: 'muslimWorldLeague'),
-    (city: 'New York', countryCode: 'us', latitude: 40.7128, longitude: -74.0060, expectedMethod: 'northAmerica'),
-    (city: 'Sao Paulo', countryCode: 'br', latitude: -23.5505, longitude: -46.6333, expectedMethod: 'muslimWorldLeague'),
-    (city: 'Jakarta', countryCode: 'id', latitude: -6.2088, longitude: 106.8456, expectedMethod: 'indonesian'),
-    (city: 'Karachi', countryCode: 'pk', latitude: 24.8607, longitude: 67.0011, expectedMethod: 'karachi'),
-    (city: 'Sydney', countryCode: 'au', latitude: -33.8688, longitude: 151.2093, expectedMethod: 'muslimWorldLeague'),
-    (city: 'Johannesburg', countryCode: 'za', latitude: -26.2041, longitude: 28.0473, expectedMethod: 'muslimWorldLeague'),
+    (city: 'Makkah', countryCode: 'sa', latitude: 21.3891, longitude: 39.8579, expectedMethod: 'ummAlQura', timeZoneId: 'Asia/Riyadh'),
+    (city: 'Cairo', countryCode: 'eg', latitude: 30.0444, longitude: 31.2357, expectedMethod: 'egyptian', timeZoneId: 'Africa/Cairo'),
+    (city: 'Algiers', countryCode: 'dz', latitude: 36.7538, longitude: 3.0588, expectedMethod: 'algerian', timeZoneId: 'Africa/Algiers'),
+    (city: 'Rabat', countryCode: 'ma', latitude: 34.0209, longitude: -6.8416, expectedMethod: 'morocco', timeZoneId: 'Africa/Casablanca'),
+    (city: 'Istanbul', countryCode: 'tr', latitude: 41.0082, longitude: 28.9784, expectedMethod: 'turkiye', timeZoneId: 'Europe/Istanbul'),
+    (city: 'London', countryCode: 'gb', latitude: 51.5072, longitude: -0.1276, expectedMethod: 'moonsightingCommittee', timeZoneId: 'Europe/London'),
+    (city: 'Oslo', countryCode: 'no', latitude: 59.9139, longitude: 10.7522, expectedMethod: 'muslimWorldLeague', timeZoneId: 'Europe/Oslo'),
+    (city: 'New York', countryCode: 'us', latitude: 40.7128, longitude: -74.0060, expectedMethod: 'northAmerica', timeZoneId: 'America/New_York'),
+    (city: 'Sao Paulo', countryCode: 'br', latitude: -23.5505, longitude: -46.6333, expectedMethod: 'muslimWorldLeague', timeZoneId: 'America/Sao_Paulo'),
+    (city: 'Jakarta', countryCode: 'id', latitude: -6.2088, longitude: 106.8456, expectedMethod: 'indonesian', timeZoneId: 'Asia/Jakarta'),
+    (city: 'Karachi', countryCode: 'pk', latitude: 24.8607, longitude: 67.0011, expectedMethod: 'karachi', timeZoneId: 'Asia/Karachi'),
+    (city: 'Sydney', countryCode: 'au', latitude: -33.8688, longitude: 151.2093, expectedMethod: 'muslimWorldLeague', timeZoneId: 'Australia/Sydney'),
+    (city: 'Johannesburg', countryCode: 'za', latitude: -26.2041, longitude: 28.0473, expectedMethod: 'muslimWorldLeague', timeZoneId: 'Africa/Johannesburg'),
   ];
 
   for (final city in cities) {
@@ -786,6 +787,7 @@ void main() {
         method: PrayerMethod.fromKey(methodKey),
         madhab: AsrMadhab.shafi,
         highLatitude: HighLatitude.middleOfTheNight,
+        timeZoneId: city.timeZoneId,
       );
       final DayPrayerTimes day =
           engine.forDate(date: sampleDay, spec: spec);
@@ -800,6 +802,14 @@ void main() {
           reason: 'prayer order invalid at index ' + i.toString(),
         );
       }
+      final String formatted = order.map((PrayerName prayer) {
+        final DateTime at = day.timeOf(prayer);
+        return prayer.key + '=' +
+            at.hour.toString().padLeft(2, '0') + ':' +
+            at.minute.toString().padLeft(2, '0');
+      }).join(',');
+      print('PRAYER_COMPARE|' + city.city + '|' + methodKey + '|' +
+          city.timeZoneId + '|' + formatted);
     });
   }
 
