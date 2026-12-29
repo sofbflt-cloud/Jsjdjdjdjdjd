@@ -94,7 +94,6 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
     super.initState();
     _currentPdfPage = widget.initialPdfPage.clamp(1, _pageCount).toInt();
     _pageController = PageController();
-    _zoomController = TransformationController();
     _initialize();
   }
 
