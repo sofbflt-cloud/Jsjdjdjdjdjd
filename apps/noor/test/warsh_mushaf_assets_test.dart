@@ -9,6 +9,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('Warsh index maps all 114 surahs into the printed page range', () {
+    expect(WarshMushafReaderScreen.surahStartPageCount, 114);
     for (int surah = 1; surah <= 114; surah++) {
       final int printedPage =
           WarshMushafReaderScreen.printedPageForSurah(surah);
@@ -19,7 +20,13 @@ void main() {
     expect(WarshMushafReaderScreen.printedPageForSurah(1), 1);
     expect(WarshMushafReaderScreen.printedPageForSurah(3), 43);
     expect(WarshMushafReaderScreen.printedPageForSurah(19), 266);
+    expect(WarshMushafReaderScreen.printedPageForSurah(29), 356);
+    expect(WarshMushafReaderScreen.printedPageForSurah(56), 487);
+    expect(WarshMushafReaderScreen.printedPageForSurah(57), 491);
     expect(WarshMushafReaderScreen.printedPageForSurah(83), 541);
+    expect(WarshMushafReaderScreen.printedPageForSurah(84), 543);
+    expect(WarshMushafReaderScreen.printedPageForSurah(86), 545);
+    expect(WarshMushafReaderScreen.printedPageForSurah(114), 559);
     expect(WarshMushafReaderScreen.printedPageForSurah(114), 559);
     expect(WarshMushafReaderScreen.pdfPageForSurah(114), 562);
   });
