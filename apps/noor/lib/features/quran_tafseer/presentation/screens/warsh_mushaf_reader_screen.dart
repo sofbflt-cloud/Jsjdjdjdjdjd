@@ -76,11 +76,15 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
   /// (PDF pages 574–575). These values are the edition's own 1–559 numbering.
 
   late final PageController _pageController;
-  late final TransformationController _zoomController;
+  final Map<int, TransformationController> _zoomControllers =
+      <int, TransformationController>{};
   int _currentPdfPage = 4;
   bool _nightMode = false;
   bool _ready = false;
   Set<int> _bookmarks = <int>{};
+
+  TransformationController _zoomControllerForPage(int page) =>
+      _zoomControllers.putIfAbsent(page, TransformationController.new);
 
   bool get _isArabic =>
       Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';
@@ -97,7 +101,9 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
   @override
   void dispose() {
     _pageController.dispose();
-    _zoomController.dispose();
+    for (final TransformationController controller in _zoomControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -167,7 +173,7 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
   Future<void> _saveCurrentPage(int page) async {
     final int safePage = page.clamp(1, _pageCount).toInt();
     setState(() => _currentPdfPage = safePage);
-    _zoomController.value = Matrix4.identity();
+    _zoomControllerForPage(safePage).value = Matrix4.identity();
     final SharedPreferences preferences =
         await SharedPreferences.getInstance();
     await preferences.setInt(_lastPageKey, safePage);
@@ -393,14 +399,14 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                 Expanded(
                   child: PageView.builder(
                     controller: _pageController,
-                    reverse: true,
+                    reverse: !_isArabic,
                     itemCount: _pageCount,
                     onPageChanged: (int index) =>
                         _saveCurrentPage(index + 1),
                     itemBuilder: (BuildContext context, int index) {
                       final int page = index + 1;
                       final Widget image = InteractiveViewer(
-                        transformationController: _zoomController,
+                        transformationController: _zoomControllerForPage(page),
                         minScale: 1,
                         maxScale: 4.5,
                         boundaryMargin: const EdgeInsets.all(24),
@@ -515,7 +521,9 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                             ),
                             const Spacer(),
                             TextButton(
-                              onPressed: () => _zoomController.value = Matrix4.identity(),
+                              onPressed: () =>
+                                  _zoomControllerForPage(_currentPdfPage).value =
+                                      Matrix4.identity(),
                               child: Text(_isArabic ? 'إعادة التكبير' : 'Reset zoom'),
                             ),
                           ],
