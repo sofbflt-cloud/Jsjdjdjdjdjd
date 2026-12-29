@@ -337,7 +337,17 @@ jobs:
           name: RAFIQAK-1.2.2-APK-build
           path: release
 
-      - name: Install current release, verify internal Quran and test offline restart
+      - name: Download previous public release for data-preserving upgrade test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release/previous
+          curl --fail --location --retry 4 --retry-all-errors \
+            "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.2-ci.195/RAFIQAK-Android-x86_64.apk" \
+            --output release/previous/RAFIQAK-Android-previous-x86_64.apk
+          test -s release/previous/RAFIQAK-Android-previous-x86_64.apk
+
+      - name: Install previous release, preserve user data, upgrade and test offline restart
         timeout-minutes: 60
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -352,7 +362,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-boot-timeout: 900
-          script: python3 tools/android_emulator_smoke.py --current-apk "release/RAFIQAK-Android-x86_64.apk" --output "emulator-smoke"
+          script: python3 tools/android_emulator_smoke.py --previous-apk "release/previous/RAFIQAK-Android-previous-x86_64.apk" --current-apk "release/RAFIQAK-Android-x86_64.apk" --output "emulator-smoke"
 
       - name: Upload emulator screenshots, interactions and failure report
         if: always()
