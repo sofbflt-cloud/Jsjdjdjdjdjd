@@ -138,12 +138,13 @@ method = r'''
   }
 
 '''
-source = replace_once(
-    source,
-    "  /// Request → fix → best-effort city naming. Never throws.\n",
-    method + "  /// Request → fix → best-effort city naming. Never throws.\n",
-    "worldwide city search",
-)
+if "Future<List<AppLocation>> searchCities(" not in source:
+    source = replace_once(
+        source,
+        "  /// Request → fix → best-effort city naming. Never throws.\n",
+        method + "  /// Request → fix → best-effort city naming. Never throws.\n",
+        "worldwide city search",
+    )
 write(path, source)
 
 # Extend the existing picker to include worldwide results without deleting presets.
@@ -196,8 +197,19 @@ new_picker = """    final Object? selected = await showModalBottomSheet<Object>(
             method: selected.method,
           );
     } else if (selected is AppLocation) {
+      // A searched location must use its own civil timezone. Never substitute
+      // the phone timezone for a city in another country.
+      final String? zone = selected.timeZoneId ??
+          await ref.read(locationServiceProvider).timeZoneForCoordinates(
+                selected.latitude,
+                selected.longitude,
+              );
+      if (zone == null || zone.isEmpty) {
+        if (context.mounted) _toast(context, l10n.locationUnavailable);
+        return;
+      }
       await ref.read(locationActionProvider.notifier).chooseCity(
-            selected,
+            selected.copyWith(timeZoneId: zone),
             method: calculationMethodForCountryCode(selected.countryCode) ??
                 'muslimWorldLeague',
           );
@@ -207,7 +219,8 @@ new_picker = """    final Object? selected = await showModalBottomSheet<Object>(
     if (!context.mounted) return;
     await _reschedule(context, ref);
 """
-source = replace_once(source, old_picker, new_picker, "global city selection")
+if "selected is AppLocation" not in source:
+    source = replace_once(source, old_picker, new_picker, "global city selection")
 
 begin = source.find("class _CityPicker extends StatefulWidget")
 finish = source.find('/// Kept for the step that adds a "reset everything" action;', begin)
