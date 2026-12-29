@@ -26,6 +26,8 @@ class WarshMushafReaderScreen extends StatefulWidget {
     557, 557, 557, 558, 558, 558, 559, 559, 559,
   ];
 
+  static int get surahStartPageCount => _surahStartPrintedPages.length;
+
   static int printedPageForSurah(int surah) {
     if (surah < 1 || surah > _surahStartPrintedPages.length) {
       throw RangeError.range(surah, 1, _surahStartPrintedPages.length, 'surah');
