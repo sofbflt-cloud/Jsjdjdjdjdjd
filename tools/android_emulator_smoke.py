@@ -651,6 +651,23 @@ def main() -> int:
             # The prior public build can open its prayer-commitment surface on
             # launch when the emulated clock falls after a prayer. Back returns
             # to the dashboard without changing the user's stored prayer state.
+            # The older public release may show a one-time prompt to download
+            # the Warsh PDF even though the new release bundles scanned pages.
+            # This prompt is not a crash and must be dismissed to reach the
+            # underlying dashboard before seeding data and upgrading.
+            if visible(["تنزيل المصحف الكامل", "Download the complete Mushaf"]):
+                if not tap_labels(
+                    ["لاحقًا", "Later"],
+                    timeout=12,
+                    scroll=False,
+                    report=interactions,
+                ):
+                    time.sleep(2)
+                    continue
+                report["checks"]["previous_release_mushaf_prompt_dismissed"] = True
+                time.sleep(3)
+                continue
+
             if visible([
                 "صليت في الوقت",
                 "صليت متأخرا",
