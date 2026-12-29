@@ -42,7 +42,7 @@ def patch_reader(root: Path) -> None:
     indent = fit_match.group(1)
     image_lines = image_block.splitlines()
     fit_line = next(
-        (i for i, line in enumerate(image_lines) if re.match(r"^\\s*fit:", line)),
+        (i for i, line in enumerate(image_lines) if re.match(r"^\s*fit:", line)),
         None,
     )
     if fit_line is None:
@@ -50,7 +50,7 @@ def patch_reader(root: Path) -> None:
     image_lines[fit_line] = f"{indent}fit: BoxFit.cover,"
 
     alignment_line = next(
-        (i for i, line in enumerate(image_lines) if re.match(r"^\\s*alignment:", line)),
+        (i for i, line in enumerate(image_lines) if re.match(r"^\s*alignment:", line)),
         None,
     )
     if alignment_line is None:
@@ -59,7 +59,7 @@ def patch_reader(root: Path) -> None:
         image_lines[alignment_line] = f"{indent}alignment: Alignment.center,"
 
     quality_line = next(
-        (i for i, line in enumerate(image_lines) if re.match(r"^\\s*filterQuality:", line)),
+        (i for i, line in enumerate(image_lines) if re.match(r"^\s*filterQuality:", line)),
         None,
     )
     if quality_line is None:
@@ -72,7 +72,7 @@ def patch_reader(root: Path) -> None:
         )
     else:
         image_lines[quality_line] = f"{indent}filterQuality: FilterQuality.high,"
-    image_block = "\\n".join(image_lines) + ("\\n" if image_block.endswith("\\n") else "")
+    image_block = "\n".join(image_lines) + ("\n" if image_block.endswith("\n") else "")
     updated = updated[:image_start] + image_block + updated[image_end:]
 
     # Do not allow the zoom surface to expose blank space around the image.
