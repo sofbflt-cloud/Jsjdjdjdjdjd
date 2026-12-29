@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:awan/features/quran_tafseer/presentation/screens/quran_search_screen.dart';
 
 /// Offline image reader for the supplied Madinah Mushaf (Warsh narration).
 ///
@@ -355,6 +356,15 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
         title: Text(_isArabic ? 'مصحف المدينة — ورش' : 'Madinah Mushaf — Warsh'),
         actions: <Widget>[
           IconButton(
+            tooltip: _isArabic ? 'البحث في القرآن' : 'Search the Quran',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const QuranSearchScreen(),
+              ),
+            ),
+            icon: const Icon(Icons.search),
+          ),
+          IconButton(
             tooltip: _isArabic ? 'فهرس السور' : 'Surah index',
             onPressed: _showSurahIndex,
             icon: const Icon(Icons.list_alt),
@@ -390,6 +400,7 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                     itemBuilder: (BuildContext context, int index) {
                       final int page = index + 1;
                       final Widget image = InteractiveViewer(
+                        transformationController: _zoomController,
                         minScale: 1,
                         maxScale: 4.5,
                         boundaryMargin: const EdgeInsets.all(24),
