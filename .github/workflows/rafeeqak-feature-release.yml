@@ -56,7 +56,7 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Install Android API 37 platform
+      - name: Install Android API 36 platform
         shell: bash
         run: |
           set -euo pipefail
@@ -70,7 +70,7 @@ jobs:
           LICENSE_STATUS=${PIPESTATUS[1]}
           set -o pipefail
           test "$LICENSE_STATUS" -eq 0
-          "$SDKMANAGER" --install "platforms;android-37"
+          "$SDKMANAGER" --install "platforms;android-36"
       - name: Run Flutter doctor diagnostics
         run: flutter doctor -v
 
