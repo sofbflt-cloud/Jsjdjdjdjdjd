@@ -36,11 +36,11 @@ class _FirstRunGateState extends ConsumerState<FirstRunGate> {
   }
 
   Future<void> _complete() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setBool(_firstRunCompletedKey, true);
     await ref.read(settingsControllerProvider.notifier).mutate(
           (current) => current.copyWith(onboardingSeen: true),
         );
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_firstRunCompletedKey, true);
     if (mounted) setState(() => _completed = true);
   }
 
