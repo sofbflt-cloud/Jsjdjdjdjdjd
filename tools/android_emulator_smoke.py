@@ -207,6 +207,12 @@ def grant_runtime_permissions() -> None:
     for permission in permissions:
         adb("shell", "pm", "grant", PACKAGE, permission, check=False)
 
+    # The Android 14 emulator uses the app-ops controls that gate exact
+    # alarms and full-screen intents. Enable them explicitly for a deterministic
+    # system-level test; production users still receive the in-app permission flow.
+    adb("shell", "appops", "set", PACKAGE, "SCHEDULE_EXACT_ALARM", "allow", check=False)
+    adb("shell", "appops", "set", PACKAGE, "USE_FULL_SCREEN_INTENT", "allow", check=False)
+
 
 def dump_hierarchy(destination: Path) -> ET.Element:
     remote = "/data/local/tmp/rafeeqak-window.xml"
@@ -1218,6 +1224,48 @@ def main() -> int:
         raise RuntimeError("The prayer focus screen did not close after dismiss.")
     report["checks"]["adhan_dismiss_action_invoked"] = True
     screenshot(args.output, "09-dashboard-after-adhan-controls.png")
+
+    # Verify that Android actually registered the app's silent/high-visibility
+    # adhan channel, then reboot the emulator and confirm the native boot
+    # receiver rebuilt a future alarm plan without opening Flutter.
+    notification_dump = adb(
+        "shell", "dumpsys", "notification", "--noredact",
+        check=False, capture=True, timeout=60,
+    )
+    if "awan.adhan.quiet-v4" not in notification_dump:
+        raise RuntimeError("The versioned silent adhan notification channel was not registered.")
+    report["checks"]["silent_adhan_channel_registered"] = True
+
+    alarm_dump_before = adb(
+        "shell", "dumpsys", "alarm", capture=True, timeout=60,
+    )
+    alarm_lines_before = [
+        line for line in alarm_dump_before.splitlines() if PACKAGE in line
+    ]
+    if len(alarm_lines_before) < 2:
+        raise RuntimeError(
+            "The app did not leave multiple native prayer alarms scheduled before reboot."
+        )
+    adb("reboot", check=False, timeout=90)
+    wait_for_emulator_ready(timeout=360)
+    time.sleep(8)
+    alarm_dump_after = adb(
+        "shell", "dumpsys", "alarm", capture=True, timeout=60,
+    )
+    alarm_lines_after = [
+        line for line in alarm_dump_after.splitlines() if PACKAGE in line
+    ]
+    if not alarm_lines_after:
+        raise RuntimeError("The native Adhan boot receiver did not restore any alarms after reboot.")
+    report["checks"]["native_adhan_alarms_rearmed_after_reboot"] = {
+        "before": len(alarm_lines_before),
+        "after": len(alarm_lines_after),
+    }
+    launch_app()
+    if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=75):
+        raise RuntimeError("The dashboard did not reopen after reboot with networking disabled.")
+    report["checks"]["app_reopened_offline_after_reboot"] = True
+    screenshot(args.output, "10-dashboard-after-adhan-reboot.png")
 
 
     # Exercise all eight dashboard quick actions one at a time. The individual
