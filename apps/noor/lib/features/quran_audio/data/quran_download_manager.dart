@@ -438,8 +438,17 @@ class QuranAudioDownloadManager extends ChangeNotifier {
   Future<int> storageFootprintBytes() async {
     await initialize();
     int total = 0;
-    for (final Map<String, dynamic> entry in _manifest.values) {
-      total += (entry['bytes'] as num?)?.toInt() ?? 0;
+    // Count verified downloads and resumable .part files so the indicator
+    // reflects the actual directory footprint, including interrupted batches.
+    await for (final FileSystemEntity entity
+        in _directory!.list(followLinks: false)) {
+      if (entity is File) {
+        try {
+          total += await entity.length();
+        } on FileSystemException {
+          // A concurrent delete/rename should not break the storage summary.
+        }
+      }
     }
     return total;
   }
