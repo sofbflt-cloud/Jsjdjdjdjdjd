@@ -86,13 +86,23 @@ class _QuranDownloadsScreenState extends ConsumerState<QuranDownloadsScreen> {
                     },
                   ),
                   const SizedBox(height: 10),
-                  LinearProgressIndicator(
-                    value: manager.progressForReciter(widget.reciter),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    arabic ? 'تقدم التنزيلات في قائمة الانتظار' : 'Download queue progress',
-                    style: Theme.of(context).textTheme.labelSmall,
+                  Builder(
+                    builder: (BuildContext context) {
+                      final double progress =
+                          manager.progressForReciter(widget.reciter);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          LinearProgressIndicator(value: progress),
+                          const SizedBox(height: 5),
+                          Text(
+                            (arabic ? 'تقدم التنزيل: ' : 'Download progress: ') +
+                                (progress * 100).toStringAsFixed(0) + '%',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 12),
                   Wrap(

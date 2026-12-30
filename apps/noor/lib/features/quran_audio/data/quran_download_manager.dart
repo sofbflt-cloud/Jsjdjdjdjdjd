@@ -477,28 +477,53 @@ class QuranAudioDownloadManager extends ChangeNotifier {
         : reciter.surahNumbers;
     if (surahIds.isEmpty) return 0;
 
-    double accumulated = 0;
+    int knownTotalBytes = 0;
+    int knownReceivedBytes = 0;
+    bool allSizesKnown = true;
+    double completedSurahUnits = 0;
+
     for (final int surahId in surahIds) {
       final String key = storageKey(reciter.id, surahId);
       final Map<String, dynamic>? saved = _manifest[key];
       if (saved != null && saved['localPath'] != null) {
-        accumulated += 1;
+        final int bytes = (saved['bytes'] as num?)?.toInt() ?? 0;
+        if (bytes > 0) {
+          knownTotalBytes += bytes;
+          knownReceivedBytes += bytes;
+        } else {
+          allSizesKnown = false;
+        }
+        completedSurahUnits += 1;
         continue;
       }
+
       final QuranDownloadTask? task = _tasks[key];
-      if (task == null) continue;
+      if (task == null || task.totalBytes <= 0) {
+        allSizesKnown = false;
+        continue;
+      }
+      knownTotalBytes += task.totalBytes;
+      knownReceivedBytes += task.bytesReceived.clamp(0, task.totalBytes);
       if (task.status == QuranDownloadStatus.completed) {
-        accumulated += 1;
-      } else if (task.totalBytes > 0 &&
-          (task.status == QuranDownloadStatus.downloading ||
-              task.status == QuranDownloadStatus.paused ||
-              task.status == QuranDownloadStatus.queued)) {
-        accumulated += task.progress;
+        completedSurahUnits += 1;
+      } else {
+        completedSurahUnits += task.progress;
       }
     }
-    // The denominator is all surahs for this riwayah, including files saved
-    // in previous launches and items still waiting in this batch.
-    return (accumulated / surahIds.length).clamp(0.0, 1.0).toDouble();
+
+    // Prefer byte-weighting only when every target surah has a known size.
+    // Queued items without Content-Length remain in the item-weighted fallback.
+    if (allSizesKnown && knownTotalBytes > 0) {
+      return (knownReceivedBytes / knownTotalBytes)
+          .clamp(0.0, 1.0)
+          .toDouble();
+    }
+
+    // Include the complete recitation, including files saved in prior sessions
+    // and items that are still waiting to start.
+    return (completedSurahUnits / surahIds.length)
+        .clamp(0.0, 1.0)
+        .toDouble();
   }
 
   Future<List<Map<String, dynamic>>> downloadedForReciter(String reciterId) async {
