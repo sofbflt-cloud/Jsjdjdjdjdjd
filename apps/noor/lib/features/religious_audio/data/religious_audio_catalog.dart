@@ -38,8 +38,6 @@ class ReligiousAudioCatalog {
   ));
 
   static const List<String> _feeds = <String>[
-    // قصص الأنبياء — Podcast Record (Simplecast RSS).
-    'https://feeds.simplecast.com/_1G3PqYA',
     // قصص القرآن — علم ينتفع به (Spreaker RSS).
     'https://www.spreaker.com/show/5787010/episodes/feed',
     // السيرة النبوية — مصطفى حسني (RSS).

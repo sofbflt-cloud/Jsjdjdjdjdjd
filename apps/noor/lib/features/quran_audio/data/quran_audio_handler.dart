@@ -108,6 +108,14 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
   }
 
   void _publishQueue() {
+    // Keep the system/media-session queue aligned with whichever content
+    // context is active. Loading Quran metadata must not replace a podcast queue.
+    if (_activeReligiousTrack != null) {
+      updateQueue(
+        _religiousQueue.map(_mediaItemForReligiousTrack).toList(),
+      );
+      return;
+    }
     updateQueue(<MediaItem>[
       for (final Surah surah in _surahs) _mediaItemFor(surah),
     ]);
