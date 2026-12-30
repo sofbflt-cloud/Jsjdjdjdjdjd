@@ -54,6 +54,18 @@ def patch_reader(root: Path) -> None:
 """
     updated = updated[:image_start] + image_widget + updated[image_end:]
 
+    # Replacing the zoom/pan image wrapper makes its old page-surface local
+    # redundant. Remove its declaration from source archives that still
+    # contain it, otherwise Flutter analysis fails with unused_local_variable.
+    updated, page_surface_count = re.subn(
+        r"(?ms)^[ \t]*(?:(?:final|const|var)\s+)?(?:[A-Za-z_]\w*(?:<[^;\n]+>)?\s+)?pageSurface\s*=.*?;\s*",
+        "",
+        updated,
+    )
+    if re.search(r"\bpageSurface\b", updated):
+        raise SystemExit("Obsolete pageSurface reference remains after removing its unused declaration.")
+
+
     # The page itself must not capture one-finger drag gestures. PageView alone
     # owns horizontal swipes, so one swipe always advances exactly one page.
     # Older uploaded archives contain slightly different formatting for the
