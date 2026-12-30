@@ -81,7 +81,16 @@ object AdhanAlarm {
                 .put("channel", raw["channel"] as? String ?: AdhanNotification.FALLBACK_CHANNEL)
                 .put("payload", raw["payload"] as? String ?: "")
             try {
-                arm(manager, at, pendingIntent(context, id, entry))
+                val payload = entry.optString("payload")
+                val actualPrayerAlarm = payload.startsWith("prayer:")
+                arm(
+                    context,
+                    manager,
+                    at,
+                    pendingIntent(context, id, entry),
+                    id,
+                    actualPrayerAlarm,
+                )
                 // Persist only alarms the OS actually accepted. Otherwise the
                 // settings screen could report a full schedule even though a
                 // rejected PendingIntent would never reach the receiver.
@@ -227,14 +236,50 @@ object AdhanAlarm {
         }
     }
 
-    private fun arm(manager: AlarmManager, at: Long, pending: PendingIntent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
+    /**
+     * A real prayer adhan is an alarm-clock event, not an ordinary background
+     * timer. AlarmClockInfo is surfaced by Android as the next alarm and is
+     * explicitly permitted to start the playback foreground service at trigger
+     * time. Follow-up reminders remain exact wakeup alarms.
+     */
+    private fun arm(
+        context: Context,
+        manager: AlarmManager,
+        at: Long,
+        pending: PendingIntent,
+        id: Int,
+        actualPrayerAlarm: Boolean,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !manager.canScheduleExactAlarms()
+        ) {
+            Log.w(TAG, "exact-alarm access missing; using inexact fallback for id=$id")
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
             return
         }
+
         try {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            if (actualPrayerAlarm) {
+                val showIntent = PendingIntent.getActivity(
+                    context,
+                    500000 + id,
+                    Intent(context, MainActivity::class.java).apply {
+                        action = "com.saip.awan.SHOW_PRAYER_ALARM.$id"
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                manager.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(at, showIntent),
+                    pending,
+                )
+                Log.i(TAG, "armed prayer alarm-clock id=$id at=$at")
+            } else {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                Log.i(TAG, "armed exact follow-up id=$id at=$at")
+            }
         } catch (error: SecurityException) {
+            Log.e(TAG, "exact alarm rejected for id=$id; using inexact fallback", error)
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
         }
     }
