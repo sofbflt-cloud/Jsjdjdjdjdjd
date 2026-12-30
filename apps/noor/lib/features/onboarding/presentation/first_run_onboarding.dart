@@ -146,7 +146,7 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
         _fullScreenGranted = fullScreen;
         _batteryExempt = battery;
       });
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       setState(() => _statusMessage =
           'تعذّر قراءة حالة بعض الأذونات. افتح إعدادات التطبيق ثم أعد المحاولة.');
@@ -162,7 +162,7 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
     try {
       await action();
       await _refreshPermissions();
-    } catch (error) {
+    } catch (_) {
       if (mounted) {
         setState(() => _statusMessage =
             'لم يكتمل طلب الإذن. راجع إعدادات الجهاز ثم حاول مجددًا.');
@@ -251,7 +251,7 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
             ),
           );
       await widget.onCompleted();
-    } catch (error) {
+    } catch (_) {
       if (mounted) {
         setState(() => _statusMessage =
             'تم تفعيل الأذونات، لكن تعذّر حفظ إعدادات التنبيهات. أعد المحاولة.');
