@@ -340,7 +340,12 @@ class AdhanAlertsScreen extends ConsumerWidget {
     final Future<void>? current = _adhanRearmInFlight;
     if (current != null) {
       _adhanRearmRequested = true;
-      await current;
+      try {
+        await current;
+      } catch (_) {
+        // The active pass logs its own error; this caller only requested that
+        // the newest settings be picked up by the serialized pass.
+      }
       return;
     }
 

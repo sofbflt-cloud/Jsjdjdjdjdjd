@@ -237,6 +237,40 @@ class _AppShellState extends ConsumerState<AppShell>
   /// what is pending (one binder call, no network, no wake-up) and re-arm only
   /// when the runway drops below a week. That keeps the app self-healing without
   /// making launch cost anything measurable.
+  String _buildAdhanScheduleSignature(AppSettings settings) {
+    final List<MapEntry<String, int>> adjustments =
+        settings.adjustments.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key));
+    final String enabledPrayers = PrayerName.obligatory
+        .map((PrayerName prayer) =>
+            '${prayer.key}:${settings.isPrayerEnabled(prayer.key)}')
+        .join(',');
+
+    // UI-only preferences (theme, language, Quran font, etc.) must never
+    // trigger a full month of alarm work when the app resumes.
+    return <String>[
+      settings.latitude.toStringAsFixed(6),
+      settings.longitude.toStringAsFixed(6),
+      settings.timeZoneId ?? 'device',
+      settings.prayerTimesSource,
+      settings.calcMethod,
+      settings.madhab,
+      settings.highLatitudeRule,
+      settings.dstMode,
+      adjustments.map((entry) => '${entry.key}:${entry.value}').join(','),
+      enabledPrayers,
+      settings.notificationsEnabled.toString(),
+      settings.preAdhanEnabled.toString(),
+      settings.preAdhanMinutes.toString(),
+      settings.preAdhanSound.name,
+      settings.adhanSound.name,
+      settings.notificationVibration.toString(),
+      settings.adhanPreferences.encode(),
+      settings.prayerFocusEnabled.toString(),
+      settings.prayerFocusDelayMinutes.toString(),
+    ].join('|');
+  }
+
   Future<void> _topUpAdhanSchedule() async {
     if (!mounted || _scheduleMaintenanceInProgress) return;
     _scheduleMaintenanceInProgress = true;
@@ -248,7 +282,8 @@ class _AppShellState extends ConsumerState<AppShell>
       await repository.ensureNotificationChannels();
       await repository.refreshLockScreenCard();
 
-      final String scheduleSignature = settings.encode();
+      final String scheduleSignature =
+          _buildAdhanScheduleSignature(settings);
       final bool settingsChanged =
           prefs.getString(_adhanScheduleSettingsKey) != scheduleSignature;
 
