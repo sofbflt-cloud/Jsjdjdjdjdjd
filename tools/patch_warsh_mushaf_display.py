@@ -56,34 +56,46 @@ def patch_reader(root: Path) -> None:
 
     # The page itself must not capture one-finger drag gestures. PageView alone
     # owns horizontal swipes, so one swipe always advances exactly one page.
-    # Remove the old per-page InteractiveViewer controllers and reset-zoom UI.
+    # Older uploaded archives contain slightly different formatting for the
+    # same controller members. Remove them by declaration/signature rather than
+    # relying on a byte-for-byte indentation layout.
     updated, _ = re.subn(
-        r"(?m)^  final Map<int, TransformationController> _zoomControllers =\n      <int, TransformationController>\{\};\n",
+        r"(?ms)^[ \t]*final\s+Map<[^;\n]*_zoomControllers\s*=.*?;\s*",
         "",
         updated,
     )
     updated, _ = re.subn(
-        r"(?m)^  TransformationController _zoomControllerForPage\(int page\) =>\n      _zoomControllers\.putIfAbsent\(page, TransformationController\.new\);\n\n",
+        r"(?ms)^[ \t]*TransformationController\s+_zoomControllerForPage\s*\([^)]*\)\s*(?:=>.*?;|\{.*?^  \}\s*)",
         "",
         updated,
     )
     updated, _ = re.subn(
-        r"(?m)^    for \(final TransformationController controller in _zoomControllers\.values\) \{\n      controller\.dispose\(\);\n    \}\n",
+        r"(?ms)^[ \t]*for\s*\([^)]*_zoomControllers\.values[^)]*\)\s*\{.*?^[ \t]*\}\s*",
         "",
         updated,
     )
-    updated, _ = re.subn(
-        r"(?m)^    _zoomControllerForPage\(safePage\)\.value = Matrix4\.identity\(\);\n",
-        "",
-        updated,
-    )
+    # Remove the obsolete reset-zoom control as a whole widget, even when the
+    # source archive formats its callback over multiple lines.
     updated, zoom_button_count = re.subn(
-        r"(?m)^\s*TextButton\(\n\s*onPressed: \(\) =>\n\s*_zoomControllerForPage\(_currentPdfPage\)\.value =\n\s*Matrix4\.identity\(\),\n\s*child: Text\(_isArabic \? 'إعادة التكبير' : 'Reset zoom'\),\n\s*\),\n",
+        r"(?ms)^[ \t]*TextButton\(\s*onPressed:\s*\(\)\s*=>\s*_zoomControllerForPage\([^)]*\)\.value\s*=\s*Matrix4\.identity\(\),\s*child:\s*Text\([^)]*(?:Reset zoom|إعادة التكبير)[^)]*\),\s*\),\s*",
+        "",
+        updated,
+    )
+    updated, _ = re.subn(
+        r"(?m)^[ \t]*_zoomControllerForPage\([^;\n]*\)\.value\s*=\s*Matrix4\.identity\(\);\s*\n",
         "",
         updated,
     )
     if "_zoomControllers" in updated or "_zoomControllerForPage" in updated:
-        raise SystemExit("Obsolete draggable/zoomable page controller code remains.")
+        leftovers = [
+            line.strip()
+            for line in updated.splitlines()
+            if "_zoomControllers" in line or "_zoomControllerForPage" in line
+        ]
+        raise SystemExit(
+            "Obsolete draggable/zoomable page controller code remains: "
+            + " | ".join(leftovers[:8])
+        )
 
     # Blend the trimmed scan perimeter into the app surface (also in dark mode)
     # instead of placing a white page card on top of the reader.
