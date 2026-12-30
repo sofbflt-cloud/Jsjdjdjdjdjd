@@ -37,6 +37,7 @@ import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.TimeZone
+import java.util.concurrent.Executors
 
 /**
  * The only native code the app owns.
@@ -57,6 +58,8 @@ class MainActivity : FlutterActivity() {
     private var semanticEncoder: SemanticEncoder? = null
     private var prayerFocusChannel: MethodChannel? = null
     private var pendingPrayerPayload: String? = null
+    // All bulk AlarmManager edits are serialized off Android's UI thread.
+    private val alarmExecutor = Executors.newSingleThreadExecutor()
 
     companion object {
         private const val LOCATION_CHANNEL = "awan/location"
@@ -423,10 +426,34 @@ class MainActivity : FlutterActivity() {
                         setRingerMode(call.argument<Boolean>("silent") == true)
                     )
                     "currentMode" -> result.success(currentRingerMode())
-                    "scheduleWindows" -> result.success(scheduleWindows(call.arguments))
+                    "scheduleWindows" -> {
+                        val arguments = call.arguments
+                        val appContext = applicationContext
+                        alarmExecutor.execute {
+                            try {
+                                val scheduled = scheduleWindows(appContext, arguments)
+                                runOnUiThread { result.success(scheduled) }
+                            } catch (error: Exception) {
+                                Log.e("AwanRinger", "background silence scheduling failed", error)
+                                runOnUiThread {
+                                    result.error("silence_schedule_failed", error.message, null)
+                                }
+                            }
+                        }
+                    }
                     "cancelWindows" -> {
-                        cancelWindows()
-                        result.success(null)
+                        val appContext = applicationContext
+                        alarmExecutor.execute {
+                            try {
+                                cancelWindows(appContext)
+                                runOnUiThread { result.success(null) }
+                            } catch (error: Exception) {
+                                Log.e("AwanRinger", "background silence cancellation failed", error)
+                                runOnUiThread {
+                                    result.error("silence_cancel_failed", error.message, null)
+                                }
+                            }
+                        }
                     }
                     // Called when auto-silent is switched off: the phone must not
                     // be left silent by an alarm that no longer exists.
@@ -446,11 +473,32 @@ class MainActivity : FlutterActivity() {
                     "schedule" -> {
                         val items = call.argument<List<Map<String, Any?>>>("items")
                             ?: emptyList()
-                        result.success(AdhanAlarm.schedule(this, items))
+                        val appContext = applicationContext
+                        alarmExecutor.execute {
+                            try {
+                                val scheduled = AdhanAlarm.schedule(appContext, items)
+                                runOnUiThread { result.success(scheduled) }
+                            } catch (error: Exception) {
+                                Log.e("AwanAdhanAlarm", "background adhan scheduling failed", error)
+                                runOnUiThread {
+                                    result.error("adhan_schedule_failed", error.message, null)
+                                }
+                            }
+                        }
                     }
                     "cancelAll" -> {
-                        AdhanAlarm.cancelAll(this)
-                        result.success(null)
+                        val appContext = applicationContext
+                        alarmExecutor.execute {
+                            try {
+                                AdhanAlarm.cancelAll(appContext)
+                                runOnUiThread { result.success(null) }
+                            } catch (error: Exception) {
+                                Log.e("AwanAdhanAlarm", "background adhan cancellation failed", error)
+                                runOnUiThread {
+                                    result.error("adhan_cancel_failed", error.message, null)
+                                }
+                            }
+                        }
                     }
                     "count" -> result.success(AdhanAlarm.pending(this))
                     else -> result.notImplemented()
@@ -909,6 +957,7 @@ class MainActivity : FlutterActivity() {
         // activity must not leave a voice playing in an empty room.
         adhkarAudio?.stop()
         adhkarAudio = null
+        alarmExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -924,10 +973,10 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun scheduleWindows(arguments: Any?): Int {
+    private fun scheduleWindows(context: Context, arguments: Any?): Int {
         val windows = (arguments as? Map<*, *>)?.get("windows") as? List<*> ?: return 0
-        cancelWindows()
-        val manager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        cancelWindows(context)
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val now = System.currentTimeMillis()
         var armed = 0
         windows.forEachIndexed { index, raw ->
@@ -936,8 +985,8 @@ class MainActivity : FlutterActivity() {
                 val start = (entry["start"] as? Number)?.toLong()
                 val end = (entry["end"] as? Number)?.toLong()
                 if (start != null && end != null) {
-                    armed += armMoment(manager, index * 2, start, MODE_SILENT, now)
-                    armed += armMoment(manager, index * 2 + 1, end, MODE_NORMAL, now)
+                    armed += armMoment(context, manager, index * 2, start, MODE_SILENT, now)
+                    armed += armMoment(context, manager, index * 2 + 1, end, MODE_NORMAL, now)
                 }
             }
         }
@@ -949,12 +998,13 @@ class MainActivity : FlutterActivity() {
             val end = (entry?.get("end") as? Number)?.toLong()
             if (start != null && end != null) "$start,$end" else null
         }.joinToString(";")
-        getSharedPreferences(PREFS_WINDOWS, Context.MODE_PRIVATE)
+        context.getSharedPreferences(PREFS_WINDOWS, Context.MODE_PRIVATE)
             .edit().putString(RingerBootReceiver.KEY_WINDOWS, flat).apply()
         return armed
     }
 
     private fun armMoment(
+        context: Context,
         manager: AlarmManager,
         slot: Int,
         at: Long,
@@ -963,12 +1013,12 @@ class MainActivity : FlutterActivity() {
     ): Int {
         if (at <= now || slot >= (SILENCE_ID_MAX - SILENCE_ID_BASE)) return 0
         val id = SILENCE_ID_BASE + slot
-        val intent = Intent(this, RingerAlarmReceiver::class.java).apply {
+        val intent = Intent(context, RingerAlarmReceiver::class.java).apply {
             putExtra(EXTRA_MODE, mode)
             putExtra("awan.ringer.id", id)
         }
         val pending = PendingIntent.getBroadcast(
-            this,
+            context,
             id,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -1021,12 +1071,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun cancelWindows() {
-        val manager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(this, RingerAlarmReceiver::class.java)
+    private fun cancelWindows(context: Context) {
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, RingerAlarmReceiver::class.java)
         for (id in SILENCE_ID_BASE until SILENCE_ID_MAX) {
             val pending = PendingIntent.getBroadcast(
-                this,
+                context,
                 id,
                 intent,
                 PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE

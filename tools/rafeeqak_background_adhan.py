@@ -47,6 +47,8 @@ FILES = {
         "lib/features/settings/presentation/screens/adhan_alerts_screen.dart",
         (
             "_enableBackgroundAdhan",
+            "_adhanRearmInFlight",
+            "if (settings.isAutoSilentEnabled)",
             "requestAdhanBackgroundAccess()",
             "The full adhan will play for this prayer.",
             "إغلاق التطبيق",
@@ -76,8 +78,12 @@ FILES = {
             "openAdhanSoundSettings",
             "openAdhanDndSettings",
             "isNotificationPolicyAccessGranted",
+            "alarmExecutor",
+            "runOnUiThread { result.success(scheduled) }",
+            "scheduleWindows(context: Context, arguments: Any?)",
+            "cancelWindows(context: Context)",
             "applyPrayerAlarmWindowFlags",
-            "AdhanAlarm.schedule(this, items)",
+            "AdhanAlarm.schedule(appContext, items)",
         ),
     ),
     "AndroidManifest.xml": (

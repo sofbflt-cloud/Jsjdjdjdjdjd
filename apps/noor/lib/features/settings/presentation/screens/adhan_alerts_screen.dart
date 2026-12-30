@@ -18,6 +18,11 @@ import 'package:awan/features/prayer_engine/domain/repositories/prayer_repositor
 import 'package:awan/features/prayer_engine/presentation/providers/prayer_providers.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
+// Taps made while an earlier re-arm is running are coalesced into one final
+// pass. This avoids cancelling and recreating a month of alarms concurrently.
+Future<void>? _adhanRearmInFlight;
+bool _adhanRearmRequested = false;
+
 /// «التنبيهات» — one adhan at a time.
 ///
 /// Five prayers are not one setting: Fajr at 4am and Asr at 4pm are different
@@ -544,13 +549,50 @@ class AdhanAlertsScreen extends ConsumerWidget {
   }
 
   Future<void> _rearm(WidgetRef ref) async {
-    final PrayerRepository repository = ref.read(prayerRepositoryProvider);
-    await repository.scheduleNotifications(
-      days: AppConstants.notificationDaysAhead,
-    );
-    await repository.scheduleSilence(
-      days: AppConstants.notificationDaysAhead,
-    );
+    final Future<void>? current = _adhanRearmInFlight;
+    if (current != null) {
+      _adhanRearmRequested = true;
+      await current;
+      return;
+    }
+
+    final Future<void> operation = () async {
+      do {
+        _adhanRearmRequested = false;
+        final AppSettings settings = ref.read(settingsProvider);
+        final PrayerRepository repository = ref.read(prayerRepositoryProvider);
+
+        // A per-prayer sound preference only needs a new adhan plan when the
+        // master adhan switch is enabled.
+        if (settings.isAdhanEnabled) {
+          await repository.scheduleNotifications(
+            days: AppConstants.notificationDaysAhead,
+          );
+        }
+
+        // Do not cancel or recreate hundreds of mute/unmute alarms while the
+        // auto-silent feature is disabled.
+        final AppSettings latest = ref.read(settingsProvider);
+        if (latest.isAutoSilentEnabled) {
+          await repository.scheduleSilence(
+            days: AppConstants.notificationDaysAhead,
+          );
+        }
+      } while (_adhanRearmRequested);
+    }();
+
+    _adhanRearmInFlight = operation;
+    try {
+      await operation;
+    } catch (error, stackTrace) {
+      debugPrint('Adhan settings re-arm failed safely: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      if (identical(_adhanRearmInFlight, operation)) {
+        _adhanRearmInFlight = null;
+        _adhanRearmRequested = false;
+      }
+    }
   }
 }
 
