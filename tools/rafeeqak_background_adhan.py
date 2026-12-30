@@ -47,6 +47,7 @@ FILES = {
         (
             "_enableBackgroundAdhan",
             "requestAdhanBackgroundAccess()",
+            "The full adhan will play for this prayer.",
             "إغلاق التطبيق",
         ),
     ),
