@@ -174,12 +174,25 @@ def patch_reader(root: Path) -> None:
         )
 
     # Blend the trimmed scan perimeter into the app surface (also in dark mode)
-    # instead of placing a white page card on top of the reader.
-    updated, _ = re.subn(
-        r"(?m)^([ ]*)final Color background = _nightMode\s*\?\s*const Color\(0xFF101010\)\s*:\s*(?:Colors\.white|theme\.scaffoldBackgroundColor);",
+    # instead of placing a white page card on top of the reader. The source
+    # archive may wrap this declaration over several lines, so match the full
+    # assignment rather than a specific formatting layout.
+    updated, background_count = re.subn(
+        r"(?ms)^([ \t]*)final\s+Color\s+background\s*=\s*.*?;",
         r"\1final Color background = _nightMode ? const Color(0xFF101010) : theme.scaffoldBackgroundColor;",
         updated,
+        count=1,
     )
+    if background_count != 1:
+        candidates = [
+            line.strip()
+            for line in updated.splitlines()
+            if "background" in line.lower() and ("Color" in line or "_nightMode" in line)
+        ]
+        raise SystemExit(
+            "Could not locate the Warsh reader background declaration: "
+            + " | ".join(candidates[:8])
+        )
 
     # Keep the scanned paper edges square and clipped to the viewport, without
     # a rounded card or a second gesture surface.
