@@ -370,13 +370,10 @@ jobs:
           set -euo pipefail
           mkdir -p emulator-smoke
           PREVIOUS_URL="https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.2-ci.540/RAFIQAK-Android-x86_64.apk"
-          CHECKSUM_URL="https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.2-ci.540/SHA256SUMS.txt"
+          PREVIOUS_SHA256="fb013f166a3faf7215541813b77ea1730dbe8ce3f50ffe7506ab41f090c72cb4"
           curl --fail --location --retry 3 --retry-delay 2 "$PREVIOUS_URL" -o release/RAFIQAK-Android-x86_64-previous.apk
-          curl --fail --location --retry 3 --retry-delay 2 "$CHECKSUM_URL" -o "$RUNNER_TEMP/previous-SHA256SUMS.txt"
-          expected="$(awk '$2 == "RAFIQAK-Android-x86_64.apk" { print $1; exit }' "$RUNNER_TEMP/previous-SHA256SUMS.txt")"
           actual="$(sha256sum release/RAFIQAK-Android-x86_64-previous.apk | awk '{ print $1 }')"
-          test -n "$expected"
-          test "$actual" = "$expected"
+          test "$actual" = "$PREVIOUS_SHA256"
           APKSIGNER="$(find "${ANDROID_SDK_ROOT:-${ANDROID_HOME}}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           old_cert="$("$APKSIGNER" verify --print-certs release/RAFIQAK-Android-x86_64-previous.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { print $2; exit }')"
