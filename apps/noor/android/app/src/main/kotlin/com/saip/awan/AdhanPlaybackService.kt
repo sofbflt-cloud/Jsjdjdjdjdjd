@@ -189,8 +189,7 @@ class AdhanPlaybackService : Service() {
             }
 
             val focusGranted = requestAudioFocus(attributes)
-            val phoneCallActive = manager.mode == AudioManager.MODE_IN_CALL ||
-                manager.mode == AudioManager.MODE_IN_COMMUNICATION
+            val phoneCallActive = isPhoneCallActive()
             if (!focusGranted && phoneCallActive) {
                 throw IllegalStateException("Deferring adhan audio while a phone/voice call is active.")
             }
