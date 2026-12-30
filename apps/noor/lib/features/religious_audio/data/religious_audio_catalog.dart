@@ -38,9 +38,16 @@ class ReligiousAudioCatalog {
   ));
 
   static const List<String> _feeds = <String>[
-    'https://feeds.soundcloud.com/users/soundcloud:users:75091058/sounds.rss',
-    'https://anchor.fm/s/e27c29e0/podcast/rss',
-    'https://anchor.fm/s/895cb7f8/podcast/rss',
+    // قصص الأنبياء — Podcast Record (Simplecast RSS).
+    'https://feeds.simplecast.com/_1G3PqYA',
+    // قصص القرآن — علم ينتفع به (Spreaker RSS).
+    'https://www.spreaker.com/show/5787010/episodes/feed',
+    // السيرة النبوية — مصطفى حسني (RSS).
+    'https://anchor.fm/s/ef0fe82c/podcast/rss',
+    // Hadith4 — Hadith Islamic audio platform (RSS).
+    'https://anchor.fm/s/e968f954/podcast/rss',
+    // القرآن الكريم-حديث — Hadith Islamic audio platform (RSS).
+    'https://anchor.fm/s/11080c24c/podcast/rss',
   ];
 
   static Future<List<ReligiousAudioTrack>> load() async {

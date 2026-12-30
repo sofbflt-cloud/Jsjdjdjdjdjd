@@ -35,7 +35,7 @@ class QuranDownloadTask {
 
   double get progress => totalBytes <= 0
       ? 0
-      : (bytesReceived / totalBytes).clamp(0.0, 1.0);
+      : (bytesReceived / totalBytes).clamp(0.0, 1.0).toDouble();
 }
 
 class QuranAudioDownloadManager extends ChangeNotifier {
@@ -232,9 +232,9 @@ class QuranAudioDownloadManager extends ChangeNotifier {
         notifyListeners();
         return;
       }
-      if (attempt > task.retryCount) {
+      if (attempt > 0) {
         await Future<void>.delayed(
-          Duration(seconds: 1 << (attempt - task.retryCount - 1)),
+          Duration(seconds: 1 << (attempt - 1)),
         );
         if (_paused) {
           task.status = QuranDownloadStatus.paused;
@@ -449,18 +449,25 @@ class QuranAudioDownloadManager extends ChangeNotifier {
         .where((QuranDownloadTask task) => task.reciter.id == reciterId)
         .toList(growable: false);
     if (items.isEmpty) return 0;
-    final int total = items.fold<int>(
-        0, (int sum, QuranDownloadTask task) => sum + task.totalBytes);
-    if (total > 0) {
+    final bool allSizesKnown =
+        items.every((QuranDownloadTask task) => task.totalBytes > 0);
+    if (allSizesKnown) {
+      final int total = items.fold<int>(
+          0, (int sum, QuranDownloadTask task) => sum + task.totalBytes);
       final int received = items.fold<int>(
           0, (int sum, QuranDownloadTask task) => sum + task.bytesReceived);
-      return (received / total).clamp(0.0, 1.0);
+      return (received / total).clamp(0.0, 1.0).toDouble();
     }
-    final int completed = items
-        .where((QuranDownloadTask task) =>
-            task.status == QuranDownloadStatus.completed)
-        .length;
-    return completed / items.length;
+    // Fall back to item-weighted progress so queued/unknown-size items are not
+    // silently excluded from the visible batch percentage.
+    final double accumulated = items.fold<double>(0, (double sum, QuranDownloadTask task) {
+      if (task.status == QuranDownloadStatus.completed) return sum + 1;
+      if (task.status == QuranDownloadStatus.downloading && task.totalBytes > 0) {
+        return sum + task.progress;
+      }
+      return sum;
+    });
+    return (accumulated / items.length).clamp(0.0, 1.0).toDouble();
   }
 
   Future<List<Map<String, dynamic>>> downloadedForReciter(String reciterId) async {

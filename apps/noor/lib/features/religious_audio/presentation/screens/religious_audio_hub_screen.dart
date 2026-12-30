@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -144,6 +145,11 @@ class _ReligiousAudioHubScreenState
                     style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                 ),
+              if (_handler != null)
+                _ReligiousAudioControls(
+                  handler: _handler!,
+                  arabic: arabic,
+                ),
               Expanded(
                 child: visible.isEmpty
                     ? Center(
@@ -257,5 +263,166 @@ class _ReligiousAudioHubScreenState
     final QuranAudioHandler? handler = _handler;
     if (handler == null) return;
     await handler.playReligiousTrack(selected, queue);
+  }
+}
+
+class _ReligiousAudioControls extends StatelessWidget {
+  const _ReligiousAudioControls({
+    required this.handler,
+    required this.arabic,
+  });
+
+  final QuranAudioHandler handler;
+  final bool arabic;
+
+  String _format(Duration value) {
+    final String minutes =
+        value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final String seconds =
+        value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    if (value.inHours > 0) {
+      return value.inHours.toString() + ':' + minutes + ':' + seconds;
+    }
+    return value.inMinutes.toString().padLeft(2, '0') + ':' + seconds;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return StreamBuilder<MediaItem?>(
+      stream: handler.mediaItem,
+      initialData: handler.latestMediaItem,
+      builder: (BuildContext context, AsyncSnapshot<MediaItem?> itemSnapshot) {
+        final MediaItem? item = itemSnapshot.data;
+        if (item == null || item.extras?['kind'] != 'religious_audio') {
+          return const SizedBox.shrink();
+        }
+        return StreamBuilder<PlaybackState>(
+          stream: handler.playbackState,
+          initialData: handler.latestPlaybackState,
+          builder: (BuildContext context, AsyncSnapshot<PlaybackState> stateSnapshot) {
+            final PlaybackState state =
+                stateSnapshot.data ?? handler.latestPlaybackState;
+            final int total = item.duration?.inMilliseconds ?? 0;
+            return Card(
+              margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                    Text(
+                      item.artist ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    StreamBuilder<Duration>(
+                      stream: AudioService.position,
+                      initialData: state.updatePosition,
+                      builder: (BuildContext context, AsyncSnapshot<Duration> positionSnapshot) {
+                        final Duration position =
+                            positionSnapshot.data ?? Duration.zero;
+                        final double maxValue = total > 0 ? total.toDouble() : 1;
+                        final double current = total > 0
+                            ? position.inMilliseconds.clamp(0, total).toDouble()
+                            : 0;
+                        return Column(
+                          children: <Widget>[
+                            Slider(
+                              min: 0,
+                              max: maxValue,
+                              value: current.clamp(0, maxValue).toDouble(),
+                              onChanged: total <= 0
+                                  ? null
+                                  : (double value) => unawaited(
+                                        handler.seek(Duration(milliseconds: value.round())),
+                                      ),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: <Widget>[
+                                Text(_format(position),
+                                    textDirection: TextDirection.ltr,
+                                    style: Theme.of(context).textTheme.labelSmall),
+                                Text(
+                                  total > 0
+                                      ? _format(Duration(milliseconds: total))
+                                      : '--:--',
+                                  textDirection: TextDirection.ltr,
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        IconButton(
+                          tooltip: arabic ? 'السابق' : 'Previous',
+                          onPressed: handler.skipToPrevious,
+                          icon: const Icon(Icons.skip_previous_rounded),
+                        ),
+                        IconButton.filled(
+                          tooltip: state.playing
+                              ? (arabic ? 'إيقاف مؤقت' : 'Pause')
+                              : (arabic ? 'تشغيل' : 'Play'),
+                          onPressed: () => unawaited(
+                            state.playing ? handler.pause() : handler.play(),
+                          ),
+                          icon: Icon(state.playing
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded),
+                        ),
+                        IconButton(
+                          tooltip: arabic ? 'التالي' : 'Next',
+                          onPressed: handler.skipToNext,
+                          icon: const Icon(Icons.skip_next_rounded),
+                        ),
+                        PopupMenuButton<double>(
+                          tooltip: arabic ? 'سرعة التشغيل' : 'Playback speed',
+                          initialValue: state.speed,
+                          onSelected: (double speed) =>
+                              unawaited(handler.setPlaybackSpeed(speed)),
+                          itemBuilder: (BuildContext context) =>
+                              <PopupMenuEntry<double>>[
+                            for (final double speed in <double>[0.75, 1, 1.25, 1.5, 2])
+                              PopupMenuItem<double>(
+                                value: speed,
+                                child: Text(speed.toString() + 'x'),
+                              ),
+                          ],
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Text(
+                              state.speed.toStringAsFixed(2) + 'x',
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 }

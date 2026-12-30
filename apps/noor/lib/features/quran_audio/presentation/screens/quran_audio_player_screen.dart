@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:awan/features/quran_audio/data/quran_audio_catalog.dart';
 import 'package:awan/features/quran_audio/data/quran_audio_handler.dart';
-import 'package:awan/features/quran_audio/data/quran_download_manager.dart';
 import 'package:awan/features/quran_audio/presentation/screens/quran_downloads_screen.dart';
 import 'package:awan/features/quran_audio/presentation/providers/quran_audio_providers.dart';
 import 'package:awan/features/quran_tafseer/domain/entities/quran_entities.dart';
@@ -108,8 +107,9 @@ class _QuranAudioPlayerScreenState extends ConsumerState<QuranAudioPlayerScreen>
 
   List<Surah> _filterSurahs(List<Surah> surahs) {
     final String query = _query.trim().toLowerCase();
-    if (query.isEmpty) return surahs;
     return surahs.where((Surah surah) {
+      if (!_reciter.supportsSurah(surah.id)) return false;
+      if (query.isEmpty) return true;
       return surah.id.toString() == query ||
           surah.nameAr.contains(query) ||
           surah.nameEn.toLowerCase().contains(query) ||

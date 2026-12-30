@@ -36,7 +36,7 @@ class QuranReciter {
       nameEn: 'Mishary Rashid Alafasy',
       folder: 'mishary-alafasy',
       riwayah: 'r1',
-      riwayahLabel: 'رواية MP3Quran · r1',
+      riwayahLabel: 'بيانات الرواية غير متاحة دون اتصال',
     ),
     QuranReciter(
       id: 'abdulbasit-abdulsamad',
@@ -44,7 +44,7 @@ class QuranReciter {
       nameEn: 'Abdul Basit Abdus Samad',
       folder: 'abdulbasit-abdulsamad',
       riwayah: 'r3',
-      riwayahLabel: 'رواية MP3Quran · r3',
+      riwayahLabel: 'بيانات الرواية غير متاحة دون اتصال',
     ),
     QuranReciter(
       id: 'maher-muaiqly',
@@ -52,7 +52,7 @@ class QuranReciter {
       nameEn: 'Maher Al Muaiqly',
       folder: 'maher-muaiqly',
       riwayah: 'r1',
-      riwayahLabel: 'رواية MP3Quran · r1',
+      riwayahLabel: 'بيانات الرواية غير متاحة دون اتصال',
     ),
   ];
 

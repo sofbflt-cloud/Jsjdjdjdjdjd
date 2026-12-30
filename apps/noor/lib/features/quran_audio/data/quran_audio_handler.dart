@@ -146,9 +146,12 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
   Future<void> selectReciter(QuranReciter next) async {
     await _saveReligiousResume();
     if (_reciter.id == next.id) return;
-    _activeReligiousTrack = null;
-    _religiousQueue = const <ReligiousAudioTrack>[];
-    _religiousIndex = -1;
+    // A view-level Quran reciter change must not interrupt an independently
+    // playing religious podcast/story. Apply the selected voice to the next Quran play.
+    if (_activeReligiousTrack != null) {
+      _reciter = next;
+      return;
+    }
     final int previousIndex = _currentIndex;
     final bool wasPlaying = _player.playing;
     final Duration previousPosition = _player.position;
@@ -174,6 +177,7 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
     _activeReligiousTrack = null;
     _religiousQueue = const <ReligiousAudioTrack>[];
     _religiousIndex = -1;
+    _publishQueue();
     final int token = ++_loadToken;
     final Surah surah = _surahs[index];
     _currentIndex = index;
