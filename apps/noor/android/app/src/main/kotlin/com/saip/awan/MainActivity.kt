@@ -229,6 +229,61 @@ class MainActivity : FlutterActivity() {
                             )
                         )
                     }
+                    "adhanAudioStatus" -> {
+                        val audioManager =
+                            getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                        val notificationManager =
+                            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        val filter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            notificationManager.currentInterruptionFilter
+                        } else NotificationManager.INTERRUPTION_FILTER_ALL
+                        val dndAllowsAlarms = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                            true
+                        } else {
+                            when (filter) {
+                                NotificationManager.INTERRUPTION_FILTER_ALL,
+                                NotificationManager.INTERRUPTION_FILTER_ALARMS -> true
+                                NotificationManager.INTERRUPTION_FILTER_PRIORITY -> {
+                                    val policy = notificationManager.notificationPolicy
+                                    policy.priorityCategories and
+                                        NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS != 0
+                                }
+                                NotificationManager.INTERRUPTION_FILTER_NONE -> false
+                                else -> true
+                            }
+                        }
+                        result.success(
+                            mapOf(
+                                "alarmVolume" to audioManager.getStreamVolume(AudioManager.STREAM_ALARM),
+                                "alarmMaxVolume" to audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM),
+                                "ringerMode" to audioManager.ringerMode,
+                                "dndFilter" to filter,
+                                "dndActive" to (filter != NotificationManager.INTERRUPTION_FILTER_ALL),
+                                "dndAllowsAlarms" to dndAllowsAlarms
+                            )
+                        )
+                    }
+                    "openAdhanSoundSettings" -> {
+                        try {
+                            startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "openAdhanDndSettings" -> {
+                        try {
+                            startActivity(Intent(Settings.ACTION_ZEN_MODE_SETTINGS))
+                            result.success(true)
+                        } catch (_: Exception) {
+                            try {
+                                startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                                result.success(true)
+                            } catch (_: Exception) {
+                                result.success(false)
+                            }
+                        }
+                    }
                     "batteryOptimizationExempt" -> {
                         val exempt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
