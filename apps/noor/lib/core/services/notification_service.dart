@@ -167,7 +167,7 @@ class NotificationService {
       'alarmMaxVolume': 0,
       'ringerMode': -1,
       'dndFilter': -1,
-      'dndActive': false,
+      'dndActive': true,
       'dndAllowsAlarms': false,
     };
   }
