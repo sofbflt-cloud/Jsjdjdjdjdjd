@@ -48,7 +48,7 @@ FILES = {
         (
             "_enableBackgroundAdhan",
             "_adhanRearmInFlight",
-            "if (settings.isAutoSilentEnabled)",
+            "if (latest.isAutoSilentEnabled)",
             "requestAdhanBackgroundAccess()",
             "The full adhan will play for this prayer.",
             "إغلاق التطبيق",
