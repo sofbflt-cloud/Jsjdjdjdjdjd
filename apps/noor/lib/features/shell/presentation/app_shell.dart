@@ -16,6 +16,7 @@ import 'package:awan/core/theme/app_settings_provider.dart';
 import 'package:awan/features/prayer_engine/domain/repositories/prayer_repository.dart';
 import 'package:awan/features/prayer_engine/presentation/providers/prayer_providers.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/dashboard_screen.dart';
+import 'package:awan/features/quran_audio/presentation/widgets/quran_mini_player_bar.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/monthly_timetable_screen.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/qibla_screen.dart';
 import 'package:awan/features/settings/presentation/screens/about_screen.dart';
@@ -423,7 +424,11 @@ class _AppShellState extends ConsumerState<AppShell>
           SettingsScreen(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const QuranMiniPlayerBar(),
+          NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: _go,
         // In elderly mode the labels would wrap to two lines at 150% text, so
@@ -446,6 +451,8 @@ class _AppShellState extends ConsumerState<AppShell>
             icon: const Icon(Icons.settings_outlined),
             selectedIcon: const Icon(Icons.settings),
             label: l10n.settings,
+          ),
+          ],
           ),
         ],
       ),

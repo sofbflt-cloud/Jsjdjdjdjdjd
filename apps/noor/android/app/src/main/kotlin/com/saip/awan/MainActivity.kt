@@ -1,5 +1,7 @@
 package com.saip.awan
 
+import com.ryanheise.audioservice.AudioServiceActivity
+
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
@@ -30,7 +32,6 @@ import android.util.Log
 import android.view.WindowManager
 import android.os.Bundle
 import androidx.core.app.NotificationManagerCompat
-import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -52,7 +53,7 @@ import java.util.concurrent.Executors
  *
  * Nothing here runs periodically and nothing holds a wakelock.
  */
-class MainActivity : FlutterActivity() {
+class MainActivity : AudioServiceActivity() {
 
     /** Kept so `cleanUpFlutterEngine` can close the ONNX session with the engine. */
     private var semanticEncoder: SemanticEncoder? = null
