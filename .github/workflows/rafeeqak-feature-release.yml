@@ -316,7 +316,7 @@ jobs:
           flutter test: PASSED
           APK and AAB release builds: PASSED
           APK signature, applicationId, target SDK and ABI verification: PASSED
-          Emulator verification: pending hardware-accelerated macOS Intel emulator gate.
+          Emulator verification: pending Linux KVM hardware-accelerated emulator gate.
           EOF
           sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
           cd ..
@@ -338,9 +338,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
   android-emulator:
-    name: Verify Android APKs on Intel macOS hardware-accelerated emulator
+    name: Verify Android APKs on Linux KVM hardware-accelerated emulator
     needs: [android]
-    runs-on: macos-15-intel
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - name: Check out the exact feature branch commit
@@ -359,14 +359,32 @@ jobs:
         working-directory: release
         run: shasum -a 256 -c SHA256SUMS.txt
 
-      - name: Prepare emulator evidence directory
+      - name: Enable and verify Linux KVM access
+        id: kvm
+        shell: bash
         run: |
+          set -euo pipefail
+          if [[ ! -c /dev/kvm ]]; then
+            echo "KVM device is not present on this GitHub-hosted runner."
+            ls -la /dev/kvm /dev 2>/dev/null | head -n 60 || true
+            exit 1
+          fi
+          sudo mkdir -p /etc/udev/rules.d
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm --settle
+          sudo chmod 0666 /dev/kvm
+          ls -l /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+          echo "KVM device is present and readable/writable by the runner."
           mkdir -p emulator-smoke
           {
             echo "Runner: $(uname -a)"
             echo "Runner architecture: $(uname -m)"
+            echo "KVM device: $(stat -c '%A %U %G' /dev/kvm)"
+            echo "KVM access: readable and writable"
             echo "Target: Android API 35 x86_64, Google APIs, Pixel 2 profile"
-            echo "VM acceleration: macOS Hypervisor.framework on Intel runner"
           } | tee emulator-smoke/runner-config.txt
 
       - name: Verify universal and x86_64 APKs on a hardware-accelerated Android emulator
@@ -380,8 +398,9 @@ jobs:
           ram-size: 3072M
           heap-size: 512M
           disable-animations: true
-          emulator-boot-timeout: 600
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
           script: |
             set -euo pipefail
             mkdir -p emulator-smoke/runtime
@@ -412,7 +431,7 @@ jobs:
         run: |
           set -euo pipefail
           cat >> release/BUILD-INFO.txt <<'EOF'
-          Emulator verification: PASSED on macOS Intel hardware-accelerated Android API 35 x86_64 (Pixel 2 profile).
+          Emulator verification: PASSED on Linux KVM hardware-accelerated Android API 35 x86_64 (Pixel 2 profile).
           Universal APK: clean install and application launch PASSED.
           x86_64 APK: clean install, dashboard, offline Warsh navigation/bookmarks, text Quran, font increase/decrease, tafsir and offline relaunch PASSED.
           ARM64 and armeabi-v7a APKs: ABI/package/signature verification PASSED; runtime execution is not claimed on the x86_64 emulator.
@@ -510,7 +529,7 @@ jobs:
             - Flutter static analysis and complete Flutter test suite.
             - Universal and ABI-specific release APK builds.
             - Signature verification against the existing public sideload certificate.
-            - macOS Intel hardware-accelerated Android API 35 x86_64 emulator installation and runtime verification of the universal and x86_64 APKs, including offline Quran and font controls.
+            - Linux KVM hardware-accelerated Android API 35 x86_64 emulator installation and runtime verification of the universal and x86_64 APKs, including offline Quran and font controls.
             - Build gate: Flutter static analysis, complete Flutter test suite, universal and ABI-specific APK builds, AAB build, and signing-certificate verification.
 
             See BUILD-INFO.txt and SHA256SUMS.txt for build and integrity details.
