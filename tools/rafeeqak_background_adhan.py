@@ -74,6 +74,7 @@ FILES = {
             "adhanAudioStatus",
             "openAdhanSoundSettings",
             "openAdhanDndSettings",
+            "isNotificationPolicyAccessGranted",
             "applyPrayerAlarmWindowFlags",
             "AdhanAlarm.schedule(this, items)",
         ),
