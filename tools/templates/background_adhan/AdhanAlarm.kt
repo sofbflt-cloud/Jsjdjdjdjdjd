@@ -254,7 +254,7 @@ object AdhanAlarm {
         Log.i(TAG, "manual clock changed by $delta ms; shifting future alarms")
         schedule(context, items)
     }
-    private fun cancelArmed    private fun cancelArmed(context: Context, manager: AlarmManager) {
+    private fun cancelArmed(context: Context, manager: AlarmManager) {
         val previous = readPlan(context)
         for (i in 0 until previous.length()) {
             val entry = previous.optJSONObject(i) ?: continue

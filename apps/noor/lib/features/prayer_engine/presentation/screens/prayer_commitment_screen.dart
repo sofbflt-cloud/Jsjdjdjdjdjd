@@ -110,6 +110,12 @@ class _PrayerCommitmentScreenState extends State<PrayerCommitmentScreen> {
     const Color paper = Color(0xFFF7F3E9);
     final bool delayed = !_now.isBefore(widget.prayerAt.add(Duration(minutes: widget.delayMinutes)));
     final int elapsed = _now.difference(widget.prayerAt).inMinutes.clamp(0, 9999);
+    final bool prayerStarted = !_now.isBefore(widget.prayerAt);
+    final int timeMinutes = (prayerStarted
+            ? _now.difference(widget.prayerAt).inMinutes
+            : widget.prayerAt.difference(_now).inMinutes)
+        .clamp(0, 9999);
+    final bool isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final String name = _prayerName(l10n);
 
     return PopScope(
@@ -170,6 +176,14 @@ class _PrayerCommitmentScreenState extends State<PrayerCommitmentScreen> {
                                   name,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(color: green, fontSize: 35 * scale, height: 1.12, fontWeight: FontWeight.w900),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  prayerStarted
+                                      ? (isArabic ? 'مضى $timeMinutes دقيقة منذ الأذان' : '$timeMinutes minutes since adhan')
+                                      : (isArabic ? 'متبقي $timeMinutes دقيقة' : '$timeMinutes minutes remaining'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Colors.black54, fontSize: 13 * scale, fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(height: 9),
                                 Icon(Icons.lock, color: green, size: 23 * scale),

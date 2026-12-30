@@ -175,6 +175,8 @@ def main() -> None:
     schedule_section = native.split("fun schedule(", 1)[1].split("fun cancelAll(", 1)[0]
     if schedule_section.count('val payload = entry.optString("payload")') != 1:
         raise SystemExit("AdhanAlarm.schedule must declare the payload only once.")
+    if native.count("private fun cancelArmed(context: Context, manager: AlarmManager)") != 1:
+        raise SystemExit("AdhanAlarm.cancelArmed declaration is malformed or duplicated.")
     main_activity = (ROOT / FILES["MainActivity.kt"][0]).read_text(encoding="utf-8")
     if '"stopPlayback"' not in main_activity or '"snooze"' not in main_activity:
         raise SystemExit("MainActivity is missing the adhan stop or snooze method-channel action.")
