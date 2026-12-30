@@ -127,6 +127,74 @@ class NotificationService {
     }
   }
 
+  /// Reports the independent alarm-stream volume and the device's current
+  /// Do Not Disturb policy. A silent ringer is not the alarm stream.
+  Future<Map<String, Object?>> readAdhanAudioStatus() async {
+    if (!Platform.isAndroid) {
+      return <String, Object?>{
+        'alarmVolume': 1,
+        'alarmMaxVolume': 1,
+        'ringerMode': 0,
+        'dndActive': false,
+        'dndAllowsAlarms': true,
+      };
+    }
+    try {
+      final Map<String, Object?>? status =
+          await _prayerFocusChannel.invokeMapMethod<String, Object?>(
+        'adhanAudioStatus',
+      );
+      return <String, Object?>{
+        'alarmVolume': (status?['alarmVolume'] as num?)?.toInt() ?? 0,
+        'alarmMaxVolume': (status?['alarmMaxVolume'] as num?)?.toInt() ?? 0,
+        'ringerMode': (status?['ringerMode'] as num?)?.toInt() ?? -1,
+        'dndFilter': (status?['dndFilter'] as num?)?.toInt() ?? -1,
+        'dndActive': status?['dndActive'] == true,
+        'dndAllowsAlarms': status?['dndAllowsAlarms'] == true,
+      };
+    } on PlatformException catch (error) {
+      _lastError = 'adhan_audio_status:${error.code}';
+    } on MissingPluginException {
+      _lastError = 'adhan_audio_status:missing_plugin';
+    } catch (error) {
+      _lastError = 'adhan_audio_status:$error';
+    }
+    return <String, Object?>{
+      'alarmVolume': 0,
+      'alarmMaxVolume': 0,
+      'ringerMode': -1,
+      'dndFilter': -1,
+      'dndActive': false,
+      'dndAllowsAlarms': false,
+    };
+  }
+
+  Future<bool> openAdhanSoundSettings() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _prayerFocusChannel.invokeMethod<bool>(
+            'openAdhanSoundSettings',
+          ) ??
+          false;
+    } catch (error) {
+      _lastError = 'open_adhan_sound_settings:$error';
+      return false;
+    }
+  }
+
+  Future<bool> openAdhanDndSettings() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _prayerFocusChannel.invokeMethod<bool>(
+            'openAdhanDndSettings',
+          ) ??
+          false;
+    } catch (error) {
+      _lastError = 'open_adhan_dnd_settings:$error';
+      return false;
+    }
+  }
+
   static const int fatherReminderNotificationId = 972001;
   static const int _fatherReminderSlots = 15;
   static const String fatherReminderChannelId = 'rafeeqak.father-reminder.v2';
