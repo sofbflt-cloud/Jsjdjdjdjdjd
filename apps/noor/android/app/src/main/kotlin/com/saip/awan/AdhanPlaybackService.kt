@@ -184,6 +184,9 @@ class AdhanPlaybackService : Service() {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
             val manager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            // USAGE_ALARM isolates this path from media/ringtone volume. Android
+            // still owns alarm volume and DND policy: an app cannot force audio
+            // through a muted alarm stream or a strict Do Not Disturb rule.
             val alarmVolume = manager.getStreamVolume(AudioManager.STREAM_ALARM)
             if (alarmVolume <= 0) {
                 Log.e(TAG, "Alarm stream volume is zero; ask the user to raise alarm volume.")
