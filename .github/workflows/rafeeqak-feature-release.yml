@@ -377,10 +377,12 @@ jobs:
           test "$actual" = "$PREVIOUS_SHA256"
           APKSIGNER="$(find "${ANDROID_SDK_ROOT:-${ANDROID_HOME}}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
-          old_cert="$("$APKSIGNER" verify --print-certs "$PREVIOUS_APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { print $2; exit }')"
-          new_cert="$("$APKSIGNER" verify --print-certs release/RAFIQAK-Android-x86_64.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { print $2; exit }')"
-          test -n "$old_cert"
-          test "$old_cert" = "$new_cert"
+          old_cert="$("$APKSIGNER" verify --verbose --print-certs "$PREVIOUS_APK" 2>&1 | awk 'tolower($0) ~ /certificate sha-256 digest:/ { sub(/^.*: /, ""); gsub(/[^[:xdigit:]]/, ""); print tolower($0); exit }')"
+          new_cert="$("$APKSIGNER" verify --verbose --print-certs release/RAFIQAK-Android-x86_64.apk 2>&1 | awk 'tolower($0) ~ /certificate sha-256 digest:/ { sub(/^.*: /, ""); gsub(/[^[:xdigit:]]/, ""); print tolower($0); exit }')"
+          EXPECTED_PUBLIC_CERT="50cb735e3accb79ffdefdb7908b8274d7f94ec9a56cd3d24bf5a08444df4ae54"
+          printf 'Previous signer: %s\nCandidate signer: %s\n' "$old_cert" "$new_cert" | tee emulator-smoke/signing-continuity.txt
+          test "$old_cert" = "$EXPECTED_PUBLIC_CERT"
+          test "$new_cert" = "$EXPECTED_PUBLIC_CERT"
           printf 'Previous public APK SHA-256: %s\nSigning certificate continuity: PASS\n' "$actual" | tee emulator-smoke/previous-apk-verification.txt
 
       - name: Enable and verify Linux KVM access
