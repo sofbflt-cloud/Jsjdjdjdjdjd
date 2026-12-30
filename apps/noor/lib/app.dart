@@ -7,8 +7,8 @@ import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/core/services/background_sync_service.dart';
 import 'package:awan/core/theme/app_settings_provider.dart';
 import 'package:awan/core/theme/app_theme.dart';
+import 'package:awan/features/onboarding/presentation/first_run_onboarding.dart';
 import 'package:awan/features/prayer_engine/presentation/widgets/pre_prayer_banner.dart';
-import 'package:awan/features/shell/presentation/app_shell.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
 /// The root widget (Task 5 of Step 2).
@@ -48,7 +48,7 @@ class AwanApp extends ConsumerWidget {
         ],
         builder: (BuildContext context, Widget? child) =>
             _AppFrame(ui: ui, child: child ?? const SizedBox.shrink()),
-        home: const AppShell(),
+        home: const FirstRunGate(),
       ),
     );
   }
