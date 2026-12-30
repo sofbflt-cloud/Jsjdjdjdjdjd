@@ -14,53 +14,96 @@ def patch_reader(root: Path) -> None:
 
     source = reader.read_text(encoding="utf-8")
     updated = source
-    image_start = updated.find("Image.asset(")
-    if image_start < 0:
-        raise SystemExit("Could not locate the Warsh page Image.asset widget.")
-    image_end = updated.find("errorBuilder:", image_start)
-    if image_end < 0:
-        image_end = min(len(updated), image_start + 3000)
-    image_block = updated[image_start:image_end]
-    fit_match = re.search(r"(?m)^([ ]*)fit: *BoxFit[.](?:contain|cover),", image_block)
-    if fit_match is None:
-        raise SystemExit("Could not locate the Warsh page image fit setting.")
 
-    image_lines = image_block.splitlines()
-    fit_line = next((i for i, line in enumerate(image_lines) if line.lstrip().startswith("fit:")), None)
-    if fit_line is None:
-        raise SystemExit("Could not identify the Warsh image fit line.")
-    indent = image_lines[fit_line][:len(image_lines[fit_line]) - len(image_lines[fit_line].lstrip())]
-    image_lines[fit_line] = indent + "fit: BoxFit.cover,"
+    # Replace the whole image subtree. Do not use BoxFit.cover or a scale
+    # transform: either can crop the printed Qur'an at the edges on tall phones.
+    # The page is trimmed safely in prepare_warsh_mushaf_images.py before it is
+    # bundled, then contained at its original aspect ratio here.
+    image_start = updated.find("                      final Widget image = ")
+    image_end = updated.find("                      if (!_nightMode) {", image_start)
+    if image_start < 0 or image_end < 0 or image_end <= image_start:
+        raise SystemExit("Could not safely locate the Warsh page image subtree.")
 
-    alignment_line = next((i for i, line in enumerate(image_lines) if line.lstrip().startswith("alignment:")), None)
-    if alignment_line is None:
-        image_lines.insert(fit_line + 1, indent + "alignment: Alignment.center,")
-    else:
-        image_lines[alignment_line] = indent + "alignment: Alignment.center,"
+    image_widget = """                      final Widget image = ClipRect(
+                        child: Semantics(
+                          image: true,
+                          label: _pageDescription(page),
+                          child: SizedBox.expand(
+                            child: Image.asset(
+                              _assetForPage(page),
+                              fit: BoxFit.contain,
+                              alignment: Alignment.center,
+                              filterQuality: FilterQuality.high,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Text(
+                                    _isArabic
+                                        ? 'صور المصحف غير موجودة في هذه النسخة. أعد بناء التطبيق مع خطوة تجهيز صور ورش.'
+                                        : 'Mushaf images are missing from this build. Rebuild the app with the Warsh image preparation step.',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodyLarge,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+"""
+    updated = updated[:image_start] + image_widget + updated[image_end:]
 
-    quality_line = next((i for i, line in enumerate(image_lines) if line.lstrip().startswith("filterQuality:")), None)
-    if quality_line is None:
-        alignment_line = next(i for i, line in enumerate(image_lines) if "alignment:" in line)
-        image_lines.insert(alignment_line + 1, indent + "filterQuality: FilterQuality.high,")
-    else:
-        image_lines[quality_line] = indent + "filterQuality: FilterQuality.high,"
+    # The page itself must not capture one-finger drag gestures. PageView alone
+    # owns horizontal swipes, so one swipe always advances exactly one page.
+    # Remove the old per-page InteractiveViewer controllers and reset-zoom UI.
+    updated, _ = re.subn(
+        r"(?m)^  final Map<int, TransformationController> _zoomControllers =\n      <int, TransformationController>\{\};\n",
+        "",
+        updated,
+    )
+    updated, _ = re.subn(
+        r"(?m)^  TransformationController _zoomControllerForPage\(int page\) =>\n      _zoomControllers\.putIfAbsent\(page, TransformationController\.new\);\n\n",
+        "",
+        updated,
+    )
+    updated, _ = re.subn(
+        r"(?m)^    for \(final TransformationController controller in _zoomControllers\.values\) \{\n      controller\.dispose\(\);\n    \}\n",
+        "",
+        updated,
+    )
+    updated, _ = re.subn(
+        r"(?m)^    _zoomControllerForPage\(safePage\)\.value = Matrix4\.identity\(\);\n",
+        "",
+        updated,
+    )
+    updated, zoom_button_count = re.subn(
+        r"(?m)^\s*TextButton\(\n\s*onPressed: \(\) =>\n\s*_zoomControllerForPage\(_currentPdfPage\)\.value =\n\s*Matrix4\.identity\(\),\n\s*child: Text\(_isArabic \? 'إعادة التكبير' : 'Reset zoom'\),\n\s*\),\n",
+        "",
+        updated,
+    )
+    if "_zoomControllers" in updated or "_zoomControllerForPage" in updated:
+        raise SystemExit("Obsolete draggable/zoomable page controller code remains.")
 
-    newline = chr(10)
-    image_block = newline.join(image_lines) + (newline if updated[image_start:image_end].endswith(newline) else "")
-    updated = updated[:image_start] + image_block + updated[image_end:]
+    # Keep the scanned paper edges square and clipped to the viewport, without
+    # a rounded card or a second gesture surface.
+    if "InteractiveViewer(" in updated or "Transform.scale(" in updated:
+        raise SystemExit("The Warsh page must not have a draggable or scaled wrapper.")
+    if "fit: BoxFit.contain," not in updated or "ClipRect(" not in image_widget:
+        raise SystemExit("Warsh page full-page display verification failed.")
 
-    margin_pattern = re.compile(r"(?m)^([ ]*)boundaryMargin: *(?:const )?EdgeInsets[.]all[(]24[)],$")
-    margin_match = margin_pattern.search(updated)
-    if margin_match is not None:
-        indent = margin_match.group(1)
-        replacement = indent + "boundaryMargin: EdgeInsets.zero," + newline + indent + "clipBehavior: Clip.hardEdge,"
-        updated = updated[:margin_match.start()] + replacement + updated[margin_match.end():]
+    # PageView must remain the sole gesture recognizer for normal page reading.
+    page_view = updated.find("PageView.builder(")
+    page_view_end = updated.find("itemBuilder:", page_view)
+    if page_view < 0 or page_view_end < 0:
+        raise SystemExit("Could not locate the Warsh PageView builder.")
+    page_view_header = updated[page_view:page_view_end]
+    if "physics:" not in page_view_header:
+        updated = updated[:page_view_end] + "physics: const PageScrollPhysics(),\n                    " + updated[page_view_end:]
 
-    if "fit: BoxFit.cover," not in updated or "alignment: Alignment.center," not in updated or "filterQuality: FilterQuality.high," not in updated:
-        raise SystemExit("Warsh Mushaf display verification failed after patching.")
     if updated != source:
         reader.write_text(updated, encoding="utf-8")
-    print("Warsh reader updated: full viewport, zero viewer margin, sharp scaling.")
+    print("Warsh reader verified: uncropped square page edges; page swipes owned by PageView; no drag/pan wrapper.")
 
 
 def patch_quran_home(root: Path) -> None:
