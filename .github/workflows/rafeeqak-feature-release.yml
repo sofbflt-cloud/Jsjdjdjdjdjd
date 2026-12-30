@@ -38,10 +38,6 @@ jobs:
   android:
     name: Analyze, test and build Android release
     runs-on: ubuntu-latest
-    # The emulator runner action's child process must inherit this at job scope.
-    # Without it, hosted runners without KVM fall back to unsupported -accel off.
-    env:
-      ANDROID_I_WANT_MY_TCG: "yes"
     timeout-minutes: 120
     steps:
       - name: Check out the exact feature branch commit
@@ -320,12 +316,60 @@ jobs:
           flutter test: PASSED
           APK and AAB release builds: PASSED
           APK signature, applicationId, target SDK and ABI verification: PASSED
-          Emulator verification: run immediately after packaging; result appended after the emulator gate.
+          Emulator verification: pending hardware-accelerated macOS Intel emulator gate.
           EOF
           sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
           cd ..
 
-      - name: Verify universal and x86_64 APKs on a configured Android emulator
+      - name: Upload Android release packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.3-build-candidate
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Flutter analysis log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.3-analysis-log
+          path: ${{ runner.temp }}/flutter-analyze.log
+          if-no-files-found: warn
+          retention-days: 30
+  android-emulator:
+    name: Verify Android APKs on Intel macOS hardware-accelerated emulator
+    needs: [android]
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - name: Check out the exact feature branch commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Download signed Android build candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: RAFIQAK-1.2.3-build-candidate
+          path: release
+
+      - name: Verify candidate package checksums
+        working-directory: release
+        run: shasum -a 256 -c SHA256SUMS.txt
+
+      - name: Prepare emulator evidence directory
+        run: |
+          mkdir -p emulator-smoke
+          {
+            echo "Runner: $(uname -a)"
+            echo "Runner architecture: $(uname -m)"
+            echo "Target: Android API 35 x86_64, Google APIs, Pixel 2 profile"
+            echo "VM acceleration: macOS Hypervisor.framework on Intel runner"
+          } | tee emulator-smoke/runner-config.txt
+
+      - name: Verify universal and x86_64 APKs on a hardware-accelerated Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -333,24 +377,24 @@ jobs:
           arch: x86_64
           profile: pixel_2
           cores: 2
-          ram-size: 4096M
+          ram-size: 3072M
           heap-size: 512M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: |
             set -euo pipefail
-            mkdir -p emulator-smoke
+            mkdir -p emulator-smoke/runtime
             {
-              echo "API level: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-              echo "ABI: $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
-              echo "Resolution: $(adb shell wm size | tail -n 1 | tr -d '\r')"
-              echo "Density: $(adb shell wm density | tail -n 1 | tr -d '\r')"
+              echo "API level: $(adb shell getprop ro.build.version.sdk | tr -d '\\r')"
+              echo "ABI: $(adb shell getprop ro.product.cpu.abi | tr -d '\\r')"
+              echo "Resolution: $(adb shell wm size | tail -n 1 | tr -d '\\r')"
+              echo "Density: $(adb shell wm density | tail -n 1 | tr -d '\\r')"
             } | tee emulator-smoke/device-config.txt
-            test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 35
-            test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = "x86_64"
+            test "$(adb shell getprop ro.build.version.sdk | tr -d '\\r')" -ge 35
+            test "$(adb shell getprop ro.product.cpu.abi | tr -d '\\r')" = "x86_64"
 
-            # The universal APK contains the phone ABIs and must install and launch on
-            # this x86_64 guest before the deeper runtime journey is run on the split APK.
+            # Validate the universal package first, then exercise the x86_64 split.
             adb install release/RAFIQAK-Android.apk
             adb shell am start -W -n com.saip.awan/.MainActivity
             for attempt in $(seq 1 30); do
@@ -363,19 +407,51 @@ jobs:
 
             python3 tools/android_emulator_smoke.py --current-apk release/RAFIQAK-Android-x86_64.apk --output emulator-smoke/runtime
 
-      - name: Record successful emulator verification in release manifest
+      - name: Record successful emulator verification and refresh checksums
         shell: bash
         run: |
           set -euo pipefail
           cat >> release/BUILD-INFO.txt <<'EOF'
-          Emulator verification: PASSED on Android API 35 x86_64 (configured Pixel 2 profile).
+          Emulator verification: PASSED on macOS Intel hardware-accelerated Android API 35 x86_64 (Pixel 2 profile).
           Universal APK: clean install and application launch PASSED.
           x86_64 APK: clean install, dashboard, offline Warsh navigation/bookmarks, text Quran, font increase/decrease, tafsir and offline relaunch PASSED.
           ARM64 and armeabi-v7a APKs: ABI/package/signature verification PASSED; runtime execution is not claimed on the x86_64 emulator.
           EOF
+          cat > emulator-smoke/EMULATOR-VERIFICATION.txt <<'EOF'
+          PASS: Android API 35 x86_64 emulator booted with macOS Intel hardware acceleration.
+          PASS: Universal APK installed and launched.
+          PASS: x86_64 APK smoke flow exercised dashboard, offline Quran/Warsh, text font increase/decrease, tafsir and offline relaunch.
+          ARM64 and armeabi-v7a APKs were build/signature/ABI verified, not run on this x86_64 guest.
+          EOF
           cd release
-          sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
-          sha256sum -c SHA256SUMS.txt
+          shasum -a 256 RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
+          shasum -a 256 -c SHA256SUMS.txt
+
+      - name: Upload verified Android release packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.3-release-packages
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload verified ARM64 installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.3-ARM64-installer
+          path: release/RAFIQAK-Android-arm64.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload verified universal APK installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.3-Universal-installer
+          path: release/RAFIQAK-Android.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload Android emulator evidence
         if: always()
@@ -386,45 +462,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Upload Android release packages
-        uses: actions/upload-artifact@v4
-        with:
-          name: RAFIQAK-1.2.3-release-packages
-          path: release/*
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload installable ARM64 APK separately
-        uses: actions/upload-artifact@v4
-        with:
-          name: RAFIQAK-1.2.3-ARM64-installer
-          path: release/RAFIQAK-Android-arm64.apk
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload universal APK for 32-bit and 64-bit Android phones
-        uses: actions/upload-artifact@v4
-        with:
-          name: RAFIQAK-1.2.3-Universal-installer
-          path: release/RAFIQAK-Android.apk
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload Flutter analysis log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: RAFIQAK-1.2.3-analysis-log
-          path: ${{ runner.temp }}/flutter-analyze.log
-          if-no-files-found: warn
-          retention-days: 30
   publish-release:
     name: Publish verified Android release
     # The source-assembly release workflow owns the official main-branch release.
     # This workflow publishes branch QA builds only.
     if: github.event_name == 'push' && github.ref != 'refs/heads/main'
-    needs: [android]
+    needs: [android, android-emulator]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -467,7 +510,7 @@ jobs:
             - Flutter static analysis and complete Flutter test suite.
             - Universal and ABI-specific release APK builds.
             - Signature verification against the existing public sideload certificate.
-            - Android API 35 x86_64 emulator installation and runtime verification of the universal and x86_64 APKs, including offline Quran and font controls.
+            - macOS Intel hardware-accelerated Android API 35 x86_64 emulator installation and runtime verification of the universal and x86_64 APKs, including offline Quran and font controls.
             - Build gate: Flutter static analysis, complete Flutter test suite, universal and ABI-specific APK builds, AAB build, and signing-certificate verification.
 
             See BUILD-INFO.txt and SHA256SUMS.txt for build and integrity details.
