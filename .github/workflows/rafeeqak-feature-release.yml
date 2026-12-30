@@ -1,4 +1,4 @@
-name: Rafeeqak 1.2.2 Android QA and release
+name: Rafeeqak 1.2.3 Android QA and release
 
 on:
   push:
@@ -317,7 +317,7 @@ jobs:
       - name: Upload Android release packages
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-release-packages
+          name: RAFIQAK-1.2.3-release-packages
           path: release/*
           if-no-files-found: error
           retention-days: 7
@@ -325,7 +325,7 @@ jobs:
       - name: Upload installable ARM64 APK separately
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-ARM64-installer
+          name: RAFIQAK-1.2.3-ARM64-installer
           path: release/RAFIQAK-Android-arm64.apk
           compression-level: 0
           if-no-files-found: error
@@ -333,7 +333,7 @@ jobs:
       - name: Upload universal APK for 32-bit and 64-bit Android phones
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-Universal-installer
+          name: RAFIQAK-1.2.3-Universal-installer
           path: release/RAFIQAK-Android.apk
           compression-level: 0
           if-no-files-found: error
@@ -343,7 +343,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-analysis-log
+          name: RAFIQAK-1.2.3-analysis-log
           path: ${{ runner.temp }}/flutter-analyze.log
           if-no-files-found: warn
           retention-days: 30
@@ -374,7 +374,7 @@ jobs:
         if: steps.publish_guard.outputs.publish == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-release-packages
+          name: RAFIQAK-1.2.3-release-packages
           path: release
 
       - name: Record verification scope and refresh SHA-256 manifest
@@ -394,10 +394,10 @@ jobs:
         if: steps.publish_guard.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: rafeeqak-v1.2.2-ci.${{ github.run_number }}
-          name: رفيقك Android 1.2.2
+          tag_name: rafeeqak-v1.2.3-ci.${{ github.run_number }}
+          name: رفيقك Android 1.2.3
           body: |
-            Rafeeqak 1.2.2 Android release.
+            Rafeeqak 1.2.3 Android release.
 
             Validation performed by CI:
             - Flutter static analysis and complete Flutter test suite.

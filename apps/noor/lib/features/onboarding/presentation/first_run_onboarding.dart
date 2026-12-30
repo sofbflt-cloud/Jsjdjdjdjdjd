@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'package:awan/core/providers/core_providers.dart';
+import 'package:awan/features/adhkar/data/adhkar_reminders.dart';
 import 'package:awan/features/shell/presentation/app_shell.dart';
 
 /// A versioned completion key lets existing installs see this improved
@@ -281,6 +282,7 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
     try {
       final notifications = ref.read(notificationServiceProvider);
       await notifications.enableCommunityReminders();
+      await AdhkarReminders().enableDefaultsForFirstRun();
       await ref.read(settingsControllerProvider.notifier).mutate(
             (current) => current.copyWith(
               notificationsEnabled: true,
@@ -581,7 +583,8 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
         const SizedBox(height: 8),
         const Text(
           'هذه الخطوة أساسية قبل الدخول إلى التطبيق. فعّل الإشعارات والموقع وأذونات المنبّه، '
-          'وتأكد من وجود صوت للمنبّه والسماح به أثناء عدم الإزعاج.',
+          'وتأكد من وجود صوت للمنبّه والسماح به أثناء عدم الإزعاج. '
+          'سيُفعّل رفيقك تذكيرين يوميين بأذكار الصباح والمساء عند 06:00 و18:00.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: Color(0xFF59645F),

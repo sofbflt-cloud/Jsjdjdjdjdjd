@@ -47,7 +47,12 @@ class _AppShellState extends ConsumerState<AppShell>
   final PrayerConfirmationStore _confirmationStore = const PrayerConfirmationStore();
   Timer? _focusPollTimer;
   bool _focusVisible = false;
+  bool _focusOpening = false;
+  bool _focusCheckInProgress = false;
+  bool _scheduleMaintenanceInProgress = false;
   bool _startupReady = false;
+  static const String _adhanScheduleSettingsKey =
+      'rafeeqak.adhan_schedule_signature.v1';
   String? _deferredPrayerPayload;
 
   @override
@@ -61,20 +66,27 @@ class _AppShellState extends ConsumerState<AppShell>
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(nextPrayerProvider.notifier).setActive(true);
+      _startFocusPolling();
       unawaited(_startup());
-      _focusPollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-        unawaited(_maybeShowLatestPrayer());
-      });
     });
   }
 
+  void _startFocusPolling() {
+    if (_focusPollTimer != null) return;
+    _focusPollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      unawaited(_maybeShowLatestPrayer());
+    });
+  }
+
+  void _stopFocusPolling() {
+    _focusPollTimer?.cancel();
+    _focusPollTimer = null;
+  }
 
   Future<void> _startup() async {
-    try {
-      await ref.read(notificationServiceProvider).topUpCommunityReminders();
-    } catch (_) {}
     await _topUpAdhanSchedule();
     await _armSilenceWindows();
+    if (!mounted) return;
     _startupReady = true;
     final String? deferredPayload = _deferredPrayerPayload;
     _deferredPrayerPayload = null;
@@ -100,7 +112,11 @@ class _AppShellState extends ConsumerState<AppShell>
       _deferredPrayerPayload = payload;
       return;
     }
-    if (_focusVisible || !ref.read(settingsProvider).prayerFocusEnabled) return;
+    if (_focusVisible ||
+        _focusOpening ||
+        !ref.read(settingsProvider).prayerFocusEnabled) {
+      return;
+    }
     final String prefix = payload.startsWith('prayer-followup:')
         ? 'prayer-followup:'
         : 'prayer:';
@@ -130,36 +146,43 @@ class _AppShellState extends ConsumerState<AppShell>
   }
 
   Future<void> _maybeShowLatestPrayer() async {
-    if (!mounted || _focusVisible || !_startupReady) return;
-    final AppSettings settings = ref.read(settingsProvider);
-    if (!settings.prayerFocusEnabled) return;
-    final day = ref.read(dayPrayerTimesProvider(ref.read(todayProvider))).valueOrNull;
-    if (day == null) return;
-    final DateTime now = DateTime.now();
-    final int shift = resolveDstMinutes(settings.dstMode);
-    ({PrayerName prayer, DateTime at})? candidate;
-
-    for (final PrayerName prayer in PrayerName.obligatory) {
-      final DateTime at = day.timeOf(prayer).add(Duration(minutes: shift));
-      if (at.isAfter(now) || now.difference(at) > const Duration(hours: 3)) {
-        continue;
+    if (!mounted || _focusVisible || _focusOpening ||
+        !_startupReady || _focusCheckInProgress) return;
+    _focusCheckInProgress = true;
+    try {
+      final AppSettings settings = ref.read(settingsProvider);
+      if (!settings.prayerFocusEnabled) return;
+      final day = ref.read(dayPrayerTimesProvider(ref.read(todayProvider))).valueOrNull;
+      if (day == null) return;
+      final DateTime now = DateTime.now();
+      final int shift = resolveDstMinutes(settings.dstMode);
+      ({PrayerName prayer, DateTime at})? candidate;
+      for (final PrayerName prayer in PrayerName.obligatory) {
+        final DateTime at = day.timeOf(prayer).add(Duration(minutes: shift));
+        if (at.isAfter(now) || now.difference(at) > const Duration(hours: 3)) continue;
+        if (await _confirmationStore.isConfirmed(prayer.key, at)) continue;
+        if (candidate == null || at.isAfter(candidate.at)) {
+          candidate = (prayer: prayer, at: at);
+        }
       }
-      if (await _confirmationStore.isConfirmed(prayer.key, at)) continue;
-      if (candidate == null || at.isAfter(candidate.at)) {
-        candidate = (prayer: prayer, at: at);
-      }
+      if (candidate != null) await _showPrayerFocus(candidate.prayer, candidate.at);
+    } catch (error, stackTrace) {
+      debugPrint('Prayer focus polling failed safely: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      _focusCheckInProgress = false;
     }
-    if (candidate != null) await _showPrayerFocus(candidate.prayer, candidate.at);
   }
 
   Future<void> _showPrayerFocus(PrayerName prayer, DateTime at) async {
-    if (!mounted || _focusVisible || !ref.read(settingsProvider).prayerFocusEnabled) {
-      return;
-    }
-    if (await _confirmationStore.isConfirmed(prayer.key, at)) return;
-    _focusVisible = true;
-    final int delay = ref.read(settingsProvider).prayerFocusDelayMinutes;
+    if (!mounted || _focusVisible || _focusOpening ||
+        !ref.read(settingsProvider).prayerFocusEnabled) return;
+    _focusOpening = true;
     try {
+      if (await _confirmationStore.isConfirmed(prayer.key, at)) return;
+      if (!mounted) return;
+      _focusVisible = true;
+      final int delay = ref.read(settingsProvider).prayerFocusDelayMinutes;
       await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute<void>(
           fullscreenDialog: true,
@@ -170,16 +193,23 @@ class _AppShellState extends ConsumerState<AppShell>
             onConfirm: (String status) async {
               await _confirmationStore.confirm(prayer.key, at, status);
               try {
-                await _prayerFocusChannel.invokeMethod<void>('complete', <String, Object?>{
-                  'payload': 'prayer:' + prayer.key + ':' + at.toIso8601String(),
-                });
+                await _prayerFocusChannel.invokeMethod<void>(
+                  'complete',
+                  <String, Object?>{
+                    'payload': 'prayer:' + prayer.key + ':' + at.toIso8601String(),
+                  },
+                );
               } catch (_) {}
             },
           ),
         ),
       );
+    } catch (error, stackTrace) {
+      debugPrint('Could not open prayer focus screen: $error');
+      debugPrintStack(stackTrace: stackTrace);
     } finally {
       _focusVisible = false;
+      _focusOpening = false;
     }
   }
 
@@ -208,52 +238,56 @@ class _AppShellState extends ConsumerState<AppShell>
   /// when the runway drops below a week. That keeps the app self-healing without
   /// making launch cost anything measurable.
   Future<void> _topUpAdhanSchedule() async {
+    if (!mounted || _scheduleMaintenanceInProgress) return;
+    _scheduleMaintenanceInProgress = true;
     try {
       final AppSettings settings = ref.read(settingsProvider);
-
-      // Two things must happen on **every** launch, whether or not the month is
-      // already armed:
-      //
-      // * the channels — Android freezes a channel's sound at creation, so a
-      //   build that changes the adhan tone or the lock-screen card only takes
-      //   effect once the new channel id is actually created;
-      // * the all-day lock-screen card — otherwise it stays pointing at a prayer
-      //   that has already passed.
-      //
-      // Both are one binder call each. They used to sit behind the runway check
-      // below, which meant a phone that had been scheduled once never created the
-      // new channels at all: the fix would have been invisible on exactly the
-      // device it was written for.
       final PrayerRepository repository = ref.read(prayerRepositoryProvider);
+      final notificationService = ref.read(notificationServiceProvider);
+      final prefs = ref.read(sharedPreferencesProvider);
       await repository.ensureNotificationChannels();
       await repository.refreshLockScreenCard();
-      final notificationService = ref.read(notificationServiceProvider);
+
+      final String scheduleSignature = settings.encode();
+      final bool settingsChanged =
+          prefs.getString(_adhanScheduleSettingsKey) != scheduleSignature;
+
+      if (!settings.isAdhanEnabled) {
+        if (settingsChanged) {
+          await repository.cancelNotifications();
+          await prefs.setString(_adhanScheduleSettingsKey, scheduleSignature);
+        }
+      } else {
+        final int pending = await notificationService.pendingCount();
+        final int enabledPrayerCount = PrayerName.obligatory
+            .where((PrayerName prayer) => settings.isPrayerEnabled(prayer.key))
+            .length;
+        final int sevenDayRunway = enabledPrayerCount * 7;
+        if (settingsChanged || pending < sevenDayRunway) {
+          await repository.scheduleNotifications(
+            days: AppConstants.notificationDaysAhead,
+          );
+          await prefs.setString(_adhanScheduleSettingsKey, scheduleSignature);
+          if (mounted) ref.invalidate(pendingAdhanCountProvider);
+        }
+      }
+
       if (settings.salawatReminderEnabled) {
         await notificationService.ensureCommunityRemindersEnabled();
       } else {
         await notificationService.cancelCommunityReminders();
       }
-
-      if (!settings.isAdhanEnabled) return;
-
-      // Rebuild the OS-owned plan on every launch. Pending alarms may still be
-      // numerous while referring to an old city or an old clock/timezone.
-      await repository.scheduleNotifications(
-        days: AppConstants.notificationDaysAhead,
-      );
-
-      // The settings screen may already have read the (then empty) count: refresh
-      // it so the number it shows is the number that was just armed.
-      if (mounted) ref.invalidate(pendingAdhanCountProvider);
-    } catch (_) {
-      // A scheduling failure must never break the dashboard; the settings screen
-      // surfaces the count and offers a manual re-arm.
+    } catch (error, stackTrace) {
+      debugPrint('Background notification maintenance failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      _scheduleMaintenanceInProgress = false;
     }
   }
 
   @override
   void dispose() {
-    _focusPollTimer?.cancel();
+    _stopFocusPolling();
     _prayerFocusChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -264,6 +298,7 @@ class _AppShellState extends ConsumerState<AppShell>
     final bool active = state == AppLifecycleState.resumed;
     ref.read(nextPrayerProvider.notifier).setActive(active);
     if (active) {
+      _startFocusPolling();
       // A user may have changed notification / exact-alarm access in system
       // settings while the app was in the background. Rebuild the OS schedule
       // immediately on return so a restored permission takes effect.
@@ -276,6 +311,8 @@ class _AppShellState extends ConsumerState<AppShell>
       );
       unawaited(_consumePendingPrayerPayload());
       unawaited(_maybeShowLatestPrayer());
+    } else {
+      _stopFocusPolling();
     }
   }
 
