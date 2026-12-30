@@ -684,6 +684,10 @@ class QuranAudioDownloadManager extends ChangeNotifier {
       for (int sourceIndex = 0; sourceIndex < urls.length; sourceIndex++) {
         try {
           await _transfer(task, urls[sourceIndex], partial);
+          if (!identical(_tasks[task.storageKey], task)) {
+            await _clearPartial(task.storageKey);
+            return;
+          }
           final int length = await partial.length();
           if (length <= 0) throw StateError('EMPTY_AUDIO_RESPONSE');
           if (task.audioItem?.expectedBytes != null &&
@@ -700,6 +704,10 @@ class QuranAudioDownloadManager extends ChangeNotifier {
           if (await completed.exists()) await completed.delete();
           // Partial and final files are on the same volume; rename is atomic.
           final File saved = await partial.rename(completed.path);
+          if (!identical(_tasks[task.storageKey], task)) {
+            if (await saved.exists()) await saved.delete();
+            return;
+          }
           final File metadata = _metadataFile(task.storageKey);
           if (await metadata.exists()) await metadata.delete();
 
@@ -726,6 +734,9 @@ class QuranAudioDownloadManager extends ChangeNotifier {
           notifyListeners();
           return;
         } catch (error) {
+          if (!identical(_tasks[task.storageKey], task)) {
+            return;
+          }
           lastFailure = error;
           if (_paused || (error is DioException && CancelToken.isCancel(error))) {
             task.status = QuranDownloadStatus.paused;
