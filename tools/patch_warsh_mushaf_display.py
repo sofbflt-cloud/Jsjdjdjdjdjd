@@ -88,8 +88,8 @@ def patch_reader(root: Path) -> None:
     # Blend the trimmed scan perimeter into the app surface (also in dark mode)
     # instead of placing a white page card on top of the reader.
     updated, _ = re.subn(
-        r"(?m)^([ ]*)final Color background = _nightMode\\s*\\?\\s*const Color\\(0xFF101010\\)\\s*:\\s*(?:Colors\\.white|theme\\.scaffoldBackgroundColor);",
-        r"\\1final Color background = _nightMode ? const Color(0xFF101010) : theme.scaffoldBackgroundColor;",
+        r"(?m)^([ ]*)final Color background = _nightMode\s*\?\s*const Color\(0xFF101010\)\s*:\s*(?:Colors\.white|theme\.scaffoldBackgroundColor);",
+        r"\1final Color background = _nightMode ? const Color(0xFF101010) : theme.scaffoldBackgroundColor;",
         updated,
     )
 
@@ -97,6 +97,8 @@ def patch_reader(root: Path) -> None:
     # a rounded card or a second gesture surface.
     if "InteractiveViewer(" in updated or "Transform.scale(" in updated:
         raise SystemExit("The Warsh page must not have a draggable or scaled wrapper.")
+    if "_nightMode ? const Color(0xFF101010) : theme.scaffoldBackgroundColor" not in updated:
+        raise SystemExit("Warsh reader background is not blended with the app theme.")
     if "fit: BoxFit.contain," not in updated or "ClipRect(" not in image_widget:
         raise SystemExit("Warsh page full-page display verification failed.")
 
