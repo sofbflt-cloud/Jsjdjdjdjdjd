@@ -474,10 +474,13 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                         child: Semantics(
                           image: true,
                           label: _pageDescription(page),
-                          child: SizedBox.expand(
-                            child: Image.asset(
+                          child: ClipRect(
+                            child: Transform.scale(
+                              scale: 1.06,
+                              child: SizedBox.expand(
+                                child: Image.asset(
                               _assetForPage(page),
-                              fit: BoxFit.cover,
+                              fit: BoxFit.contain,
                               alignment: Alignment.center,
                               filterQuality: FilterQuality.high,
                               errorBuilder: (context, error, stackTrace) =>
@@ -492,8 +495,9 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                                   style: theme.textTheme.bodyLarge,
                                 ),
                               ),
+                                ),
+                              ),
                             ),
-                          ),
                           ),
                         ),
                       );
