@@ -93,15 +93,10 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
   /// (PDF pages 574–575). These values are the edition's own 1–559 numbering.
 
   late final PageController _pageController;
-  final Map<int, TransformationController> _zoomControllers =
-      <int, TransformationController>{};
   int _currentPdfPage = 4;
   bool _nightMode = false;
   bool _ready = false;
   Set<int> _bookmarks = <int>{};
-
-  TransformationController _zoomControllerForPage(int page) =>
-      _zoomControllers.putIfAbsent(page, TransformationController.new);
 
   bool get _isArabic =>
       Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';
@@ -117,9 +112,6 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
   @override
   void dispose() {
     _pageController.dispose();
-    for (final TransformationController controller in _zoomControllers.values) {
-      controller.dispose();
-    }
     super.dispose();
   }
 
@@ -189,7 +181,6 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
   Future<void> _saveCurrentPage(int page) async {
     final int safePage = page.clamp(1, _pageCount).toInt();
     setState(() => _currentPdfPage = safePage);
-    _zoomControllerForPage(safePage).value = Matrix4.identity();
     final SharedPreferences preferences =
         await SharedPreferences.getInstance();
     await preferences.setInt(_lastPageKey, safePage);
@@ -462,44 +453,35 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                     controller: _pageController,
                     reverse: !_isArabic,
                     itemCount: _pageCount,
+                    physics: const PageScrollPhysics(),
                     onPageChanged: (int index) =>
                         _saveCurrentPage(index + 1),
                     itemBuilder: (BuildContext context, int index) {
                       final int page = index + 1;
-                      final Widget image = InteractiveViewer(
-                        transformationController: _zoomControllerForPage(page),
-                        minScale: 1,
-                        maxScale: 4.5,
-                        boundaryMargin: const EdgeInsets.all(24),
+                      final Widget image = ClipRect(
                         child: Semantics(
                           image: true,
                           label: _pageDescription(page),
-                          child: ClipRect(
-                            child: Transform.scale(
-                              scale: 1.06,
-                              child: SizedBox.expand(
-                                child: Image.asset(
+                          child: SizedBox.expand(
+                            child: Image.asset(
                               _assetForPage(page),
                               fit: BoxFit.contain,
                               alignment: Alignment.center,
                               filterQuality: FilterQuality.high,
                               errorBuilder: (context, error, stackTrace) =>
-                                Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Text(
-                                  _isArabic
-                                      ? 'صور المصحف غير موجودة في هذه النسخة. أعد بناء التطبيق مع خطوة تجهيز صور ورش.'
-                                      : 'Mushaf images are missing from this build. Rebuild the app with the Warsh image preparation step.',
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodyLarge,
-                                ),
-                              ),
+                                  Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Text(
+                                    _isArabic
+                                        ? 'صور المصحف غير موجودة في هذه النسخة. أعد بناء التطبيق مع خطوة تجهيز صور ورش.'
+                                        : 'Mushaf images are missing from this build. Rebuild the app with the Warsh image preparation step.',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodyLarge,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
                           ),
                         ),
                       );
@@ -588,13 +570,7 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                                     : theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            const Spacer(),
-                            TextButton(
-                              onPressed: () =>
-                                  _zoomControllerForPage(_currentPdfPage).value =
-                                      Matrix4.identity(),
-                              child: Text(_isArabic ? 'إعادة التكبير' : 'Reset zoom'),
-                            ),
+
                           ],
                         ),
                       ],
