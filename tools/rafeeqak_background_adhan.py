@@ -94,6 +94,8 @@ FILES = {
             "class AdhanPlaybackService",
             "FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK",
             "AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK",
+            "isPhoneCallActive()",
+            "Permanent audio-focus loss outside a call; keeping adhan audible.",
             "START_REDELIVER_INTENT",
             "STREAM_ALARM",
             "player.setDataSource(this, soundUri)",
