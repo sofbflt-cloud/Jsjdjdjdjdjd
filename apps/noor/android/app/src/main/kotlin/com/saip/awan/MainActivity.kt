@@ -277,7 +277,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "openAdhanDndSettings" -> {
                         try {
-                            startActivity(Intent(Settings.ACTION_ZEN_MODE_SETTINGS))
+                            startActivity(Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS))
                             result.success(true)
                         } catch (_: Exception) {
                             try {
