@@ -22,6 +22,9 @@ FILES = {
             "requestExactAlarmsPermission()",
             "requestFullScreenIntentPermission()",
             "android_adhan_schedule_partial",
+            "readAndroidPermissionStatus()",
+            "_initializing",
+            "permissionStatus",
             "scheduledDate:",
             "notificationDetails:",
         ),
@@ -58,6 +61,8 @@ FILES = {
         "android/app/src/main/kotlin/com/saip/awan/MainActivity.kt",
         (
             "ADHAN_ALARMS_CHANNEL",
+            "NotificationManagerCompat",
+            "permissionStatus",
             "applyPrayerAlarmWindowFlags",
             "AdhanAlarm.schedule(this, items)",
         ),
