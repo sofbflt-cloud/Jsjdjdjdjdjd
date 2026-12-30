@@ -70,7 +70,6 @@ class _AppShellState extends ConsumerState<AppShell>
 
 
   Future<void> _startup() async {
-    await _requestFirstRunPermissions();
     try {
       await ref.read(notificationServiceProvider).topUpCommunityReminders();
     } catch (_) {}
@@ -86,53 +85,6 @@ class _AppShellState extends ConsumerState<AppShell>
     await _maybeShowLatestPrayer();
   }
 
-
-  Future<void> _requestFirstRunPermissions() async {
-    final AppSettings initialSettings = ref.read(settingsProvider);
-    final bool firstRun = !initialSettings.onboardingSeen;
-
-    // Refresh automatic location on first run, then only when access already
-    // exists. A declined location permission must not trigger a prompt loop.
-    if (initialSettings.locationMode == 'auto') {
-      try {
-        final service = ref.read(locationServiceProvider);
-        final bool canRefresh = firstRun ||
-            (await service.hasPermission() && await service.isServiceEnabled());
-        if (canRefresh) {
-          await ref.read(locationActionProvider.notifier).detect();
-        }
-      } catch (_) {}
-    }
-    if (!firstRun) return;
-
-    // Notifications are the only essential first-run prompt. Overlay, full
-    // screen, DND and battery access are requested later by their own features.
-    bool notificationsGranted = false;
-    try {
-      notificationsGranted =
-          await ref.read(notificationServiceProvider).requestPermissions();
-    } catch (_) {}
-
-    if (notificationsGranted) {
-      try {
-        await ref.read(notificationServiceProvider).enableCommunityReminders();
-      } catch (_) {}
-    } else {
-      // Keep the settings switch truthful; the user can enable it later.
-      try {
-        await ref.read(settingsControllerProvider.notifier).mutate(
-          (AppSettings current) =>
-              current.copyWith(salawatReminderEnabled: false),
-        );
-      } catch (_) {}
-    }
-
-    try {
-      await ref.read(settingsControllerProvider.notifier).mutate(
-        (AppSettings current) => current.copyWith(onboardingSeen: true),
-      );
-    } catch (_) {}
-  }
 
   Future<void> _consumePendingPrayerPayload() async {
     try {
@@ -312,6 +264,10 @@ class _AppShellState extends ConsumerState<AppShell>
     final bool active = state == AppLifecycleState.resumed;
     ref.read(nextPrayerProvider.notifier).setActive(active);
     if (active) {
+      // A user may have changed notification / exact-alarm access in system
+      // settings while the app was in the background. Rebuild the OS schedule
+      // immediately on return so a restored permission takes effect.
+      unawaited(_topUpAdhanSchedule());
       // Times may have elapsed while the app slept.
       ref.read(nextPrayerProvider.notifier).refresh();
       // ...and so has the prayer the lock-screen card is counting down to.
