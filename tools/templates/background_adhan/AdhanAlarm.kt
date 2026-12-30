@@ -77,6 +77,7 @@ object AdhanAlarm {
                 .put("body", raw["body"] as? String ?: "")
                 .put("countdown", (raw["countdown"] as? Number)?.toLong() ?: 0L)
                 .put("localOffset", TimeZone.getDefault().getOffset(at))
+                .put("timeZoneId", raw["timeZoneId"] as? String ?: "")
                 .put("channel", raw["channel"] as? String ?: AdhanNotification.FALLBACK_CHANNEL)
                 .put("payload", raw["payload"] as? String ?: "")
             try {
