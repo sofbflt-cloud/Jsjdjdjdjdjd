@@ -84,7 +84,7 @@ class ReligiousAudioCatalog {
             audioUrl: audioUrl,
             sourceUrl: feedUrl,
             publishedAt: publishedAt,
-            categories: _classify(title + ' ' + description),
+            categories: _classify(publisher + ' ' + title + ' ' + description),
           ));
         }
       } catch (_) {
@@ -97,6 +97,9 @@ class ReligiousAudioCatalog {
       unique.putIfAbsent(track.audioUrl, () => track);
     }
     final List<ReligiousAudioTrack> result = unique.values.toList();
+    if (result.isEmpty) {
+      throw const SocketException('No religious audio feed returned playable episodes.');
+    }
     result.sort((ReligiousAudioTrack a, ReligiousAudioTrack b) {
       return (b.publishedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
           .compareTo(a.publishedAt ?? DateTime.fromMillisecondsSinceEpoch(0));
