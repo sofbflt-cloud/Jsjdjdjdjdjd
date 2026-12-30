@@ -37,6 +37,7 @@ FILES = {
         "lib/features/adhkar/data/adhkar_reminders.dart",
         (
             "Future<void> rearmDefaults()",
+            "enableDefaultsForFirstRun()",
             "matchDateTimeComponents: DateTimeComponents.time",
             "scheduledDate:",
             "notificationDetails:",

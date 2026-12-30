@@ -111,6 +111,22 @@ settings: const InitializationSettings(android: android, iOS: darwin)
         eveningBody: 'حان وقت أذكار المساء — أربعة وعشرون ذكرًا.',
       );
 
+  /// Enables both reminders on a fresh installation. Preserves explicit
+  /// opt-out and any previously chosen reminder times.
+  Future<void> enableDefaultsForFirstRun() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final bool? configured = prefs.getBool(_keyEnabled);
+    if (configured == false) return;
+    if (configured == null) await prefs.setBool(_keyEnabled, true);
+    if (prefs.getInt(_keyMorning) == null) {
+      await prefs.setInt(_keyMorning, defaultMorningMinutes);
+    }
+    if (prefs.getInt(_keyEvening) == null) {
+      await prefs.setInt(_keyEvening, defaultEveningMinutes);
+    }
+    await rearmDefaults();
+  }
+
   /// Called after the prayer scheduler's `cancelAll()` so the nudges are not
   /// silently lost every time the month is replanned.
   Future<void> rearm({
