@@ -65,6 +65,7 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
   int _religiousIndex = -1;
   int _lastResumeBucket = -1;
   static const String _resumePrefix = 'religious_audio_resume_v1_';
+  static const String _listenedPrefix = 'religious_audio_listened_v1_';
 
   MediaItem? _latestMediaItem;
   PlaybackState _latestPlaybackState = PlaybackState();
@@ -143,6 +144,7 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
 
   Future<void> playSurah(int surahNumber) async {
     await _saveReligiousResume();
+    await _recordReciterListen();
     if (surahNumber < 1 || surahNumber > _surahs.length) {
       throw RangeError.range(surahNumber, 1, _surahs.length, 'surahNumber');
     }
@@ -151,6 +153,18 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
 
   /// Reloads the selected surah in the new voice, preserving position and
   /// whether playback was active or paused.
+  Future<void> _recordReciterListen() async {
+    try {
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final String key = 'quran_reciter_listen_count_' + _reciter.id;
+      final int current = preferences.getInt(key) ?? 0;
+      await preferences.setInt(key, current + 1);
+    } catch (error) {
+      debugPrint('Could not save reciter listen count: ' + error.toString());
+    }
+  }
+
   Future<void> selectReciter(QuranReciter next) async {
     await _saveReligiousResume();
     if (_reciter.id == next.id) return;
@@ -259,6 +273,7 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
 
   Future<void> _playNextAfterCompletion() async {
     if (_activeReligiousTrack != null) {
+      await _markReligiousTrackListened();
       // A finished episode must restart from zero when selected again.
       await _player.seek(Duration.zero);
       await _saveReligiousResume(position: Duration.zero);
@@ -292,6 +307,25 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
     _religiousIndex = index < 0 ? 0 : index;
     updateQueue(_religiousQueue.map(_mediaItemForReligiousTrack).toList());
     await _loadReligiousTrack(_religiousIndex, autoPlay: true);
+  }
+
+  AudioDownloadItem _downloadItemForReligiousTrack(
+    ReligiousAudioTrack track,
+  ) {
+    return AudioDownloadItem(
+      domain: track.primaryCategory,
+      collectionId: track.collectionId,
+      itemId: track.id,
+      title: track.title,
+      creator: track.creator,
+      streamUrls: <String>[track.audioUrl],
+      category: track.primaryCategory,
+      durationMs: track.duration?.inMilliseconds,
+      sortOrder: track.episodeNumber ??
+          track.publishedAt?.millisecondsSinceEpoch ??
+          0,
+      publishedAt: track.publishedAt,
+    );
   }
 
   MediaItem _mediaItemForReligiousTrack(
@@ -341,8 +375,23 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
       // Continue with the selected track despite an earlier source error.
     }
     try {
-      final Duration? duration = await _player.setUrl(track.audioUrl);
+      final AudioDownloadItem downloadItem =
+          _downloadItemForReligiousTrack(track);
+      final QuranAudioDownloadManager downloads =
+          QuranAudioDownloadManager.instance;
+      final String? localPath =
+          await downloads.resolveAudioItem(downloadItem);
       if (token != _loadToken) return;
+      final Duration? duration = localPath == null
+          ? await _player.setUrl(track.audioUrl)
+          : await _player.setFilePath(localPath);
+      if (token != _loadToken) return;
+      if (localPath == null) {
+        unawaited(downloads.enqueueAudioItem(
+          downloadItem,
+          priorityHigh: false,
+        ));
+      }
       final SharedPreferences preferences = await SharedPreferences.getInstance();
       final int savedMilliseconds =
           preferences.getInt(_resumePrefix + track.id) ?? 0;
@@ -363,6 +412,18 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
       _lastError.value = 'تعذّر تحميل الحلقة الصوتية. تحقق من الإنترنت ثم أعد المحاولة.';
       _publishPlaybackState(processingState: AudioProcessingState.idle);
       debugPrint('Religious audio source failed: ' + error.toString());
+    }
+  }
+
+  Future<void> _markReligiousTrackListened() async {
+    final ReligiousAudioTrack? track = _activeReligiousTrack;
+    if (track == null) return;
+    try {
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      await preferences.setBool(_listenedPrefix + track.id, true);
+    } catch (error) {
+      debugPrint('Could not save listened state: ' + error.toString());
     }
   }
 
@@ -440,6 +501,7 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
   Future<void> skipToNext() async {
     if (_activeReligiousTrack != null) {
       if (_religiousIndex + 1 < _religiousQueue.length) {
+        await _saveReligiousResume();
         await _loadReligiousTrack(_religiousIndex + 1, autoPlay: true);
       }
       return;
@@ -455,6 +517,7 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
       if (_player.position > const Duration(seconds: 3)) {
         await _player.seek(Duration.zero);
       } else if (_religiousIndex > 0) {
+        await _saveReligiousResume();
         await _loadReligiousTrack(_religiousIndex - 1, autoPlay: true);
       }
       return;
@@ -471,6 +534,7 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
   Future<void> skipToQueueItem(int index) async {
     if (_activeReligiousTrack != null) {
       if (index >= 0 && index < _religiousQueue.length) {
+        await _saveReligiousResume();
         await _loadReligiousTrack(index, autoPlay: true);
       }
       return;

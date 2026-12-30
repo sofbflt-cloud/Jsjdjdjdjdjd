@@ -40,10 +40,11 @@ class _QuranDownloadsScreenState extends ConsumerState<QuranDownloadsScreen> {
     final QuranAudioDownloadManager manager =
         ref.watch(quranDownloadManagerProvider);
     final List<QuranDownloadTask> tasks = manager.tasks.values
-        .where((QuranDownloadTask task) => task.reciter.id == widget.reciter.id)
+        .where((QuranDownloadTask task) =>
+            task.domain == 'quran' && task.reciter?.id == widget.reciter.id)
         .toList(growable: true)
       ..sort((QuranDownloadTask a, QuranDownloadTask b) =>
-          a.surahId.compareTo(b.surahId));
+          (a.surahId ?? 0).compareTo(b.surahId ?? 0));
 
     return Scaffold(
       appBar: AppBar(
@@ -159,7 +160,7 @@ class _QuranDownloadsScreenState extends ConsumerState<QuranDownloadsScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 title: Text(
-                  (arabic ? 'السورة رقم ' : 'Surah ') + task.surahId.toString(),
+                  (arabic ? 'السورة رقم ' : 'Surah ') + (task.surahId ?? 0).toString(),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Column(

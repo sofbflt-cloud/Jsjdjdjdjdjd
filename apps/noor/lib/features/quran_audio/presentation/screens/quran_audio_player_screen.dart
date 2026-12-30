@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:awan/features/quran_audio/data/quran_audio_catalog.dart';
 import 'package:awan/features/quran_audio/data/quran_audio_handler.dart';
+import 'package:awan/features/quran_audio/data/quran_download_manager.dart';
 import 'package:awan/features/quran_audio/presentation/screens/quran_downloads_screen.dart';
 import 'package:awan/features/quran_audio/presentation/providers/quran_audio_providers.dart';
 import 'package:awan/features/quran_tafseer/domain/entities/quran_entities.dart';
@@ -27,6 +29,10 @@ class _QuranAudioPlayerScreenState extends ConsumerState<QuranAudioPlayerScreen>
   QuranReciter _reciter = QuranReciter.all.first;
   List<QuranReciter> _reciters = QuranReciter.all;
   String _reciterQuery = '';
+  String _reciterFilter = 'all';
+  bool _recitersLoading = true;
+  bool _showReciterList = false;
+  Map<String, int> _reciterListenCounts = <String, int>{};
   String _query = '';
   String? _loadError;
   bool _loading = true;
@@ -71,30 +77,202 @@ class _QuranAudioPlayerScreenState extends ConsumerState<QuranAudioPlayerScreen>
   }
 
   Future<void> _loadReciters() async {
-    final List<QuranReciter> loaded = await QuranReciter.loadCurated();
-    if (!mounted || loaded.isEmpty) return;
-    final QuranReciter selected = loaded.firstWhere(
-      (QuranReciter item) =>
-          item.id == _reciter.id ||
-          item.nameEn.toLowerCase().contains('mishary'),
-      orElse: () => loaded.first,
-    );
-    setState(() {
-      _reciters = loaded;
-      _reciter = selected;
-    });
-    final QuranAudioHandler? handler = _handler;
-    if (handler != null) await handler.selectReciter(selected);
+    try {
+      final List<QuranReciter> loaded = await QuranReciter.loadCurated();
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final Map<String, int> listenCounts = <String, int>{
+        for (final QuranReciter reciter in loaded)
+          reciter.id: preferences.getInt(
+                'quran_reciter_listen_count_' + reciter.id,
+              ) ?? 0,
+      };
+      if (!mounted || loaded.isEmpty) return;
+      final QuranReciter selected = loaded.firstWhere(
+        (QuranReciter item) =>
+            item.id == _reciter.id ||
+            item.nameEn.toLowerCase().contains('mishary'),
+        orElse: () => loaded.first,
+      );
+      setState(() {
+        _reciters = loaded;
+        _reciter = selected;
+        _reciterListenCounts = listenCounts;
+      });
+      final QuranAudioHandler? handler = _handler;
+      if (handler != null) await handler.selectReciter(selected);
+    } finally {
+      if (mounted) setState(() => _recitersLoading = false);
+    }
   }
 
   List<QuranReciter> _filterReciters() {
     final String query = _reciterQuery.trim().toLowerCase();
-    if (query.isEmpty) return _reciters;
-    return _reciters.where((QuranReciter item) =>
-      item.nameAr.contains(query) ||
-      item.nameEn.toLowerCase().contains(query) ||
-      item.displayRiwayah.toLowerCase().contains(query)
-    ).toList(growable: false);
+    final QuranAudioDownloadManager manager =
+        ref.read(quranDownloadManagerProvider);
+    final List<QuranReciter> filtered = _reciters.where((QuranReciter item) {
+      final bool matchesQuery = query.isEmpty ||
+          item.nameAr.contains(query) ||
+          item.nameEn.toLowerCase().contains(query) ||
+          item.displayRiwayah.toLowerCase().contains(query);
+      if (!matchesQuery) return false;
+      if (_reciterFilter == 'popular' &&
+          (_reciterListenCounts[item.id] ?? 0) <= 0) return false;
+      if (_reciterFilter == 'downloaded' &&
+          manager.downloadStateForReciter(item) != 'completed') return false;
+      return true;
+    }).toList();
+    filtered.sort((QuranReciter a, QuranReciter b) {
+      if (a.id == _reciter.id) return -1;
+      if (b.id == _reciter.id) return 1;
+      if (query.isNotEmpty) {
+        final bool aExact =
+            a.nameAr.toLowerCase() == query || a.nameEn.toLowerCase() == query;
+        final bool bExact =
+            b.nameAr.toLowerCase() == query || b.nameEn.toLowerCase() == query;
+        if (aExact != bExact) return aExact ? -1 : 1;
+      }
+      if (_reciterFilter == 'popular') {
+        final int popularOrder =
+            (_reciterListenCounts[b.id] ?? 0).compareTo(
+              _reciterListenCounts[a.id] ?? 0,
+            );
+        if (popularOrder != 0) return popularOrder;
+      }
+      return a.nameAr.compareTo(b.nameAr);
+    });
+    return filtered;
+  }
+
+  Widget _buildReciterCard(
+    BuildContext context,
+    QuranReciter reciter,
+    bool arabic,
+    QuranAudioDownloadManager downloads,
+  ) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final bool active = reciter.id == _reciter.id;
+    final int total = downloads.availableCountForReciter(reciter);
+    final int completed = downloads.downloadedCountForReciter(reciter);
+    final String state = downloads.downloadStateForReciter(reciter);
+    final String stateLabel = state == 'completed'
+        ? (arabic ? 'مكتمل' : 'Complete')
+        : state == 'partial'
+            ? (arabic ? 'جزئي' : 'Partial')
+            : (arabic ? 'غير منزّل' : 'Not downloaded');
+    final Color stateColor = state == 'completed'
+        ? colors.primary
+        : state == 'partial'
+            ? colors.tertiary
+            : colors.onSurfaceVariant;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => unawaited(_selectReciter(reciter)),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: active
+              ? colors.primary.withOpacity(0.09)
+              : colors.surfaceContainerHighest.withOpacity(0.55),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: active ? colors.primary : colors.outlineVariant,
+            width: active ? 1.5 : 0.8,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: active
+                      ? colors.primary
+                      : colors.primary.withOpacity(0.12),
+                  child: Icon(
+                    active ? Icons.graphic_eq_rounded : Icons.person_rounded,
+                    size: 18,
+                    color: active ? colors.onPrimary : colors.primary,
+                  ),
+                ),
+                const Spacer(),
+                if (active)
+                  Icon(Icons.check_circle_rounded,
+                      color: colors.primary, size: 18),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              arabic ? reciter.nameAr : reciter.nameEn,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: active ? colors.primary : null,
+                  ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              reciter.displayRiwayah,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+            const Spacer(),
+            Row(
+              children: <Widget>[
+                Icon(
+                  state == 'completed'
+                      ? Icons.download_done_rounded
+                      : state == 'partial'
+                          ? Icons.downloading_rounded
+                          : Icons.cloud_download_outlined,
+                  size: 14,
+                  color: stateColor,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    stateLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: stateColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                Text(
+                  '$total',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                Text(
+                  arabic ? ' سورة' : ' surahs',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
+            if (state == 'partial') ...<Widget>[
+              const SizedBox(height: 5),
+              LinearProgressIndicator(
+                value: downloads.progressForReciter(reciter),
+                minHeight: 3,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '$completed / $total',
+                textDirection: TextDirection.ltr,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -107,7 +285,12 @@ class _QuranAudioPlayerScreenState extends ConsumerState<QuranAudioPlayerScreen>
   Future<void> _selectReciter(QuranReciter reciter) async {
     final QuranAudioHandler? handler = _handler;
     if (handler == null) return;
-    setState(() => _reciter = reciter);
+    setState(() {
+      _reciter = reciter;
+      _showReciterList = false;
+      _reciterQuery = '';
+      _reciterSearchController.clear();
+    });
     await handler.selectReciter(reciter);
   }
 
@@ -125,7 +308,15 @@ class _QuranAudioPlayerScreenState extends ConsumerState<QuranAudioPlayerScreen>
 
   Future<void> _playSurah(Surah surah) async {
     final QuranAudioHandler? handler = _handler;
-    if (handler != null) await handler.playSurah(surah.id);
+    if (handler == null) return;
+    await handler.playSurah(surah.id);
+    if (!mounted) return;
+    final SharedPreferences preferences =
+        await SharedPreferences.getInstance();
+    setState(() {
+      _reciterListenCounts[_reciter.id] =
+          preferences.getInt('quran_reciter_listen_count_' + _reciter.id) ?? 0;
+    });
   }
 
   @override
@@ -199,59 +390,173 @@ class _QuranAudioPlayerScreenState extends ConsumerState<QuranAudioPlayerScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Text(
-                  arabic ? 'اختر القارئ' : 'Choose reciter',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _reciterSearchController,
-                  onChanged: (String value) => setState(() => _reciterQuery = value),
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: arabic ? 'ابحث عن قارئ أو رواية' : 'Search reciter or riwayah',
-                    prefixIcon: const Icon(Icons.person_search_rounded),
-                    suffixIcon: _reciterQuery.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: arabic ? 'مسح البحث' : 'Clear search',
-                            onPressed: () {
-                              _reciterSearchController.clear();
-                              setState(() => _reciterQuery = '');
-                            },
-                            icon: const Icon(Icons.close),
-                          ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (visibleReciters.isEmpty)
-                  Text(arabic ? 'لا يوجد قارئ مطابق.' : 'No matching reciter.')
-                else
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 5,
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  margin: EdgeInsets.zero,
+                  child: Column(
                     children: <Widget>[
-                      for (final QuranReciter reciter in visibleReciters)
-                        ChoiceChip(
-                          selected: _reciter.id == reciter.id,
-                          label: Text(
-                            (arabic ? reciter.nameAr : reciter.nameEn) +
-                                '\n' + reciter.displayRiwayah,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 10),
-                          ),
-                          onSelected: (_) => unawaited(_selectReciter(reciter)),
+                      ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: colors.primary.withOpacity(0.12),
+                          child: Icon(Icons.record_voice_over_rounded,
+                              color: colors.primary),
                         ),
+                        title: Text(
+                          arabic ? 'القارئ الحالي' : 'Current reciter',
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                        subtitle: Text(
+                          arabic ? _reciter.nameAr : _reciter.nameEn,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                        trailing: IconButton(
+                          tooltip: _showReciterList
+                              ? (arabic ? 'طي قائمة القراء' : 'Collapse reciters')
+                              : (arabic ? 'تغيير القارئ' : 'Change reciter'),
+                          onPressed: () => setState(
+                            () => _showReciterList = !_showReciterList,
+                          ),
+                          icon: Icon(_showReciterList
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded),
+                        ),
+                      ),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeInOut,
+                        alignment: Alignment.topCenter,
+                        child: _showReciterList
+                            ? Padding(
+                                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: <Widget>[
+                                    TextField(
+                                      controller: _reciterSearchController,
+                                      onChanged: (String value) =>
+                                          setState(() => _reciterQuery = value),
+                                      textInputAction: TextInputAction.search,
+                                      decoration: InputDecoration(
+                                        hintText: arabic
+                                            ? 'ابحث عن قارئ أو رواية'
+                                            : 'Search reciter or riwayah',
+                                        prefixIcon: const Icon(Icons.search_rounded),
+                                        suffixIcon: _reciterQuery.isEmpty
+                                            ? null
+                                            : IconButton(
+                                                tooltip: arabic ? 'مسح' : 'Clear',
+                                                onPressed: () {
+                                                  _reciterSearchController.clear();
+                                                  setState(() => _reciterQuery = '');
+                                                },
+                                                icon: const Icon(Icons.close),
+                                              ),
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(14),
+                                        ),
+                                        isDense: true,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: <Widget>[
+                                        ChoiceChip(
+                                          label: Text(arabic ? 'الكل' : 'All'),
+                                          selected: _reciterFilter == 'all',
+                                          onSelected: (_) => setState(
+                                              () => _reciterFilter = 'all'),
+                                        ),
+                                        ChoiceChip(
+                                          label: Text(arabic ? 'الأكثر استماعاً' : 'Popular'),
+                                          selected: _reciterFilter == 'popular',
+                                          onSelected: (_) => setState(
+                                              () => _reciterFilter = 'popular'),
+                                        ),
+                                        ChoiceChip(
+                                          label: Text(arabic ? 'منزّل بالكامل' : 'Fully downloaded'),
+                                          selected: _reciterFilter == 'downloaded',
+                                          onSelected: (_) => setState(
+                                              () => _reciterFilter = 'downloaded'),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    if (_recitersLoading)
+                                      GridView.builder(
+                                        shrinkWrap: true,
+                                        physics: const NeverScrollableScrollPhysics(),
+                                        itemCount: 4,
+                                        gridDelegate:
+                                            const SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: 2,
+                                          crossAxisSpacing: 8,
+                                          mainAxisSpacing: 8,
+                                          childAspectRatio: 1.55,
+                                        ),
+                                        itemBuilder: (_, __) => Container(
+                                          decoration: BoxDecoration(
+                                            color: colors.surfaceContainerHighest,
+                                            borderRadius: BorderRadius.circular(14),
+                                          ),
+                                        ),
+                                      )
+                                    else if (visibleReciters.isEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 18),
+                                        child: Column(
+                                          children: <Widget>[
+                                            const Icon(Icons.person_search_rounded),
+                                            const SizedBox(height: 6),
+                                            Text(arabic
+                                                ? 'لا يوجد قارئ مطابق لهذا البحث أو الفلتر.'
+                                                : 'No reciters match this search or filter.'),
+                                          ],
+                                        ),
+                                      )
+                                    else
+                                      SizedBox(
+                                        height: 300,
+                                        child: LayoutBuilder(
+                                          builder: (BuildContext context,
+                                              BoxConstraints constraints) {
+                                            final int columns =
+                                                constraints.maxWidth >= 640 ? 3 : 2;
+                                            return GridView.builder(
+                                              physics: const ClampingScrollPhysics(),
+                                              itemCount: visibleReciters.length,
+                                              gridDelegate:
+                                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                                crossAxisCount: columns,
+                                                crossAxisSpacing: 8,
+                                                mainAxisSpacing: 8,
+                                                childAspectRatio: 1.45,
+                                              ),
+                                              itemBuilder: (BuildContext context,
+                                                      int index) =>
+                                                  _buildReciterCard(
+                                                context,
+                                                visibleReciters[index],
+                                                arabic,
+                                                ref.read(quranDownloadManagerProvider),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                     ],
                   ),
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _searchController,
