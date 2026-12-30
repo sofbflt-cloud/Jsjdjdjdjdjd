@@ -224,6 +224,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     final Directory directory = _directory!;
     final File partial = File(p.join(directory.path, task.storageKey + '.part'));
     final File completed = File(p.join(directory.path, task.storageKey + '.mp3'));
+    final File sourceMarker = File(partial.path + '.source');
     Object? lastFailure;
     final List<String> urls = task.reciter.audioUrlsForSurah(task.surahId);
     for (int attempt = task.retryCount; attempt < maxRetries; attempt++) {
@@ -251,6 +252,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
               (await sha256.bind(partial.openRead()).first).toString();
           if (await completed.exists()) await completed.delete();
           final File saved = await partial.rename(completed.path);
+          if (await sourceMarker.exists()) await sourceMarker.delete();
           _manifest[task.storageKey] = <String, dynamic>{
             'reciterId': task.reciter.id,
             'surahId': task.surahId,
@@ -291,7 +293,21 @@ class QuranAudioDownloadManager extends ChangeNotifier {
   }
 
   Future<void> _transfer(QuranDownloadTask task, String url, File partial) async {
+    final File sourceMarker = File(partial.path + '.source');
     int offset = await partial.exists() ? await partial.length() : 0;
+    String? partialSource;
+    if (await sourceMarker.exists()) {
+      partialSource = (await sourceMarker.readAsString()).trim();
+    }
+    // A byte range is valid only against the exact same source URL. When a
+    // fallback mirror is selected, discard foreign partial bytes first.
+    if (offset > 0 && partialSource != url) {
+      await partial.writeAsBytes(<int>[], flush: true);
+      offset = 0;
+    }
+    if (offset == 0) {
+      await sourceMarker.writeAsString(url, flush: true);
+    }
     final CancelToken cancelToken = CancelToken();
     task.cancelToken = cancelToken;
     task
@@ -431,6 +447,8 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     _queue.remove(key);
     final File partial = File(p.join(_directory!.path, key + '.part'));
     if (await partial.exists()) await partial.delete();
+    final File sourceMarker = File(partial.path + '.source');
+    if (await sourceMarker.exists()) await sourceMarker.delete();
     await _saveManifest();
     notifyListeners();
   }
@@ -453,30 +471,34 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     return total;
   }
 
-  double progressForReciter(String reciterId) {
-    final List<QuranDownloadTask> items = _tasks.values
-        .where((QuranDownloadTask task) => task.reciter.id == reciterId)
-        .toList(growable: false);
-    if (items.isEmpty) return 0;
-    final bool allSizesKnown =
-        items.every((QuranDownloadTask task) => task.totalBytes > 0);
-    if (allSizesKnown) {
-      final int total = items.fold<int>(
-          0, (int sum, QuranDownloadTask task) => sum + task.totalBytes);
-      final int received = items.fold<int>(
-          0, (int sum, QuranDownloadTask task) => sum + task.bytesReceived);
-      return (received / total).clamp(0.0, 1.0).toDouble();
-    }
-    // Fall back to item-weighted progress so queued/unknown-size items are not
-    // silently excluded from the visible batch percentage.
-    final double accumulated = items.fold<double>(0, (double sum, QuranDownloadTask task) {
-      if (task.status == QuranDownloadStatus.completed) return sum + 1;
-      if (task.status == QuranDownloadStatus.downloading && task.totalBytes > 0) {
-        return sum + task.progress;
+  double progressForReciter(QuranReciter reciter) {
+    final List<int> surahIds = reciter.surahNumbers.isEmpty
+        ? List<int>.generate(114, (int index) => index + 1)
+        : reciter.surahNumbers;
+    if (surahIds.isEmpty) return 0;
+
+    double accumulated = 0;
+    for (final int surahId in surahIds) {
+      final String key = storageKey(reciter.id, surahId);
+      final Map<String, dynamic>? saved = _manifest[key];
+      if (saved != null && saved['localPath'] != null) {
+        accumulated += 1;
+        continue;
       }
-      return sum;
-    });
-    return (accumulated / items.length).clamp(0.0, 1.0).toDouble();
+      final QuranDownloadTask? task = _tasks[key];
+      if (task == null) continue;
+      if (task.status == QuranDownloadStatus.completed) {
+        accumulated += 1;
+      } else if (task.totalBytes > 0 &&
+          (task.status == QuranDownloadStatus.downloading ||
+              task.status == QuranDownloadStatus.paused ||
+              task.status == QuranDownloadStatus.queued)) {
+        accumulated += task.progress;
+      }
+    }
+    // The denominator is all surahs for this riwayah, including files saved
+    // in previous launches and items still waiting in this batch.
+    return (accumulated / surahIds.length).clamp(0.0, 1.0).toDouble();
   }
 
   Future<List<Map<String, dynamic>>> downloadedForReciter(String reciterId) async {

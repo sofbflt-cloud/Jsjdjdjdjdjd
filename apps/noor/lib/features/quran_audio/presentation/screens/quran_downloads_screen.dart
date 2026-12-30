@@ -87,7 +87,7 @@ class _QuranDownloadsScreenState extends ConsumerState<QuranDownloadsScreen> {
                   ),
                   const SizedBox(height: 10),
                   LinearProgressIndicator(
-                    value: manager.progressForReciter(widget.reciter.id),
+                    value: manager.progressForReciter(widget.reciter),
                   ),
                   const SizedBox(height: 5),
                   Text(

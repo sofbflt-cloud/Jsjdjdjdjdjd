@@ -210,6 +210,9 @@ class QuranReciter {
                       .toList()
                   : <int>[];
           final int count = (moshaf['surah_total'] as num?)?.toInt() ?? 0;
+          // Full-Quran download is only offered for recitations that cover
+          // every surah. Never present a partial moshaf as a 114-surah batch.
+          if (surahs.isNotEmpty && surahs.length < 114) continue;
           if (surahs.isEmpty && count > 0 && count < 114) continue;
           result.add(QuranReciter(
             id: 'mp3quran-' + reciterId + '-' + moshafId,
