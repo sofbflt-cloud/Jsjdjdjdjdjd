@@ -84,6 +84,7 @@ class NotificationService {
         },
       );
       _initialized = true;
+      _lastError = null;
     } catch (error, stackTrace) {
       _lastError = 'notification_initialization:$error';
       debugPrint('NotificationService.init failed: $error');
