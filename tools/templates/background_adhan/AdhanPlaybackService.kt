@@ -69,31 +69,60 @@ class AdhanPlaybackService : Service() {
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var stopping = false
+    private var pausedForFocus = false
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        if (change == AudioManager.AUDIOFOCUS_LOSS ||
-            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-            stopPlayback()
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS -> stopPlayback()
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                // A short system prompt must not destroy the scheduled adhan.
+                mediaPlayer?.let { player ->
+                    runCatching { player.pause() }
+                    pausedForFocus = true
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                // Keep the adhan audible under a brief navigation prompt.
+                mediaPlayer?.let { player ->
+                    runCatching { player.setVolume(0.35f, 0.35f) }
+                }
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                mediaPlayer?.let { player ->
+                    runCatching {
+                        player.setVolume(1.0f, 1.0f)
+                        if (pausedForFocus) player.start()
+                    }
+                    pausedForFocus = false
+                }
+            }
         }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP -> stopPlayback()
+        return when (intent?.action) {
+            ACTION_STOP -> {
+                stopPlayback()
+                START_NOT_STICKY
+            }
             ACTION_START -> {
                 stopping = false
+                pausedForFocus = false
                 val title = intent.getStringExtra("title") ?: "حان وقت الصلاة"
                 val body = intent.getStringExtra("body") ?: ""
                 val channel = intent.getStringExtra("soundChannel") ?: ""
                 val countdown = intent.getLongExtra("countdown", 0L)
                 val payload = intent.getStringExtra("payload") ?: ""
                 startPlayback(title, body, channel, countdown, payload)
+                START_REDELIVER_INTENT
             }
-            else -> stopSelf()
+            else -> {
+                stopSelf()
+                START_NOT_STICKY
+            }
         }
-        return START_NOT_STICKY
     }
 
     private fun startPlayback(
@@ -130,14 +159,30 @@ class AdhanPlaybackService : Service() {
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
-            if (!requestAudioFocus(attributes)) {
-                throw IllegalStateException("Audio focus was not granted for the adhan.")
+            val manager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val alarmVolume = manager.getStreamVolume(AudioManager.STREAM_ALARM)
+            val maxAlarmVolume = manager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            if (alarmVolume <= 0) {
+                Log.e(TAG, "Alarm stream volume is zero; ask the user to raise alarm volume.")
+            }
+
+            val focusGranted = requestAudioFocus(attributes)
+            val phoneCallActive = manager.mode == AudioManager.MODE_IN_CALL ||
+                manager.mode == AudioManager.MODE_IN_COMMUNICATION
+            if (!focusGranted && phoneCallActive) {
+                throw IllegalStateException("Deferring adhan audio while a phone/voice call is active.")
+            }
+            if (!focusGranted) {
+                // Focus is advisory for scheduled alarm audio. Do not silently
+                // drop the prayer call because another app briefly holds focus.
+                Log.w(TAG, "Audio focus denied outside a call; continuing alarm playback.")
             }
 
             val rawId = if (soundChannel.contains("s-adhan2")) R.raw.adhan_2 else R.raw.adhan_1
             val soundUri = Uri.parse("android.resource://$packageName/$rawId")
             val player = MediaPlayer()
             player.setAudioAttributes(attributes)
+            player.setVolume(1.0f, 1.0f)
             player.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             player.setOnCompletionListener { stopPlayback() }
             player.setOnErrorListener { _, what, extra ->
@@ -282,6 +327,7 @@ class AdhanPlaybackService : Service() {
             runCatching { player.release() }
         }
         mediaPlayer = null
+        pausedForFocus = false
         val manager = audioManager
         if (manager != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
