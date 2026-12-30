@@ -86,6 +86,82 @@ def patch_reader(root: Path) -> None:
         "",
         updated,
     )
+    # Some uploaded archives use TextButton.icon and format the callback
+    # differently. Remove the complete button containing the obsolete zoom
+    # controller, balancing Dart parentheses so nested callbacks stay valid.
+    while "_zoomControllerForPage" in updated:
+        marker_index = updated.find("_zoomControllerForPage")
+        widget_start = updated.rfind("TextButton", 0, marker_index)
+        if widget_start < 0:
+            break
+        opening = updated.find("(", widget_start)
+        if opening < 0 or opening > marker_index:
+            break
+
+        depth = 0
+        quote = None
+        escaped = False
+        line_comment = False
+        block_comment = False
+        widget_end = -1
+        index = opening
+        while index < len(updated):
+            char = updated[index]
+            following = updated[index + 1] if index + 1 < len(updated) else ""
+
+            if line_comment:
+                if char == "\n":
+                    line_comment = False
+                index += 1
+                continue
+            if block_comment:
+                if char == "*" and following == "/":
+                    block_comment = False
+                    index += 2
+                else:
+                    index += 1
+                continue
+            if quote is not None:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+                index += 1
+                continue
+            if char == "/" and following == "/":
+                line_comment = True
+                index += 2
+                continue
+            if char == "/" and following == "*":
+                block_comment = True
+                index += 2
+                continue
+            if char == "'" or char == '"':
+                quote = char
+                index += 1
+                continue
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0:
+                    widget_end = index
+                    break
+            index += 1
+
+        if widget_end < 0:
+            break
+        cursor = widget_end + 1
+        while cursor < len(updated) and updated[cursor] in " \t\r\n":
+            cursor += 1
+        if cursor < len(updated) and updated[cursor] == ",":
+            cursor += 1
+            while cursor < len(updated) and updated[cursor] in " \t\r\n":
+                cursor += 1
+        updated = updated[:widget_start] + updated[cursor:]
+
     if "_zoomControllers" in updated or "_zoomControllerForPage" in updated:
         leftovers = [
             line.strip()
