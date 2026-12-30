@@ -28,6 +28,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
+import androidx.core.app.NotificationManagerCompat
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -199,6 +200,34 @@ class MainActivity : FlutterActivity() {
                         } catch (_: Exception) {
                             result.success(false)
                         }
+                    }
+                    "permissionStatus" -> {
+                        val notificationsEnabled =
+                            NotificationManagerCompat.from(applicationContext)
+                                .areNotificationsEnabled()
+                        val alarmManager =
+                            getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                        val exactAlarmAllowed =
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                                alarmManager.canScheduleExactAlarms()
+                        val notificationManager =
+                            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        val fullScreenAllowed =
+                            Build.VERSION.SDK_INT < 34 ||
+                                notificationManager.canUseFullScreenIntent()
+                        val powerManager =
+                            getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                        val batteryExempt =
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                                powerManager.isIgnoringBatteryOptimizations(packageName)
+                        result.success(
+                            mapOf(
+                                "notifications" to notificationsEnabled,
+                                "exactAlarm" to exactAlarmAllowed,
+                                "fullScreen" to fullScreenAllowed,
+                                "batteryExempt" to batteryExempt
+                            )
+                        )
                     }
                     "batteryOptimizationExempt" -> {
                         val exempt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
