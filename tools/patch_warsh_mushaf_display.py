@@ -85,6 +85,14 @@ def patch_reader(root: Path) -> None:
     if "_zoomControllers" in updated or "_zoomControllerForPage" in updated:
         raise SystemExit("Obsolete draggable/zoomable page controller code remains.")
 
+    # Blend the trimmed scan perimeter into the app surface (also in dark mode)
+    # instead of placing a white page card on top of the reader.
+    updated, _ = re.subn(
+        r"(?m)^([ ]*)final Color background = _nightMode\\s*\\?\\s*const Color\\(0xFF101010\\)\\s*:\\s*(?:Colors\\.white|theme\\.scaffoldBackgroundColor);",
+        r"\\1final Color background = _nightMode ? const Color(0xFF101010) : theme.scaffoldBackgroundColor;",
+        updated,
+    )
+
     # Keep the scanned paper edges square and clipped to the viewport, without
     # a rounded card or a second gesture surface.
     if "InteractiveViewer(" in updated or "Transform.scale(" in updated:
