@@ -500,6 +500,8 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                             ),
                           ),
                         ),
+                          ),
+                        ),
                       );
                       if (!_nightMode) {
                         return ColoredBox(color: background, child: image);
