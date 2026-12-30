@@ -187,6 +187,11 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
       status = await Permission.locationWhenInUse.request();
     }
     if (status.isGranted) {
+      final location = ref.read(locationServiceProvider);
+      if (!await location.isServiceEnabled()) {
+        await location.openLocationSettings();
+        return;
+      }
       await ref.read(locationActionProvider.notifier).detect();
       return;
     }
@@ -210,7 +215,7 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
   Future<void> _activateRequiredPermissions() async {
     await _runPermissionAction(() async {
       if (!_notificationsGranted) await _requestNotifications();
-      if (!_locationGranted) await _requestLocation();
+      if (!_locationGranted || !_locationEnabled) await _requestLocation();
       if (Platform.isAndroid &&
           (!_exactAlarmGranted || !_fullScreenGranted)) {
         await _requestAdhanAccess();
