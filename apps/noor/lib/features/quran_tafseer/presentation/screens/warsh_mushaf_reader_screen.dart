@@ -416,7 +416,9 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final int? printedPage = _printedQuranPage(_currentPdfPage);
-    final Color background = _nightMode ? const Color(0xFF101010) : Colors.white;
+    final Color background = _nightMode
+        ? const Color(0xFF101010)
+        : theme.scaffoldBackgroundColor;
     final bool bookmarked = _bookmarks.contains(_currentPdfPage);
 
     return Scaffold(
@@ -475,7 +477,9 @@ class _WarshMushafReaderScreenState extends State<WarshMushafReaderScreen> {
                           child: SizedBox.expand(
                             child: Image.asset(
                               _assetForPage(page),
-                              fit: BoxFit.contain,
+                              fit: BoxFit.cover,
+                              alignment: Alignment.center,
+                              filterQuality: FilterQuality.high,
                               errorBuilder: (context, error, stackTrace) =>
                                 Center(
                               child: Padding(
