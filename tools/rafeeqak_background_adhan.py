@@ -26,6 +26,8 @@ FILES = {
             "_initializing",
             "permissionStatus",
             "readAdhanAudioStatus()",
+            "openAdhanSoundSettings()",
+            "openAdhanDndSettings()",
             "_initializing",
             "scheduledDate:",
             "notificationDetails:",
