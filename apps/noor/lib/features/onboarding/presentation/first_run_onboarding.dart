@@ -85,6 +85,10 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
   bool _exactAlarmGranted = false;
   bool _fullScreenGranted = false;
   bool _batteryExempt = false;
+  int _alarmVolume = 1;
+  int _alarmMaxVolume = 1;
+  bool _dndActive = false;
+  bool _dndAllowsAlarms = true;
   String? _statusMessage;
 
   static const int _introPages = 3;
@@ -130,11 +134,23 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
         exactAlarm = status['exactAlarm'] ?? false;
         fullScreen = status['fullScreen'] ?? false;
         battery = status['batteryExempt'] ?? false;
+        final audioStatus = await ref
+            .read(notificationServiceProvider)
+            .readAdhanAudioStatus();
+        _alarmVolume = (audioStatus['alarmVolume'] as num?)?.toInt() ?? 0;
+        _alarmMaxVolume =
+            (audioStatus['alarmMaxVolume'] as num?)?.toInt() ?? 0;
+        _dndActive = audioStatus['dndActive'] == true;
+        _dndAllowsAlarms = audioStatus['dndAllowsAlarms'] == true;
       } else {
         notifications = await Permission.notification.isGranted;
         exactAlarm = true;
         fullScreen = true;
         battery = true;
+        _alarmVolume = 1;
+        _alarmMaxVolume = 1;
+        _dndActive = false;
+        _dndAllowsAlarms = true;
       }
 
       if (!mounted) return;
@@ -220,6 +236,12 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
           (!_exactAlarmGranted || !_fullScreenGranted)) {
         await _requestAdhanAccess();
       }
+      if (Platform.isAndroid && _alarmVolume <= 0) {
+        await ref.read(notificationServiceProvider).openAdhanSoundSettings();
+      }
+      if (Platform.isAndroid && _dndActive && !_dndAllowsAlarms) {
+        await ref.read(notificationServiceProvider).openAdhanDndSettings();
+      }
     });
   }
 
@@ -234,6 +256,21 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
       setState(() => _statusMessage = !_locationGranted
           ? 'إذن الموقع مطلوب لضبط مواقيت الصلاة حسب موقعك.'
           : 'خدمة الموقع متوقفة. فعّلها من إعدادات الجهاز ثم تابع.');
+      return;
+    }
+    if (Platform.isAndroid && (!_exactAlarmGranted || !_fullScreenGranted)) {
+      setState(() => _statusMessage =
+          'فعّل المنبّه الدقيق وملء الشاشة حتى يعمل الأذان بوقته وتظهر شاشة الأذان.');
+      return;
+    }
+    if (Platform.isAndroid && _alarmVolume <= 0) {
+      setState(() => _statusMessage =
+          'صوت المنبّه مكتوم. ارفع مستوى صوت المنبّه من إعدادات الصوت ثم أعد المحاولة.');
+      return;
+    }
+    if (Platform.isAndroid && _dndActive && !_dndAllowsAlarms) {
+      setState(() => _statusMessage =
+          'وضع عدم الإزعاج يمنع أصوات المنبّهات. اسمح بالمنبّهات من إعدادات عدم الإزعاج.');
       return;
     }
 
@@ -543,8 +580,8 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
         ),
         const SizedBox(height: 8),
         const Text(
-          'هذه الخطوة أساسية قبل الدخول إلى التطبيق. فعّل الإشعارات والموقع، '
-          'ثم راجع أذونات الأذان لتحصل على أفضل تجربة.',
+          'هذه الخطوة أساسية قبل الدخول إلى التطبيق. فعّل الإشعارات والموقع وأذونات المنبّه، '
+          'وتأكد من وجود صوت للمنبّه والسماح به أثناء عدم الإزعاج.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: Color(0xFF59645F),
@@ -573,17 +610,46 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
           _permissionTile(
             icon: Icons.alarm_on_outlined,
             title: 'المنبّه الدقيق',
-            description: 'يساعد على إطلاق الأذان في وقته. يوجد بديل أقل دقة عند رفضه.',
+            description: 'مطلوب لجدولة الأذان كمنبّه يستيقظ في وقته حتى في وضع توفير الطاقة.',
             granted: _exactAlarmGranted,
+            requiredPermission: true,
             onTap: () => _runPermissionAction(_requestAdhanAccess),
           ),
           _permissionTile(
             icon: Icons.fullscreen_rounded,
             title: 'عرض الأذان بملء الشاشة',
-            description: 'يعرض تنبيه الأذان على شاشة القفل عندما يسمح Android بذلك.',
+            description: 'مطلوب لعرض شاشة الأذان فوق شاشة القفل عند حلول الصلاة.',
             granted: _fullScreenGranted,
+            requiredPermission: true,
             onTap: () => _runPermissionAction(_requestAdhanAccess),
           ),
+          _permissionTile(
+            icon: _alarmVolume > 0
+                ? Icons.volume_up_rounded
+                : Icons.volume_off_rounded,
+            title: 'صوت المنبّه',
+            description: _alarmMaxVolume > 0
+                ? 'مستوى الصوت الحالي: $_alarmVolume من $_alarmMaxVolume. يجب ألا يكون صفراً.'
+                : 'افتح إعدادات الصوت وتأكد من أن مستوى صوت المنبّه مسموع.',
+            granted: _alarmVolume > 0,
+            requiredPermission: true,
+            onTap: () => _runPermissionAction(() async {
+              await ref.read(notificationServiceProvider).openAdhanSoundSettings();
+            }),
+          ),
+          if (_dndActive)
+            _permissionTile(
+              icon: Icons.do_not_disturb_on_outlined,
+              title: 'السماح بالأذان أثناء عدم الإزعاج',
+              description: _dndAllowsAlarms
+                  ? 'إعدادات عدم الإزعاج تسمح بأصوات المنبّهات.'
+                  : 'وضع عدم الإزعاج يمنع صوت المنبّه حالياً.',
+              granted: _dndAllowsAlarms,
+              requiredPermission: true,
+              onTap: () => _runPermissionAction(() async {
+                await ref.read(notificationServiceProvider).openAdhanDndSettings();
+              }),
+            ),
           _permissionTile(
             icon: Icons.battery_saver_outlined,
             title: 'استثناء تحسين البطارية (موصى به)',
@@ -785,7 +851,13 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
   }
 
   Widget _permissionActions() {
-    final bool ready = _notificationsGranted && _locationGranted && _locationEnabled;
+    final bool ready = _notificationsGranted &&
+        _locationGranted &&
+        _locationEnabled &&
+        _exactAlarmGranted &&
+        _fullScreenGranted &&
+        _alarmVolume > 0 &&
+        (!_dndActive || _dndAllowsAlarms);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -839,7 +911,7 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
         Text(
           ready
               ? 'اكتملت الأذونات الأساسية.'
-              : 'لا يمكن تجاوز هذه الخطوة؛ فعّل الإشعارات والموقع للمتابعة.',
+              : 'لا يمكن تجاوز هذه الخطوة؛ أكمل الإشعارات والموقع وصلاحيات الأذان وصوت المنبّه.',
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: Color(0xFF68736D),
