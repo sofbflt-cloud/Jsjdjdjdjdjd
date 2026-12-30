@@ -156,6 +156,7 @@ class AdhanPlaybackService : Service() {
         payload: String,
     ) {
         releasePlayerAndFocus()
+        releaseWakeLock()
         try {
             val channelId = ensurePlaybackChannel()
             val notification = buildPlaybackNotification(title, body, channelId, countdownTo, payload)
@@ -330,8 +331,7 @@ class AdhanPlaybackService : Service() {
         if (stopping) return
         stopping = true
         releasePlayerAndFocus()
-        wakeLock?.let { lock -> if (lock.isHeld) runCatching { lock.release() } }
-        wakeLock = null
+        releaseWakeLock()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
@@ -339,6 +339,11 @@ class AdhanPlaybackService : Service() {
             stopForeground(true)
         }
         stopSelf()
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { lock -> if (lock.isHeld) runCatching { lock.release() } }
+        wakeLock = null
     }
 
     private fun releasePlayerAndFocus() {
@@ -364,8 +369,7 @@ class AdhanPlaybackService : Service() {
 
     override fun onDestroy() {
         releasePlayerAndFocus()
-        wakeLock?.let { lock -> if (lock.isHeld) runCatching { lock.release() } }
-        wakeLock = null
+        releaseWakeLock()
         super.onDestroy()
     }
 }

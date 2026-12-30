@@ -185,6 +185,10 @@ object AdhanAlarm {
      * while powered off and only inside the bounded 15-minute grace window.
      * The replay is armed as an AlarmClock shortly after boot, not launched
      * directly from BOOT_COMPLETED as a media playback foreground service.
+     * The OS does not expose a public application API to power a completely
+     * switched-off phone on. Some OEM ROMs offer a user-configured scheduled
+     * power-on RTC feature in firmware settings; this receiver can only restore
+     * alarms after Android has actually booted.
      */
     fun rearmAfterBoot(context: Context, replayMissedPrayer: Boolean = false) {
         val plan = readPlan(context)
