@@ -137,6 +137,170 @@ class AdhanAlertsScreen extends ConsumerWidget {
               ),
             ),
           ],
+          FutureBuilder<Map<String, Object?>>(
+            future: ref
+                .read(notificationServiceProvider)
+                .readAdhanAudioStatus(),
+            builder: (BuildContext context,
+                AsyncSnapshot<Map<String, Object?>> snapshot) {
+              final Map<String, Object?>? status = snapshot.data;
+              final int volume =
+                  (status?['alarmVolume'] as num?)?.toInt() ?? 0;
+              final int maxVolume =
+                  (status?['alarmMaxVolume'] as num?)?.toInt() ?? 0;
+              final int ringerMode =
+                  (status?['ringerMode'] as num?)?.toInt() ?? -1;
+              final bool dndActive = status?['dndActive'] == true;
+              final bool dndAllowsAlarms =
+                  status?['dndAllowsAlarms'] == true;
+              final bool volumeReady = maxVolume > 0 && volume > 0;
+              final bool dndReady = !dndActive || dndAllowsAlarms;
+
+              return Card(
+                child: Padding(
+                  padding: EdgeInsets.all(14.w),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Icon(
+                            volumeReady
+                                ? Icons.volume_up_rounded
+                                : Icons.volume_off_rounded,
+                            color: volumeReady
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).colorScheme.error,
+                          ),
+                          SizedBox(width: 8.w),
+                          Expanded(
+                            child: Text(
+                              settings.isArabic
+                                  ? 'فحص صوت الأذان'
+                                  : 'Adhan audio check',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                        ],
+                      ),
+                      SizedBox(height: 8.h),
+                      Text(
+                        snapshot.hasError || status == null
+                            ? (settings.isArabic
+                                ? 'تعذّر قراءة إعدادات صوت الجهاز.'
+                                : 'Could not read device audio settings.')
+                            : (settings.isArabic
+                                ? 'مستوى صوت المنبّه: $volume من $maxVolume'
+                                : 'Alarm volume: $volume of $maxVolume'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: volumeReady
+                                  ? null
+                                  : Theme.of(context).colorScheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                      if (ringerMode == 0)
+                        Padding(
+                          padding: EdgeInsets.only(top: 5.h),
+                          child: Text(
+                            settings.isArabic
+                                ? 'الهاتف على الصامت. الأذان يستخدم قناة صوت المنبّه المنفصلة، ولا يعتمد على صوت الرنين.'
+                                : 'The ringer is silent. Adhan uses the separate alarm audio stream, not the ringtone stream.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      if (dndActive)
+                        Padding(
+                          padding: EdgeInsets.only(top: 6.h),
+                          child: Text(
+                            dndAllowsAlarms
+                                ? (settings.isArabic
+                                    ? 'عدم الإزعاج مفعّل، وإعدادات الجهاز تسمح بصوت المنبّهات.'
+                                    : 'Do Not Disturb is active and allows alarm sounds.')
+                                : (settings.isArabic
+                                    ? 'تنبيه: عدم الإزعاج يمنع صوت المنبّهات. اسمح بالمنبّهات في إعدادات عدم الإزعاج.'
+                                    : 'Warning: Do Not Disturb blocks alarms. Allow alarms in Do Not Disturb settings.'),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: dndReady
+                                      ? null
+                                      : Theme.of(context).colorScheme.error,
+                                ),
+                          ),
+                        ),
+                      SizedBox(height: 10.h),
+                      Wrap(
+                        spacing: 8.w,
+                        runSpacing: 8.h,
+                        children: <Widget>[
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final bool opened = await ref
+                                  .read(notificationServiceProvider)
+                                  .openAdhanSoundSettings();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(settings.isArabic
+                                      ? (opened
+                                          ? 'ارفع مستوى صوت المنبّه، وليس صوت الرنين فقط.'
+                                          : 'تعذّر فتح إعدادات الصوت.')
+                                      : (opened
+                                          ? 'Raise alarm volume, not only ringtone volume.'
+                                          : 'Could not open sound settings.')),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.tune_rounded),
+                            label: Text(settings.isArabic
+                                ? 'صوت المنبّه'
+                                : 'Alarm volume'),
+                          ),
+                          if (dndActive && !dndAllowsAlarms)
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final bool opened = await ref
+                                    .read(notificationServiceProvider)
+                                    .openAdhanDndSettings();
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(settings.isArabic
+                                        ? (opened
+                                            ? 'فعّل السماح بالمنبّهات داخل وضع عدم الإزعاج.'
+                                            : 'تعذّر فتح إعدادات عدم الإزعاج.')
+                                        : (opened
+                                            ? 'Allow alarms while Do Not Disturb is active.'
+                                            : 'Could not open Do Not Disturb settings.')),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.do_not_disturb_on_outlined),
+                              label: Text(settings.isArabic
+                                  ? 'عدم الإزعاج'
+                                  : 'Do Not Disturb'),
+                            ),
+                        ],
+                      ),
+                      SizedBox(height: 4.h),
+                      Text(
+                        settings.isArabic
+                            ? 'لن يرفع التطبيق مستوى صوت الجهاز دون إذنك؛ يجب أن يكون صوت المنبّه أعلى من الصفر.'
+                            : 'The app will not change your device volume without permission; alarm volume must be above zero.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
           SizedBox(height: 10.h),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
