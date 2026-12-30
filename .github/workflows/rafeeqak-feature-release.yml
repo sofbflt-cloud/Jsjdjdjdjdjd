@@ -11,8 +11,6 @@ on:
       - 'apps/noor/**'
       - 'tools/sign_android_apks.py'
       - 'tools/rafeeqak_analyzer_fixes.py'
-      - 'tools/android_emulator_smoke.py'
-      - 'tools/test_android_emulator_smoke.py'
       - 'tools/rafeeqak_native_quran.py'
       - 'tools/rafeeqak_worldwide_prayer.py'
       - 'tools/rafeeqak_background_adhan.py'
@@ -29,14 +27,13 @@ permissions:
   contents: write
 
 concurrency:
-  # Give each QA attempt its own lock so a stuck legacy run cannot block
-  # the repaired emulator-and-release pipeline.
+  # Keep each release-validation run isolated from other branch builds.
   group: rafeeqak-1-2-2-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
   android:
-    name: Analyze, test, build, install and smoke-test Android
+    name: Analyze, test and build Android release
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -215,9 +212,6 @@ jobs:
       - name: Apply reviewed handwritten Dart analyzer fixes
         run: python3 tools/rafeeqak_analyzer_fixes.py apps/noor
 
-      - name: Validate Android emulator smoke-test automation
-        run: python3 tools/test_android_emulator_smoke.py
-
       - name: Run static analysis
         working-directory: apps/noor
         shell: bash
@@ -315,15 +309,15 @@ jobs:
           flutter test: PASSED
           APK and AAB release builds: PASSED
           APK signature, applicationId, target SDK and ABI verification: PASSED
-          Android 11 clean-install and offline smoke test: required gated job; final result appended after successful emulator QA.
+          Emulator verification: intentionally disabled; release gate uses Flutter analysis, automated tests, release builds and signing checks.
           EOF
           sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
           cd ..
 
-      - name: Upload Android release packages for emulator QA
+      - name: Upload Android release packages
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-APK-build
+          name: RAFIQAK-1.2.2-release-packages
           path: release/*
           if-no-files-found: error
           retention-days: 7
@@ -353,66 +347,12 @@ jobs:
           path: ${{ runner.temp }}/flutter-analyze.log
           if-no-files-found: warn
           retention-days: 30
-  emulator-smoke:
-    name: Clean-install, internal Quran reader and offline verification
-    needs: android
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - name: Check out the exact feature branch commit
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 1
-
-      - name: Download release APKs
-        uses: actions/download-artifact@v4
-        with:
-          name: RAFIQAK-1.2.2-APK-build
-          path: release
-
-      - name: Download previous public release for data-preserving upgrade test
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p release/previous
-          curl --fail --location --retry 4 --retry-all-errors \
-            "https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.2-ci.195/RAFIQAK-Android-x86_64.apk" \
-            --output release/previous/RAFIQAK-Android-previous-x86_64.apk
-          test -s release/previous/RAFIQAK-Android-previous-x86_64.apk
-
-      - name: Install previous release, preserve user data, upgrade and test offline restart
-        timeout-minutes: 60
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # Hosted Linux runners need the TCG fallback when KVM is unavailable.
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 30
-          target: default
-          arch: x86_64
-          profile: pixel_2
-          cores: 4
-          ram-size: 4096M
-          disable-animations: true
-          emulator-boot-timeout: 900
-          script: python3 tools/android_emulator_smoke.py --previous-apk "release/previous/RAFIQAK-Android-previous-x86_64.apk" --current-apk "release/RAFIQAK-Android.apk" --output "emulator-smoke"
-
-      - name: Upload emulator screenshots, interactions and failure report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: RAFIQAK-1.2.2-Android-emulator-evidence
-          path: emulator-smoke/*
-          if-no-files-found: warn
-          retention-days: 30
-
   publish-release:
     name: Publish verified Android release
     # The source-assembly release workflow owns the official main-branch release.
     # This workflow publishes branch QA builds only.
     if: github.event_name == 'push' && github.ref != 'refs/heads/main'
-    needs: [android, emulator-smoke]
+    needs: [android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -434,19 +374,17 @@ jobs:
         if: steps.publish_guard.outputs.publish == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-APK-build
+          name: RAFIQAK-1.2.2-release-packages
           path: release
 
-      - name: Record successful Android 11 emulator QA and refresh SHA-256 manifest
+      - name: Record verification scope and refresh SHA-256 manifest
         if: steps.publish_guard.outputs.publish == 'true'
         shell: bash
         run: |
           set -euo pipefail
           cat >> release/BUILD-INFO.txt <<'EOF'
-          Android 11 emulator QA: PASSED
-          Clean install and first-run setup: PASSED
-          Offline Quran, dashboard shortcuts and bottom navigation: PASSED
-          App process and crash smoke checks: PASSED
+          Emulator verification: NOT RUN (disabled by project request)
+          Release validation: Flutter analysis, Flutter tests, APK/AAB builds and APK signing verification PASSED
           EOF
           cd release
           sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
@@ -465,13 +403,11 @@ jobs:
             - Flutter static analysis and complete Flutter test suite.
             - Universal and ABI-specific release APK builds.
             - Signature verification against the existing public sideload certificate.
-            - Clean installation and first-run setup on an Android 11 emulator.
-            - Scanned Warsh image reader, printed surah navigation, page bookmarks and night-mode smoke tests.
-            - Separate bundled text search and Al-Muyassar tafsir smoke test; the old 604-page text index is not presented as the Warsh page index.
-            - Quran assets and core shortcut destinations opened with emulator Wi-Fi and mobile data disabled.
+            - Emulator-based installation and runtime verification are intentionally disabled by project request.
+            - Build gate: Flutter static analysis, complete Flutter test suite, universal and ABI-specific APK builds, AAB build, and signing-certificate verification.
 
             See BUILD-INFO.txt and SHA256SUMS.txt for build and integrity details.
-            The AAB is sideload-signed and is not a Google Play upload-signed bundle.
+            Emulator verification was not run. The AAB is sideload-signed and is not a Google Play upload-signed bundle.
           files: |
             release/RAFIQAK-Android.apk
             release/RAFIQAK-Android-arm64.apk
