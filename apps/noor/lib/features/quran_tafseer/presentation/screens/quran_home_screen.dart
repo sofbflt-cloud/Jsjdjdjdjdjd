@@ -10,6 +10,7 @@ import 'package:awan/features/quran_tafseer/presentation/quran_appearance.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/quran_bookmarks_screen.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/quran_reader_screen.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/quran_search_screen.dart';
+import 'package:awan/features/quran_tafseer/presentation/screens/tafsir_library_screen.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/warsh_mushaf_reader_screen.dart';
 
 /// The Quran tab: resume, the stop marker, and the index of the 114 surahs.
@@ -107,6 +108,45 @@ class QuranHomeScreen extends ConsumerWidget {
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const WarshMushafReaderScreen(),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Card(
+              elevation: 0,
+              color: palette.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: palette.accent.withOpacity(0.30)),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 7,
+                ),
+                leading: Icon(
+                  Icons.auto_stories_rounded,
+                  color: palette.accent,
+                  size: 30,
+                ),
+                title: Text(
+                  isArabic ? 'التفسير' : 'Tafsir',
+                  style: TextStyle(
+                    color: palette.text,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  isArabic
+                      ? 'اختر سورة وآية أو اقرأ تفسير السورة كاملة'
+                      : 'Choose a surah and ayah, or read the complete surah',
+                  style: TextStyle(color: palette.dim),
+                ),
+                trailing: Icon(Icons.chevron_left, color: palette.accent),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TafsirLibraryScreen(),
                   ),
                 ),
               ),
