@@ -25,8 +25,8 @@ EXPECTED_PAGES = 576
 IMAGE_WIDTH = 750
 IMAGE_HEIGHT = 1072
 INK_THRESHOLD = 232
-PADDING_X_FRACTION = 0.018
-PADDING_Y_FRACTION = 0.014
+PADDING_X_FRACTION = 0.007
+PADDING_Y_FRACTION = 0.007
 SOURCE_URLS = (
     "https://www.islamdoc.com/Coran/WARSH__MADINAH.pdf",
 )
@@ -233,6 +233,7 @@ def main() -> None:
             "trimmed_outer_white_margins": True,
             "trim_ink_threshold_grayscale": INK_THRESHOLD,
             "trim_padding_fraction": [PADDING_X_FRACTION, PADDING_Y_FRACTION],
+            "display_policy": "preserve full scanned page bounds; no viewport crop or rounded corners",
             "sample_clean_page_dimensions": size_samples,
             "cover_render_dpi": 144,
             "generated_image_bytes": total_bytes,
