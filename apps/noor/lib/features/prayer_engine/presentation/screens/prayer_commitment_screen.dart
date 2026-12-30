@@ -13,12 +13,16 @@ class PrayerCommitmentScreen extends StatefulWidget {
     required this.prayerAt,
     required this.delayMinutes,
     required this.onConfirm,
+    required this.onStopAdhan,
+    required this.onSnooze,
   });
 
   final PrayerName prayer;
   final DateTime prayerAt;
   final int delayMinutes;
   final Future<void> Function(String status) onConfirm;
+  final Future<void> Function() onStopAdhan;
+  final Future<bool> Function() onSnooze;
 
   @override
   State<PrayerCommitmentScreen> createState() => _PrayerCommitmentScreenState();
@@ -40,12 +44,45 @@ class _PrayerCommitmentScreenState extends State<PrayerCommitmentScreen> {
     });
   }
 
-  Future<void> _finish() async {
+  Future<void> _finish() => _finishWithStatus(_selected);
+
+  Future<void> _finishWithStatus(String status) async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      await widget.onConfirm(_selected);
+      await widget.onConfirm(status);
       if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _stopAdhan() async {
+    if (_saving) return;
+    try {
+      await widget.onStopAdhan();
+      if (!mounted) return;
+      final bool isArabic = Localizations.localeOf(context).languageCode == 'ar';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic ? 'تم إيقاف صوت الأذان.' : 'Adhan audio stopped.')),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _snooze() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final bool scheduled = await widget.onSnooze();
+      if (!mounted) return;
+      if (scheduled) {
+        Navigator.of(context).pop();
+      } else {
+        final bool isArabic = Localizations.localeOf(context).languageCode == 'ar';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(isArabic ? 'تعذّر تأجيل الأذان.' : 'Could not snooze the adhan.')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -182,6 +219,32 @@ class _PrayerCommitmentScreenState extends State<PrayerCommitmentScreen> {
                               label: Text(l10n.confirmPrayer, style: TextStyle(fontSize: 17 * scale, fontWeight: FontWeight.w900)),
                             ),
                           ),
+                           const SizedBox(height: 10),
+                           Wrap(
+                             spacing: 8,
+                             runSpacing: 8,
+                             alignment: WrapAlignment.center,
+                             children: <Widget>[
+                               OutlinedButton.icon(
+                                 onPressed: _saving ? null : _stopAdhan,
+                                 icon: const Icon(Icons.volume_off_outlined),
+                                 label: Text(Localizations.localeOf(context).languageCode == 'ar'
+                                     ? 'إيقاف صوت الأذان' : 'Stop adhan sound'),
+                               ),
+                               OutlinedButton.icon(
+                                 onPressed: _saving ? null : _snooze,
+                                 icon: const Icon(Icons.snooze_rounded),
+                                 label: Text(Localizations.localeOf(context).languageCode == 'ar'
+                                     ? 'تأجيل 5 دقائق' : 'Snooze 5 minutes'),
+                               ),
+                             ],
+                           ),
+                           TextButton(
+                             onPressed: _saving ? null : () => _finishWithStatus('ignored'),
+                             child: Text(Localizations.localeOf(context).languageCode == 'ar'
+                                 ? 'تجاهل' : 'Dismiss'),
+                           ),
+
                         ],
                       ),
                       const SizedBox(height: 12),

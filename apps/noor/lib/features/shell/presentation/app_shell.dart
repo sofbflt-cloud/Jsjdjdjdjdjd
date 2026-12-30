@@ -117,9 +117,12 @@ class _AppShellState extends ConsumerState<AppShell>
         !ref.read(settingsProvider).prayerFocusEnabled) {
       return;
     }
-    final String prefix = payload.startsWith('prayer-followup:')
-        ? 'prayer-followup:'
-        : 'prayer:';
+    final bool isSnooze = payload.startsWith('prayer-snooze:');
+    final String prefix = isSnooze
+        ? 'prayer-snooze:'
+        : payload.startsWith('prayer-followup:')
+            ? 'prayer-followup:'
+            : 'prayer:';
     if (!payload.startsWith(prefix)) return;
     final String rest = payload.substring(prefix.length);
     final int split = rest.indexOf(':');
@@ -141,7 +144,7 @@ class _AppShellState extends ConsumerState<AppShell>
       final DateTime at = day.timeOf(prayer).add(
         Duration(minutes: resolveDstMinutes(ref.read(settingsProvider).dstMode)),
       );
-      await _showPrayerFocus(prayer, at);
+      await _showPrayerFocus(prayer, at, allowSnoozed: isSnooze);
     } catch (_) {}
   }
 
@@ -174,15 +177,22 @@ class _AppShellState extends ConsumerState<AppShell>
     }
   }
 
-  Future<void> _showPrayerFocus(PrayerName prayer, DateTime at) async {
+  Future<void> _showPrayerFocus(
+    PrayerName prayer,
+    DateTime at, {
+    bool allowSnoozed = false,
+  }) async {
     if (!mounted || _focusVisible || _focusOpening ||
         !ref.read(settingsProvider).prayerFocusEnabled) return;
     _focusOpening = true;
     try {
-      if (await _confirmationStore.isConfirmed(prayer.key, at)) return;
+      if (!allowSnoozed &&
+          await _confirmationStore.isConfirmed(prayer.key, at)) return;
       if (!mounted) return;
       _focusVisible = true;
       final int delay = ref.read(settingsProvider).prayerFocusDelayMinutes;
+      final String prayerPayload =
+          'prayer:' + prayer.key + ':' + at.toIso8601String();
       await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute<void>(
           fullscreenDialog: true,
@@ -190,14 +200,33 @@ class _AppShellState extends ConsumerState<AppShell>
             prayer: prayer,
             prayerAt: at,
             delayMinutes: delay,
+            onStopAdhan: () async {
+              try {
+                await _prayerFocusChannel.invokeMethod<void>('stopPlayback');
+              } catch (_) {}
+            },
+            onSnooze: () async {
+              try {
+                final bool scheduled =
+                    await _prayerFocusChannel.invokeMethod<bool>(
+                          'snooze',
+                          <String, Object?>{'payload': prayerPayload},
+                        ) ??
+                        false;
+                if (scheduled) {
+                  await _confirmationStore.confirm(prayer.key, at, 'snoozed');
+                }
+                return scheduled;
+              } catch (_) {
+                return false;
+              }
+            },
             onConfirm: (String status) async {
               await _confirmationStore.confirm(prayer.key, at, status);
               try {
                 await _prayerFocusChannel.invokeMethod<void>(
                   'complete',
-                  <String, Object?>{
-                    'payload': 'prayer:' + prayer.key + ':' + at.toIso8601String(),
-                  },
+                  <String, Object?>{'payload': prayerPayload},
                 );
               } catch (_) {}
             },

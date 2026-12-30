@@ -28,8 +28,8 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
-import androidx.core.app.NotificationManagerCompat
 import android.os.Bundle
+import androidx.core.app.NotificationManagerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -136,20 +136,29 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun applyPrayerAlarmWindowFlags(source: Intent?) {
-        val payload = source?.getStringExtra("prayerPayload") ?: return
-        if (!payload.startsWith("prayer:")) return
-        // Manifest attributes cover API 27+, while these window flags keep
-        // full-screen adhan launches compatible with Android 6 and 7.
-        window.addFlags(
+        val payload = source?.getStringExtra("prayerPayload")
+        if (payload?.startsWith("prayer:") == true || payload?.startsWith("prayer-snooze:") == true) {
+            // Wake the display only for a genuine prayer alarm.
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            )
+        } else {
+            clearPrayerAlarmWindowFlags()
+        }
+    }
+
+    private fun clearPrayerAlarmWindowFlags() {
+        window.clearFlags(
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                 WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
         )
     }
 
     private fun capturePrayerPayload(source: Intent?) {
+        applyPrayerAlarmWindowFlags(source)
         val payload = source?.getStringExtra("prayerPayload") ?: return
         if (payload.isBlank()) return
-        applyPrayerAlarmWindowFlags(source)
         pendingPrayerPayload = payload
         prayerFocusChannel?.invokeMethod("openPrayerFocus", payload)
     }
@@ -180,13 +189,36 @@ class MainActivity : FlutterActivity() {
                     "complete" -> {
                         val prayerPayload = call.argument<String>("payload") ?: ""
                         if (prayerPayload.startsWith("prayer:")) {
-                            AdhanAlarm.cancelFollowUpForPrayer(applicationContext, prayerPayload)
+                            AdhanAlarm.completePrayer(applicationContext, prayerPayload)
                         }
+                        stopService(Intent(applicationContext, AdhanPlaybackService::class.java))
+                        try {
+                            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                                .cancel(AdhanNotification.ID)
+                        } catch (_: Exception) {}
+                        clearPrayerAlarmWindowFlags()
+                        result.success(null)
+                    }
+                    "stopPlayback" -> {
+                        stopService(Intent(applicationContext, AdhanPlaybackService::class.java))
                         try {
                             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                                 .cancel(AdhanNotification.ID)
                         } catch (_: Exception) {}
                         result.success(null)
+                    }
+                    "snooze" -> {
+                        val prayerPayload = call.argument<String>("payload") ?: ""
+                        val scheduled = AdhanAlarm.snooze(applicationContext, prayerPayload)
+                        if (scheduled) {
+                            stopService(Intent(applicationContext, AdhanPlaybackService::class.java))
+                            try {
+                                (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                                    .cancel(AdhanNotification.ID)
+                            } catch (_: Exception) {}
+                            clearPrayerAlarmWindowFlags()
+                        }
+                        result.success(scheduled)
                     }
                     "overlayAllowed" -> {
                         result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity.applicationContext))

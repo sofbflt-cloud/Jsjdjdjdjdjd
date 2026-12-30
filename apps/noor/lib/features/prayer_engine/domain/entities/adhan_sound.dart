@@ -88,7 +88,7 @@ enum AdhanSound {
   static const String systemReminderChannelId = 'awan.adhan.reminder.sound-v3';
   static const String silentReminderChannelId = 'awan.adhan.reminder-v3';
   static const String vibrateChannelId = 'awan.adhan.vibrate-v3';
-  static const String quietChannelId = 'awan.adhan.quiet-v3';
+  static const String quietChannelId = 'awan.adhan.quiet-v4';
 
   /// The channel that plays this clip for the adhan itself.
   String adhanChannelId() => rawResource == null

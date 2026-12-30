@@ -2,9 +2,9 @@
 """Apply the tested background-adhan Android implementation to clean assemblies.
 
 The release workflow starts from a pinned upstream source archive, not from the
-app directory committed on main. Keep these seven product-owned files as
-reviewable templates so the assembled APK retains the exact-alarm permission
-flow and the native alarm receiver when the upstream archive is refreshed.
+app directory committed on main. Keep the adhan domain model and native alarm
+files as reviewable templates so upstream refreshes retain the alarm, lock-screen
+recovery and playback contracts.
 """
 from __future__ import annotations
 
@@ -15,6 +15,14 @@ ROOT = Path(sys.argv[1]).resolve()
 TEMPLATES = Path(__file__).resolve().parent / "templates" / "background_adhan"
 
 FILES = {
+    "adhan_sound.dart": (
+        "lib/features/prayer_engine/domain/entities/adhan_sound.dart",
+        (
+            "quietChannelId = 'awan.adhan.quiet-v4'",
+            "static Set<String> get allChannelIds",
+            "static AdhanSound fromWire(String? wire)",
+        ),
+    ),
     "notification_service.dart": (
         "lib/core/services/notification_service.dart",
         (
@@ -58,6 +66,10 @@ FILES = {
         "android/app/src/main/kotlin/com/saip/awan/AdhanAlarm.kt",
         (
             "setFullScreenIntent(open, isPrayerAdhan && canUseFullScreen)",
+            "fun rearmAfterClockChange(context: Context)",
+            "fun snooze(context: Context, adhanPayload: String)",
+            "MISSED_PRAYER_GRACE_MS",
+            "class AdhanStopReceiver",
             "val isFullAdhan = channel.contains(\"s-adhan1\") || channel.contains(\"s-adhan2\")",
             "AdhanPlaybackService.start(context, title, body, channel, countdown, payload)",
             "rearmAfterTimeZoneChange",
@@ -93,8 +105,7 @@ FILES = {
             "android.permission.USE_FULL_SCREEN_INTENT",
             "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
             'android:name=".AdhanPlaybackService"',
-            'android:showWhenLocked="true"',
-            'android:turnScreenOn="true"',
+            'android:name=".AdhanStopReceiver"',
         ),
     ),
     "AdhanPlaybackService.kt": (
@@ -143,17 +154,30 @@ def main() -> None:
     native = (ROOT / FILES["AdhanAlarm.kt"][0]).read_text(encoding="utf-8")
     if "com.saip.awan.ADHAN_ALARM" not in native:
         raise SystemExit("The native adhan broadcast action is missing.")
-    if "AdhanAlarmReceiver" not in manifest or "AdhanBootReceiver" not in manifest:
-        raise SystemExit("AndroidManifest is missing the adhan or boot receiver.")
+    if ("AdhanAlarmReceiver" not in manifest or
+        "AdhanBootReceiver" not in manifest or
+        "AdhanStopReceiver" not in manifest):
+        raise SystemExit("AndroidManifest is missing an adhan, boot or stop receiver.")
     playback_path = ROOT / "android/app/src/main/kotlin/com/saip/awan/AdhanPlaybackService.kt"
     if ".AdhanPlaybackService" not in manifest or not playback_path.is_file():
         raise SystemExit("The full-length foreground adhan playback service is missing.")
     playback = playback_path.read_text(encoding="utf-8")
     if "FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK" not in playback or "player.setDataSource" not in playback:
         raise SystemExit("The adhan playback service is missing its foreground/audio contract.")
-    if "rearmAfterTimeZoneChange" not in native or "ACTION_MY_PACKAGE_REPLACED" not in native:
-        raise SystemExit("Adhan alarm recovery after timezone changes and app updates is missing.")
+    if ("rearmAfterTimeZoneChange" not in native or
+        "rearmAfterClockChange" not in native or
+        "MISSED_PRAYER_GRACE_MS" not in native or
+        "snooze(context: Context, adhanPayload: String)" not in native or
+        "ACTION_MY_PACKAGE_REPLACED" not in native):
+        raise SystemExit("Adhan recovery, clock changes, snooze or app-update handling is missing.")
 
+
+    schedule_section = native.split("fun schedule(", 1)[1].split("fun cancelAll(", 1)[0]
+    if schedule_section.count('val payload = entry.optString("payload")') != 1:
+        raise SystemExit("AdhanAlarm.schedule must declare the payload only once.")
+    main_activity = (ROOT / FILES["MainActivity.kt"][0]).read_text(encoding="utf-8")
+    if '"stopPlayback"' not in main_activity or '"snooze"' not in main_activity:
+        raise SystemExit("MainActivity is missing the adhan stop or snooze method-channel action.")
     print(
         "Background adhan integration applied: exact alarms, sound channels, "
         "lock-screen full-screen intent, boot receiver and guided permissions."

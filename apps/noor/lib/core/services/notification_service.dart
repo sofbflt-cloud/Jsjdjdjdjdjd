@@ -669,10 +669,10 @@ id: request.id
         kAdhanQuietChannelId,
         adhanName,
         description: adhanDescription,
-        importance: Importance.defaultImportance,
+        importance: Importance.high,
         playSound: false,
         enableVibration: false,
-        audioAttributesUsage: AudioAttributesUsage.notification,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
       ),
     );
     await android.createNotificationChannel(
