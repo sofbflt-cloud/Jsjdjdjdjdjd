@@ -316,7 +316,7 @@ jobs:
           flutter test: PASSED
           APK and AAB release builds: PASSED
           APK signature, applicationId, target SDK and ABI verification: PASSED
-          Emulator verification: PENDING API 35 x86_64 clean install, launch, Warsh navigation, Quran text font controls and offline smoke test.
+          Emulator verification: run immediately after packaging; result appended after the emulator gate.
           EOF
           sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
           cd ..
@@ -337,13 +337,13 @@ jobs:
             set -euo pipefail
             mkdir -p emulator-smoke
             {
-              echo "API level: $(adb shell getprop ro.build.version.sdk | tr -d '\\r')"
-              echo "ABI: $(adb shell getprop ro.product.cpu.abi | tr -d '\\r')"
-              echo "Resolution: $(adb shell wm size | tail -n 1 | tr -d '\\r')"
-              echo "Density: $(adb shell wm density | tail -n 1 | tr -d '\\r')"
+              echo "API level: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+              echo "ABI: $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+              echo "Resolution: $(adb shell wm size | tail -n 1 | tr -d '\r')"
+              echo "Density: $(adb shell wm density | tail -n 1 | tr -d '\r')"
             } | tee emulator-smoke/device-config.txt
-            test "$(adb shell getprop ro.build.version.sdk | tr -d '\\r')" -ge 35
-            test "$(adb shell getprop ro.product.cpu.abi | tr -d '\\r')" = "x86_64"
+            test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 35
+            test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = "x86_64"
 
             # The universal APK contains the phone ABIs and must install and launch on
             # this x86_64 guest before the deeper runtime journey is run on the split APK.
@@ -357,9 +357,7 @@ jobs:
             adb shell am force-stop com.saip.awan
             adb uninstall com.saip.awan
 
-            python3 tools/android_emulator_smoke.py \\
-              --current-apk release/RAFIQAK-Android-x86_64.apk \\
-              --output emulator-smoke/runtime
+            python3 tools/android_emulator_smoke.py --current-apk release/RAFIQAK-Android-x86_64.apk --output emulator-smoke/runtime
 
       - name: Record successful emulator verification in release manifest
         shell: bash
@@ -374,6 +372,15 @@ jobs:
           cd release
           sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
+
+      - name: Upload Android emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.3-emulator-evidence
+          path: emulator-smoke/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload Android release packages
         uses: actions/upload-artifact@v4
