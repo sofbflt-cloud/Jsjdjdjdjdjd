@@ -367,8 +367,15 @@ id: request.id
         }
         // Older Android releases do not expose the runtime notification
         // permission; a null result there means no prompt is required.
+        final bool? runtimePermission =
+            await android.requestNotificationsPermission();
+        // Android 8–12 has no POST_NOTIFICATIONS runtime prompt, but users can
+        // still disable every app notification in system settings. Always read
+        // the OS state after the request instead of treating a null prompt result
+        // as proof that notifications are enabled.
+        final Map<String, bool> osStatus = await readAndroidPermissionStatus();
         final bool granted =
-            await android.requestNotificationsPermission() ?? true;
+            (runtimePermission ?? true) && (osStatus['notifications'] ?? false);
         if (!granted) {
           _lastError = 'notifications_permission_denied';
           return false;
