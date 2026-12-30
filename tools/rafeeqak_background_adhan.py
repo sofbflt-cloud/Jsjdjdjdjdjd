@@ -138,6 +138,7 @@ FILES = {
             "isPhoneCallActive()",
             "Permanent audio-focus loss outside a call; keeping adhan audible.",
             "START_REDELIVER_INTENT",
+            "payload.startsWith(\"prayer-snooze:\")",
             "STREAM_ALARM",
             "player.setDataSource(this, soundUri)",
             "ACTION_STOP",

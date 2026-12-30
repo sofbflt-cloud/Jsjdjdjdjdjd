@@ -309,7 +309,11 @@ class AdhanPlaybackService : Service() {
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(openPendingIntent)
-            .setFullScreenIntent(openPendingIntent, payload.startsWith("prayer:") && fullScreenAllowed)
+            .setFullScreenIntent(
+                openPendingIntent,
+                (payload.startsWith("prayer:") || payload.startsWith("prayer-snooze:")) &&
+                    fullScreenAllowed,
+            )
             .addAction(
                 Notification.Action.Builder(
                     android.R.drawable.ic_media_pause,
