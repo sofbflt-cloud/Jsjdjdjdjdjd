@@ -260,6 +260,7 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
   Future<void> _playNextAfterCompletion() async {
     if (_activeReligiousTrack != null) {
       // A finished episode must restart from zero when selected again.
+      await _player.seek(Duration.zero);
       await _saveReligiousResume(position: Duration.zero);
       if (_religiousIndex + 1 < _religiousQueue.length) {
         _activeReligiousTrack = null;
@@ -396,6 +397,9 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
       if (!_ready) {
         await _loadReligiousTrack(_religiousIndex, autoPlay: true);
       } else {
+        if (_player.processingState == ProcessingState.completed) {
+          await _player.seek(Duration.zero);
+        }
         await _player.play();
       }
       return;
