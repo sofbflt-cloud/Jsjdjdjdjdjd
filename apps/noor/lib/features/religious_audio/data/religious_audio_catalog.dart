@@ -44,10 +44,10 @@ class ReligiousAudioCatalog {
     'https://www.spreaker.com/show/5787010/episodes/feed',
     // السيرة النبوية — مصطفى حسني (RSS).
     'https://anchor.fm/s/ef0fe82c/podcast/rss',
-    // Hadith4 — Hadith Islamic audio platform (RSS).
-    'https://anchor.fm/s/e968f954/podcast/rss',
-    // القرآن الكريم-حديث — Hadith Islamic audio platform (RSS).
-    'https://anchor.fm/s/11080c24c/podcast/rss',
+    // صحيح البخاري — Arabic hadith collection (RSS).
+    'https://anchor.fm/s/56e3ce10/podcast/rss',
+    // مختصر صحيح البخاري — Podcast Record (Simplecast RSS).
+    'https://feeds.simplecast.com/CYPh14B4',
   ];
 
   static Future<List<ReligiousAudioTrack>> load() async {
