@@ -276,16 +276,26 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "openAdhanDndSettings" -> {
+                        val notificationManager =
+                            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                         try {
-                            startActivity(Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS))
+                            // Reading the priority-category allow-list requires
+                            // Notification Policy access. Grant that first; on
+                            // the next visit take the user straight to alarm priority.
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                                !notificationManager.isNotificationPolicyAccessGranted
+                            ) {
+                                startActivity(
+                                    Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                                )
+                            } else {
+                                startActivity(
+                                    Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)
+                                )
+                            }
                             result.success(true)
                         } catch (_: Exception) {
-                            try {
-                                startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-                                result.success(true)
-                            } catch (_: Exception) {
-                                result.success(false)
-                            }
+                            result.success(false)
                         }
                     }
                     "batteryOptimizationExempt" -> {
