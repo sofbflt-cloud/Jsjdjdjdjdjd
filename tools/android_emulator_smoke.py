@@ -1063,6 +1063,56 @@ def main() -> int:
             raise RuntimeError("The preserved text Quran reader could not be opened.")
         if not wait_for(["الحمد لله رب العالمين", "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ"], timeout=35):
             raise RuntimeError("The offline text Quran reader did not render Al-Fatiha.")
+
+        def observed_quran_font_size() -> int | None:
+            root = dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
+            for node in root.iter("node"):
+                for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", "")):
+                    match = re.search(
+                        r"(?:Quran font size|حجم خط القرآن)\\s*[:：]\\s*(\\d+)",
+                        value,
+                        flags=re.IGNORECASE,
+                    )
+                    if match:
+                        return int(match.group(1))
+            return None
+
+        def wait_for_quran_font_size(expected: int, timeout: float = 12) -> bool:
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                if observed_quran_font_size() == expected:
+                    return True
+                time.sleep(0.5)
+            return False
+
+        initial_font_size = observed_quran_font_size()
+        if initial_font_size is None:
+            raise RuntimeError("The text Quran reader did not expose its accessible font-size value.")
+        if not tap_labels(
+            ["تكبير خط القرآن", "Increase Quran font size"],
+            timeout=18,
+            scroll=False,
+            report=interactions,
+        ):
+            raise RuntimeError("The Quran font increase control could not be activated.")
+        if not wait_for_quran_font_size(initial_font_size + 2):
+            raise RuntimeError("Increasing the Quran font did not update the rendered size by two points.")
+        screenshot(args.output, "08-quran-font-increased.png")
+        if not tap_labels(
+            ["تصغير خط القرآن", "Decrease Quran font size"],
+            timeout=18,
+            scroll=False,
+            report=interactions,
+        ):
+            raise RuntimeError("The Quran font decrease control could not be activated.")
+        if not wait_for_quran_font_size(initial_font_size):
+            raise RuntimeError("Decreasing the Quran font did not restore the original size.")
+        report["checks"]["quran_font_increase_and_decrease"] = {
+            "initial_size": initial_font_size,
+            "increased_size": initial_font_size + 2,
+            "restored_size": initial_font_size,
+        }
+
         verse_labels = [
             "الحمد لله رب العالمين",
             "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ",
