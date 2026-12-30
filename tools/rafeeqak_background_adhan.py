@@ -15,6 +15,27 @@ ROOT = Path(sys.argv[1]).resolve()
 TEMPLATES = Path(__file__).resolve().parent / "templates" / "background_adhan"
 
 FILES = {
+    "app_shell.dart": (
+        "lib/features/shell/presentation/app_shell.dart",
+        (
+            "allowSnoozed: isSnooze",
+            "onStopAdhan:",
+            "onSnooze:",
+            "_scheduleMaintenanceRequested",
+            "ref.listen<AppSettings>",
+        ),
+    ),
+    "prayer_commitment_screen.dart": (
+        "lib/features/prayer_engine/presentation/screens/prayer_commitment_screen.dart",
+        (
+            "onStopAdhan",
+            "onSnooze",
+            "إيقاف صوت الأذان",
+            "تأجيل 5 دقائق",
+            "minutes remaining",
+            "prayerStarted",
+        ),
+    ),
     "adhan_sound.dart": (
         "lib/features/prayer_engine/domain/entities/adhan_sound.dart",
         (
@@ -180,6 +201,16 @@ def main() -> None:
     main_activity = (ROOT / FILES["MainActivity.kt"][0]).read_text(encoding="utf-8")
     if '"stopPlayback"' not in main_activity or '"snooze"' not in main_activity:
         raise SystemExit("MainActivity is missing the adhan stop or snooze method-channel action.")
+    app_shell = (ROOT / FILES["app_shell.dart"][0]).read_text(encoding="utf-8")
+    if ("allowSnoozed: isSnooze" not in app_shell or
+        "onStopAdhan:" not in app_shell or
+        "onSnooze:" not in app_shell):
+        raise SystemExit("AppShell does not route the snoozed event or focus controls.")
+    focus_screen = (ROOT / FILES["prayer_commitment_screen.dart"][0]).read_text(encoding="utf-8")
+    if ("تأجيل 5 دقائق" not in focus_screen or
+        "إيقاف صوت الأذان" not in focus_screen or
+        "minutes remaining" not in focus_screen):
+        raise SystemExit("Prayer focus screen is missing stop, snooze or remaining-time controls.")
     print(
         "Background adhan integration applied: exact alarms, sound channels, "
         "lock-screen full-screen intent, boot receiver and guided permissions."

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import datetime, timedelta
 import re
 import subprocess
 import sys
@@ -1149,6 +1150,74 @@ def main() -> int:
     # The Quran must open from bundled text and index assets, not an external PDF.
     verify_internal_quran(report, interactions)
     verify_quran_offline(report, interactions)
+
+    # Exercise the production MainActivity -> Flutter prayer-focus route.
+    # Turn the display off first, then open a next-day prayer that should
+    # already exist in the rolling native schedule.
+    tomorrow = datetime.now().date() + timedelta(days=1)
+    prayer_date = tomorrow.isoformat() + "T00:00:00.000"
+    prayer_payload = f"prayer:fajr:{prayer_date}"
+
+    adb("shell", "input", "keyevent", "223", check=False)
+    time.sleep(1.5)
+    focus_launch = adb(
+        "shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity",
+        "--es", "prayerPayload", prayer_payload,
+        check=False, capture=True, timeout=75,
+    )
+    if "Error:" in focus_launch or "Exception" in focus_launch:
+        raise RuntimeError(f"Could not launch the prayer focus intent: {focus_launch[-1200:]}")
+    prayer_focus_controls = [
+        "إيقاف صوت الأذان", "Stop adhan sound",
+        "تأجيل 5 دقائق", "Snooze 5 minutes",
+    ]
+    if not wait_for(prayer_focus_controls, timeout=75):
+        hierarchy = dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
+        (args.output / "adhan-focus-hierarchy.xml").write_bytes(
+            ET.tostring(hierarchy, encoding="utf-8")
+        )
+        raise RuntimeError("The prayer focus screen did not open over the locked display.")
+    report["checks"]["adhan_focus_opened_from_locked_display"] = True
+    screenshot(args.output, "08-adhan-focus-lockscreen.png")
+
+    if not tap_labels(
+        ["إيقاف صوت الأذان", "Stop adhan sound"],
+        timeout=25, scroll=True, report=interactions,
+    ):
+        raise RuntimeError("The prayer focus screen did not expose its stop-audio control.")
+    report["checks"]["adhan_stop_action_invoked"] = True
+
+    if not tap_labels(
+        ["تأجيل 5 دقائق", "Snooze 5 minutes"],
+        timeout=25, scroll=True, report=interactions,
+    ):
+        raise RuntimeError("The prayer focus screen did not expose its five-minute snooze control.")
+    if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
+        raise RuntimeError("The prayer focus screen did not close after its snooze was scheduled.")
+    report["checks"]["adhan_five_minute_snooze_scheduled"] = True
+
+    # A snoozed event must reopen focus even though the original prayer is
+    # already stored as snoozed in the confirmation store.
+    snoozed_payload = f"prayer-snooze:fajr:{prayer_date}"
+    snoozed_launch = adb(
+        "shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity",
+        "--es", "prayerPayload", snoozed_payload,
+        check=False, capture=True, timeout=75,
+    )
+    if "Error:" in snoozed_launch or "Exception" in snoozed_launch:
+        raise RuntimeError(f"Could not launch the snoozed prayer intent: {snoozed_launch[-1200:]}")
+    if not wait_for(prayer_focus_controls, timeout=60):
+        raise RuntimeError("The snoozed prayer event did not reopen the prayer focus screen.")
+    report["checks"]["snoozed_prayer_reopened_focus_screen"] = True
+    if not tap_labels(
+        ["تجاهل", "Dismiss"],
+        timeout=25, scroll=True, report=interactions,
+    ):
+        raise RuntimeError("The prayer focus screen did not expose its dismiss action.")
+    if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
+        raise RuntimeError("The prayer focus screen did not close after dismiss.")
+    report["checks"]["adhan_dismiss_action_invoked"] = True
+    screenshot(args.output, "09-dashboard-after-adhan-controls.png")
 
 
     # Exercise all eight dashboard quick actions one at a time. The individual

@@ -19,7 +19,7 @@ density="$(adb shell wm density | tail -n 1 | tr -d '\r')"
   printf 'Density: %s\n' "$density"
 } | tee emulator-smoke/device-config.txt
 
-test "$api_level" -ge 35
+test "$api_level" -eq 34
 test "$abi" = "x86_64"
 
 # Validate the universal package first, then exercise the x86_64 split.
@@ -36,5 +36,6 @@ adb shell am force-stop com.saip.awan
 adb uninstall com.saip.awan
 
 python3 tools/android_emulator_smoke.py \
+  --previous-apk release/RAFIQAK-Android-x86_64-previous.apk \
   --current-apk release/RAFIQAK-Android-x86_64.apk \
   --output emulator-smoke/runtime
