@@ -71,20 +71,43 @@ class AdhanPlaybackService : Service() {
     private var stopping = false
     private var pausedForFocus = false
 
+    private fun isPhoneCallActive(): Boolean {
+        val manager = audioManager
+            ?: (getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+        return manager.mode == AudioManager.MODE_IN_CALL ||
+            manager.mode == AudioManager.MODE_IN_COMMUNICATION ||
+            manager.mode == AudioManager.MODE_RINGTONE
+    }
+
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
-            AudioManager.AUDIOFOCUS_LOSS -> stopPlayback()
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                if (isPhoneCallActive()) {
+                    stopPlayback()
+                } else {
+                    // A music/navigation app must not cancel a scheduled prayer call.
+                    Log.w(TAG, "Permanent audio-focus loss outside a call; keeping adhan audible.")
+                    mediaPlayer?.let { player ->
+                        runCatching { player.setVolume(1.0f, 1.0f) }
+                    }
+                }
+            }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                // A short system prompt must not destroy the scheduled adhan.
-                mediaPlayer?.let { player ->
-                    runCatching { player.pause() }
-                    pausedForFocus = true
+                if (isPhoneCallActive()) {
+                    mediaPlayer?.let { player ->
+                        runCatching { player.pause() }
+                        pausedForFocus = true
+                    }
+                } else {
+                    // Duck for short prompts, but do not pause or discard the adhan.
+                    mediaPlayer?.let { player ->
+                        runCatching { player.setVolume(0.35f, 0.35f) }
+                    }
                 }
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                // Keep the adhan audible under a brief navigation prompt.
                 mediaPlayer?.let { player ->
-                    runCatching { player.setVolume(0.35f, 0.35f) }
+                    runCatching { player.setVolume(0.25f, 0.25f) }
                 }
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
