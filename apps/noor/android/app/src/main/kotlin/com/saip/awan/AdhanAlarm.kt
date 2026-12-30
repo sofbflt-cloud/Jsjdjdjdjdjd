@@ -330,9 +330,24 @@ object AdhanAlarm {
             "timeZoneId" to prayer.optString("timeZoneId"),
             "payload" to snoozePrefix,
         ))
-        val armed = schedule(context, items) > 0
-        Log.i(TAG, "prayer snooze scheduled=$armed id=$snoozeId")
-        return armed
+        // schedule() returns the number of every prayer alarm accepted in the
+        // rebuilt plan. Check this exact snooze id instead of treating some
+        // unrelated upcoming prayer as proof that the snooze itself was armed.
+        schedule(context, items)
+        val persisted = readPlan(context)
+        var snoozeArmed = false
+        for (index in 0 until persisted.length()) {
+            val entry = persisted.optJSONObject(index) ?: continue
+            if (entry.optInt("id", -1) == snoozeId &&
+                entry.optString("payload") == snoozePrefix &&
+                entry.optLong("at", 0L) > System.currentTimeMillis()
+            ) {
+                snoozeArmed = true
+                break
+            }
+        }
+        Log.i(TAG, "prayer snooze scheduled=$snoozeArmed id=$snoozeId")
+        return snoozeArmed
     }
 
     /** Persist delivery before starting audio so boot recovery cannot replay it. */
