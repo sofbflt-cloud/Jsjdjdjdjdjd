@@ -66,7 +66,13 @@ class _PrayerCommitmentScreenState extends State<PrayerCommitmentScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(isArabic ? 'تم إيقاف صوت الأذان.' : 'Adhan audio stopped.')),
       );
-    } catch (_) {}
+    } catch (_) {
+      if (!mounted) return;
+      final bool isArabic = Localizations.localeOf(context).languageCode == 'ar';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isArabic ? 'تعذّر إيقاف صوت الأذان.' : 'Could not stop the adhan sound.')),
+      );
+    }
   }
 
   Future<void> _snooze() async {

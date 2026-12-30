@@ -310,42 +310,42 @@ class _AppShellState extends ConsumerState<AppShell>
       do {
         _scheduleMaintenanceRequested = false;
         final AppSettings settings = ref.read(settingsProvider);
-      final PrayerRepository repository = ref.read(prayerRepositoryProvider);
-      final notificationService = ref.read(notificationServiceProvider);
-      final prefs = ref.read(sharedPreferencesProvider);
-      await repository.ensureNotificationChannels();
-      await repository.refreshLockScreenCard();
+        final PrayerRepository repository = ref.read(prayerRepositoryProvider);
+        final notificationService = ref.read(notificationServiceProvider);
+        final prefs = ref.read(sharedPreferencesProvider);
+        await repository.ensureNotificationChannels();
+        await repository.refreshLockScreenCard();
 
-      final String scheduleSignature =
-          _buildAdhanScheduleSignature(settings);
-      final bool settingsChanged =
-          prefs.getString(_adhanScheduleSettingsKey) != scheduleSignature;
+        final String scheduleSignature =
+            _buildAdhanScheduleSignature(settings);
+        final bool settingsChanged =
+            prefs.getString(_adhanScheduleSettingsKey) != scheduleSignature;
 
-      if (!settings.isAdhanEnabled) {
-        if (settingsChanged) {
-          await repository.cancelNotifications();
-          await prefs.setString(_adhanScheduleSettingsKey, scheduleSignature);
-        }
-      } else {
-        final int pending = await notificationService.pendingCount();
-        final int enabledPrayerCount = PrayerName.obligatory
-            .where((PrayerName prayer) => settings.isPrayerEnabled(prayer.key))
-            .length;
-        final int sevenDayRunway = enabledPrayerCount * 7;
-        if (settingsChanged || pending < sevenDayRunway) {
-          await repository.scheduleNotifications(
-            days: AppConstants.notificationDaysAhead,
-          );
-          await prefs.setString(_adhanScheduleSettingsKey, scheduleSignature);
-          if (mounted) ref.invalidate(pendingAdhanCountProvider);
-        }
-      }
-
-        if (settings.salawatReminderEnabled) {
-          await notificationService.ensureCommunityRemindersEnabled();
+        if (!settings.isAdhanEnabled) {
+          if (settingsChanged) {
+            await repository.cancelNotifications();
+            await prefs.setString(_adhanScheduleSettingsKey, scheduleSignature);
+          }
         } else {
-          await notificationService.cancelCommunityReminders();
+          final int pending = await notificationService.pendingCount();
+          final int enabledPrayerCount = PrayerName.obligatory
+              .where((PrayerName prayer) => settings.isPrayerEnabled(prayer.key))
+              .length;
+          final int sevenDayRunway = enabledPrayerCount * 7;
+          if (settingsChanged || pending < sevenDayRunway) {
+            await repository.scheduleNotifications(
+              days: AppConstants.notificationDaysAhead,
+            );
+            await prefs.setString(_adhanScheduleSettingsKey, scheduleSignature);
+            if (mounted) ref.invalidate(pendingAdhanCountProvider);
+          }
         }
+
+          if (settings.salawatReminderEnabled) {
+            await notificationService.ensureCommunityRemindersEnabled();
+          } else {
+            await notificationService.cancelCommunityReminders();
+          }
       } while (_scheduleMaintenanceRequested && mounted);
     } catch (error, stackTrace) {
       debugPrint('Background notification maintenance failed: $error');

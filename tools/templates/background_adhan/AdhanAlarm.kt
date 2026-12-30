@@ -92,6 +92,14 @@ object AdhanAlarm {
                 .put("payload", raw["payload"] as? String ?: "")
             try {
                 val payload = entry.optString("payload")
+                if (payload.startsWith("prayer:") || payload.startsWith("prayer-snooze:")) {
+                    // A new pending occurrence with this id must not inherit a
+                    // delivery marker left by an earlier occurrence.
+                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                        .edit()
+                        .remove(DELIVERED_KEY_PREFIX + id)
+                        .apply()
+                }
                 val actualPrayerAlarm = payload.startsWith("prayer:") ||
                     payload.startsWith("prayer-snooze:")
                 arm(
