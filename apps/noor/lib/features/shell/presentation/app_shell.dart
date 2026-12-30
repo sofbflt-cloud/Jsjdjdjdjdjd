@@ -50,6 +50,7 @@ class _AppShellState extends ConsumerState<AppShell>
   bool _focusOpening = false;
   bool _focusCheckInProgress = false;
   bool _scheduleMaintenanceInProgress = false;
+  bool _scheduleMaintenanceRequested = false;
   bool _startupReady = false;
   static const String _adhanScheduleSettingsKey =
       'rafeeqak.adhan_schedule_signature.v1';
@@ -299,10 +300,16 @@ class _AppShellState extends ConsumerState<AppShell>
   }
 
   Future<void> _topUpAdhanSchedule() async {
-    if (!mounted || _scheduleMaintenanceInProgress) return;
+    if (!mounted) return;
+    if (_scheduleMaintenanceInProgress) {
+      _scheduleMaintenanceRequested = true;
+      return;
+    }
     _scheduleMaintenanceInProgress = true;
     try {
-      final AppSettings settings = ref.read(settingsProvider);
+      do {
+        _scheduleMaintenanceRequested = false;
+        final AppSettings settings = ref.read(settingsProvider);
       final PrayerRepository repository = ref.read(prayerRepositoryProvider);
       final notificationService = ref.read(notificationServiceProvider);
       final prefs = ref.read(sharedPreferencesProvider);
@@ -334,11 +341,12 @@ class _AppShellState extends ConsumerState<AppShell>
         }
       }
 
-      if (settings.salawatReminderEnabled) {
-        await notificationService.ensureCommunityRemindersEnabled();
-      } else {
-        await notificationService.cancelCommunityReminders();
-      }
+        if (settings.salawatReminderEnabled) {
+          await notificationService.ensureCommunityRemindersEnabled();
+        } else {
+          await notificationService.cancelCommunityReminders();
+        }
+      } while (_scheduleMaintenanceRequested && mounted);
     } catch (error, stackTrace) {
       debugPrint('Background notification maintenance failed: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -392,6 +400,16 @@ class _AppShellState extends ConsumerState<AppShell>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AppSettings>(settingsProvider, (previous, next) {
+      if (previous == null) return;
+      // A location, calculation method, timezone, enabled-prayer or alert
+      // preference change must replace the native month schedule immediately.
+      // UI-only changes are filtered by the stable schedule signature.
+      if (_buildAdhanScheduleSignature(previous) !=
+          _buildAdhanScheduleSignature(next)) {
+        unawaited(_topUpAdhanSchedule());
+      }
+    });
     final AppLocalizations l10n = context.l10n;
     final AppUiSettings ui = ref.watch(appSettingsProvider);
 
