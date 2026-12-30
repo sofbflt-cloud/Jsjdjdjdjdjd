@@ -38,6 +38,10 @@ jobs:
   android:
     name: Analyze, test and build Android release
     runs-on: ubuntu-latest
+    # The emulator runner action's child process must inherit this at job scope.
+    # Without it, hosted runners without KVM fall back to unsupported -accel off.
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
     timeout-minutes: 120
     steps:
       - name: Check out the exact feature branch commit
@@ -323,11 +327,6 @@ jobs:
 
       - name: Verify universal and x86_64 APKs on a configured Android emulator
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # GitHub-hosted runners without KVM must explicitly opt in to the
-          # emulator's TCG software CPU backend; current emulator versions
-          # reject the runner action's automatic "-accel off" fallback otherwise.
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
