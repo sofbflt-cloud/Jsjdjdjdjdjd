@@ -201,9 +201,7 @@ class _AppShellState extends ConsumerState<AppShell>
             prayerAt: at,
             delayMinutes: delay,
             onStopAdhan: () async {
-              try {
-                await _prayerFocusChannel.invokeMethod<void>('stopPlayback');
-              } catch (_) {}
+              await _prayerFocusChannel.invokeMethod<void>('stopPlayback');
             },
             onSnooze: () async {
               try {

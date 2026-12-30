@@ -209,16 +209,30 @@ class MainActivity : FlutterActivity() {
                     }
                     "snooze" -> {
                         val prayerPayload = call.argument<String>("payload") ?: ""
-                        val scheduled = AdhanAlarm.snooze(applicationContext, prayerPayload)
-                        if (scheduled) {
-                            stopService(Intent(applicationContext, AdhanPlaybackService::class.java))
+                        val appContext = applicationContext
+                        alarmExecutor.execute {
                             try {
-                                (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-                                    .cancel(AdhanNotification.ID)
-                            } catch (_: Exception) {}
-                            clearPrayerAlarmWindowFlags()
+                                val scheduled = AdhanAlarm.snooze(appContext, prayerPayload)
+                                if (scheduled) {
+                                    appContext.stopService(
+                                        Intent(appContext, AdhanPlaybackService::class.java)
+                                    )
+                                    try {
+                                        (appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                                            .cancel(AdhanNotification.ID)
+                                    } catch (_: Exception) {}
+                                }
+                                runOnUiThread {
+                                    if (scheduled) clearPrayerAlarmWindowFlags()
+                                    result.success(scheduled)
+                                }
+                            } catch (error: Exception) {
+                                Log.e("AwanAdhanAlarm", "snooze scheduling failed", error)
+                                runOnUiThread {
+                                    result.error("adhan_snooze_failed", error.message, null)
+                                }
+                            }
                         }
-                        result.success(scheduled)
                     }
                     "overlayAllowed" -> {
                         result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity.applicationContext))
