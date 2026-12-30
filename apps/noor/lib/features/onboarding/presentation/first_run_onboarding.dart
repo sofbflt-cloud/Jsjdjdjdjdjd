@@ -592,24 +592,36 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
             onTap: () => _runPermissionAction(_openBatterySettings),
           ),
         ],
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.75),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _green.withValues(alpha: 0.10)),
+        const SizedBox(height: 8),
+        const Text(
+          'أذونات إضافية حسب الميزة',
+          textAlign: TextAlign.right,
+          style: TextStyle(
+            color: _green,
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
           ),
-          child: const Text(
-            'أذونات عند الحاجة فقط: الميكروفون لفحص التلاوة، والتقويم عند '
-            'تفعيل إضافة الصلوات إلى جدولك، وعدم الإزعاج عند تشغيل الوضع الصامت '
-            'التلقائي. لن يطلبها التطبيق قبل استخدام هذه الميزات.',
-            style: TextStyle(
-              color: Color(0xFF59645F),
-              fontSize: 12,
-              height: 1.7,
-            ),
-          ),
+        ),
+        const SizedBox(height: 8),
+        _onDemandPermissionInfo(
+          Icons.mic_none_rounded,
+          'الميكروفون',
+          'يُطلب فقط عند تشغيل فحص التلاوة الصوتي.',
+        ),
+        _onDemandPermissionInfo(
+          Icons.calendar_month_outlined,
+          'التقويم',
+          'يُطلب عند تفعيل إضافة أوقات الصلاة إلى تقويم الجهاز.',
+        ),
+        _onDemandPermissionInfo(
+          Icons.do_not_disturb_on_outlined,
+          'عدم الإزعاج',
+          'يُطلب فقط عند تشغيل كتم الهاتف تلقائيًا وقت الصلاة.',
+        ),
+        _onDemandPermissionInfo(
+          Icons.picture_in_picture_alt_outlined,
+          'الظهور فوق التطبيقات',
+          'يُطلب فقط عند تفعيل ميزة النافذة العائمة إن كانت متاحة.',
         ),
         if (_statusMessage != null) ...<Widget>[
           const SizedBox(height: 12),
@@ -624,6 +636,61 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
           ),
         ],
       ],
+    );
+  }
+
+  Widget _onDemandPermissionInfo(
+    IconData icon,
+    String title,
+    String description,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, color: _green, size: 21),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Color(0xFF243C34),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    description,
+                    style: const TextStyle(
+                      color: Color(0xFF65716B),
+                      fontSize: 10,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Text(
+              'عند الحاجة',
+              style: TextStyle(
+                color: _green,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -762,7 +829,13 @@ class _FirstRunOnboardingState extends ConsumerState<FirstRunOnboarding>
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                 ),
         ),
-        const SizedBox(height: 6),
+        TextButton.icon(
+          onPressed: _busy ? null : () => openAppSettings(),
+          icon: const Icon(Icons.settings_outlined, size: 18),
+          label: const Text('فتح إعدادات التطبيق'),
+          style: TextButton.styleFrom(foregroundColor: _green),
+        ),
+        const SizedBox(height: 2),
         Text(
           ready
               ? 'اكتملت الأذونات الأساسية.'
