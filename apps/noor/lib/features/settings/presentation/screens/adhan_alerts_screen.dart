@@ -628,6 +628,28 @@ class _PrayerAlertCard extends StatelessWidget {
               ),
             ),
             SizedBox(height: 6.h),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4.w),
+              child: Text(
+                mode == AdhanAlertMode.tone
+                    ? (Localizations.localeOf(context).languageCode == 'ar'
+                        ? 'سيعمل صوت الأذان الكامل لهذا الوقت. تأكد من رفع مستوى صوت المنبّه.'
+                        : 'The full adhan will play for this prayer. Keep alarm volume above zero.')
+                    : (Localizations.localeOf(context).languageCode == 'ar'
+                        ? (mode == AdhanAlertMode.vibrate
+                            ? 'الوضع الحالي: اهتزاز فقط، بدون تشغيل صوت الأذان.'
+                            : 'الوضع الحالي: تنبيه هادئ بدون صوت الأذان.')
+                        : (mode == AdhanAlertMode.vibrate
+                            ? 'Current mode: vibration only; the adhan audio will not play.'
+                            : 'Current mode: quiet; the adhan audio will not play.')),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: mode == AdhanAlertMode.tone
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline,
+                ),
+              ),
+            ),
+            SizedBox(height: 6.h),
             if (!silentEnabled)
               Align(
                 alignment: AlignmentDirectional.centerStart,
