@@ -36,6 +36,6 @@ adb shell am force-stop com.saip.awan
 adb uninstall com.saip.awan
 
 python3 tools/android_emulator_smoke.py \
-  --previous-apk release/RAFIQAK-Android-x86_64-previous.apk \
+  --previous-apk "$RUNNER_TEMP/previous-apk/RAFIQAK-Android-x86_64-previous.apk" \
   --current-apk release/RAFIQAK-Android-x86_64.apk \
   --output emulator-smoke/runtime
