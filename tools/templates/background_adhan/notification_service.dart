@@ -30,6 +30,9 @@ import 'package:awan/features/prayer_engine/domain/entities/scheduled_adhan.dart
 ///   the *alarm* audio usage, so it sounds like an alarm rather than a message,
 ///   even when the app is closed.
 class NotificationService {
+  static const MethodChannel _prayerFocusChannel =
+      MethodChannel('muslim/prayer_focus');
+
   NotificationService({FlutterLocalNotificationsPlugin? plugin})
       : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
@@ -40,14 +43,28 @@ class NotificationService {
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
+  Future<void>? _initializing;
   String? _lastError;
 
   /// Non-null when the last platform call failed — surfaced in settings so a
   /// silent failure ("no adhan today") can never go unnoticed.
   String? get lastError => _lastError;
 
-  Future<void> init({void Function(String payload)? onTap}) async {
-    if (_initialized) return;
+  Future<void> init({void Function(String payload)? onTap}) {
+    if (_initialized) return Future<void>.value();
+    final Future<void>? current = _initializing;
+    if (current != null) return current;
+
+    final Future<void> initialization = _initialize(onTap: onTap);
+    _initializing = initialization;
+    return initialization.whenComplete(() {
+      if (identical(_initializing, initialization)) {
+        _initializing = null;
+      }
+    });
+  }
+
+  Future<void> _initialize({void Function(String payload)? onTap}) async {
     try {
       await _initTimeZone();
 
@@ -60,16 +77,53 @@ class NotificationService {
       );
 
       await _plugin.initialize(
-settings: const InitializationSettings(android: android, iOS: darwin),
-onDidReceiveNotificationResponse: (NotificationResponse response) {
+        settings: const InitializationSettings(android: android, iOS: darwin),
+        onDidReceiveNotificationResponse: (NotificationResponse response) {
           final String? payload = response.payload;
           if (payload != null) onTap?.call(payload);
-        }
-);
+        },
+      );
       _initialized = true;
+    } catch (error, stackTrace) {
+      _lastError = 'notification_initialization:$error';
+      debugPrint('NotificationService.init failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  /// Reads Android notification and alarm access from the OS itself.
+  Future<Map<String, bool>> readAndroidPermissionStatus() async {
+    if (!Platform.isAndroid) {
+      return const <String, bool>{
+        'notifications': true,
+        'exactAlarm': true,
+        'fullScreen': true,
+        'batteryExempt': true,
+      };
+    }
+    try {
+      final Map<String, bool>? status =
+          await _prayerFocusChannel.invokeMapMethod<String, bool>(
+        'permissionStatus',
+      );
+      return <String, bool>{
+        'notifications': status?['notifications'] ?? false,
+        'exactAlarm': status?['exactAlarm'] ?? false,
+        'fullScreen': status?['fullScreen'] ?? false,
+        'batteryExempt': status?['batteryExempt'] ?? false,
+      };
     } catch (error) {
-      _lastError = '$error';
-      if (kDebugMode) debugPrint('NotificationService.init failed: $error');
+      _lastError = 'permission_status:$error';
+      if (kDebugMode) {
+        debugPrint('Could not read Android permission state: $error');
+      }
+      return const <String, bool>{
+        'notifications': false,
+        'exactAlarm': false,
+        'fullScreen': false,
+        'batteryExempt': false,
+      };
     }
   }
 
@@ -310,8 +364,11 @@ id: request.id
         }
         // Older Android releases do not expose the runtime notification
         // permission; a null result there means no prompt is required.
+        final bool? runtimePermission =
+            await android.requestNotificationsPermission();
+        final Map<String, bool> osStatus = await readAndroidPermissionStatus();
         final bool granted =
-            await android.requestNotificationsPermission() ?? true;
+            (runtimePermission ?? true) && (osStatus['notifications'] ?? false);
         if (!granted) {
           _lastError = 'notifications_permission_denied';
           return false;
