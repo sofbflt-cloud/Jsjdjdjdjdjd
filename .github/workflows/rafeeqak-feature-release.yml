@@ -488,9 +488,10 @@ jobs:
 
   publish-release:
     name: Publish verified Android release
-    # The source-assembly release workflow owns the official main-branch release.
-    # This workflow publishes branch QA builds only.
-    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    # Main is owned by the source-assembly release workflow. Other branch QA
+    # builds retain their previous publish path; this Adhan branch additionally
+    # requires its Android 14 emulator job to pass.
+    if: ${{ always() && github.event_name == 'push' && github.ref != 'refs/heads/main' && needs.android.result == 'success' && (needs.android-emulator.result == 'success' || (github.ref != 'refs/heads/fix/warsh-native-reader-prayer-times' && needs.android-emulator.result == 'skipped')) }}
     needs: [android, android-emulator]
     runs-on: ubuntu-latest
     permissions:
