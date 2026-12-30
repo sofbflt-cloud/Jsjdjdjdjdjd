@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 
 @immutable
@@ -59,14 +63,80 @@ class QuranReciter {
   bool supportsSurah(int surahId) =>
       surahNumbers.isEmpty || surahNumbers.contains(surahId);
 
-  /// MP3Quran supplies reciter names, recitation/riwayah labels, audio servers
-  /// and per-recitation surah coverage. Bundled voices are the offline fallback.
+  static const String _cacheKey = 'quran_reciter_catalog_v1';
+
+  /// Loads the cached source/riwayah mapping immediately when available, then
+  /// refreshes it in the background. On the first online launch it waits for
+  /// MP3Quran; on the first offline launch it falls back to the bundled voices.
   static Future<List<QuranReciter>> loadCurated({Dio? client}) async {
+    final SharedPreferences preferences =
+        await SharedPreferences.getInstance();
+    final List<QuranReciter>? cached = _decodeCached(
+      preferences.getString(_cacheKey),
+    );
     final Dio dio = client ??
         Dio(BaseOptions(
           connectTimeout: const Duration(seconds: 12),
           receiveTimeout: const Duration(seconds: 18),
         ));
+
+    if (cached != null && cached.isNotEmpty) {
+      unawaited(_fetchCuratedAndCache(
+        dio,
+        preferences,
+        closeClient: client == null,
+      ));
+      return cached;
+    }
+
+    return _fetchCuratedAndCache(
+      dio,
+      preferences,
+      closeClient: client == null,
+    );
+  }
+
+  static List<QuranReciter>? _decodeCached(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final dynamic decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      final List<QuranReciter> result = <QuranReciter>[];
+      for (final dynamic value in decoded) {
+        if (value is! Map) continue;
+        final Map<String, dynamic> item = Map<String, dynamic>.from(value);
+        final String server = (item['server'] ?? '').toString();
+        if (!server.startsWith('https://')) continue;
+        final dynamic rawSurahs = item['surahNumbers'];
+        final List<int> surahs = rawSurahs is List
+            ? rawSurahs
+                .map((dynamic id) => int.tryParse(id.toString()) ?? 0)
+                .where((int id) => id >= 1 && id <= 114)
+                .toSet()
+                .toList()
+            : <int>[];
+        result.add(QuranReciter(
+          id: (item['id'] ?? '').toString(),
+          nameAr: (item['nameAr'] ?? '').toString(),
+          nameEn: (item['nameEn'] ?? '').toString(),
+          folder: (item['folder'] ?? '').toString(),
+          riwayah: (item['riwayah'] ?? '').toString(),
+          riwayahLabel: (item['riwayahLabel'] ?? '').toString(),
+          server: server,
+          surahNumbers: List<int>.unmodifiable(surahs),
+        ));
+      }
+      return result.isEmpty ? null : List<QuranReciter>.unmodifiable(result);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<List<QuranReciter>> _fetchCuratedAndCache(
+    Dio dio,
+    SharedPreferences preferences, {
+    required bool closeClient,
+  }) async {
     try {
       final List<Response<dynamic>> responses =
           await Future.wait<Response<dynamic>>(<Future<Response<dynamic>>>[
@@ -117,7 +187,7 @@ class QuranReciter {
           final Map<String, dynamic> moshaf =
               Map<String, dynamic>.from(rawMoshaf as Map);
           final String server = (moshaf['server'] ?? '').toString().trim();
-          if (server.isEmpty) continue;
+          if (!server.startsWith('https://')) continue;
           final String moshafId = moshaf['id'].toString();
           final Map<String, dynamic>? localized = arabicMoshaf[moshafId];
           final String labelAr =
@@ -153,6 +223,7 @@ class QuranReciter {
           ));
         }
       }
+
       if (result.isEmpty) return all;
       result.sort((QuranReciter a, QuranReciter b) {
         final int nameOrder = a.nameAr.compareTo(b.nameAr);
@@ -160,11 +231,26 @@ class QuranReciter {
             ? a.riwayahLabel.compareTo(b.riwayahLabel)
             : nameOrder;
       });
-      return List<QuranReciter>.unmodifiable(result.take(60));
+      final List<QuranReciter> curated =
+          List<QuranReciter>.unmodifiable(result.take(60));
+      await preferences.setString(
+        _cacheKey,
+        jsonEncode(curated.map((QuranReciter item) => <String, dynamic>{
+          'id': item.id,
+          'nameAr': item.nameAr,
+          'nameEn': item.nameEn,
+          'folder': item.folder,
+          'riwayah': item.riwayah,
+          'riwayahLabel': item.riwayahLabel,
+          'server': item.server,
+          'surahNumbers': item.surahNumbers,
+        }).toList()),
+      );
+      return curated;
     } catch (_) {
       return all;
     } finally {
-      if (client == null) dio.close();
+      if (closeClient) dio.close();
     }
   }
 
