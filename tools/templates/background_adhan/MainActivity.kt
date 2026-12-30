@@ -244,9 +244,13 @@ class MainActivity : FlutterActivity() {
                                 NotificationManager.INTERRUPTION_FILTER_ALL,
                                 NotificationManager.INTERRUPTION_FILTER_ALARMS -> true
                                 NotificationManager.INTERRUPTION_FILTER_PRIORITY -> {
-                                    val policy = notificationManager.notificationPolicy
-                                    policy.priorityCategories and
-                                        NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS != 0
+                                    try {
+                                        val policy = notificationManager.notificationPolicy
+                                        (policy.priorityCategories and
+                                            NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS) != 0
+                                    } catch (_: SecurityException) {
+                                        false
+                                    }
                                 }
                                 NotificationManager.INTERRUPTION_FILTER_NONE -> false
                                 else -> true
