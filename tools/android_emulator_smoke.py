@@ -1069,7 +1069,7 @@ def main() -> int:
             for node in root.iter("node"):
                 for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", "")):
                     match = re.search(
-                        r"(?:Quran font size|حجم خط القرآن)\\s*[:：]\\s*(\\d+)",
+                        r"(?:Quran font size|حجم خط القرآن)\s*[:：]\s*(\d+)",
                         value,
                         flags=re.IGNORECASE,
                     )
