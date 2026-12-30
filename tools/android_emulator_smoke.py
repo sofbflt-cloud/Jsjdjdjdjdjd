@@ -214,6 +214,16 @@ def grant_runtime_permissions() -> None:
     adb("shell", "appops", "set", PACKAGE, "USE_FULL_SCREEN_INTENT", "allow", check=False)
 
 
+def prepare_first_run_prerequisites() -> None:
+    """Prepare device-only settings required by the legacy first-run gate."""
+    adb("shell", "cmd", "location", "set-location-enabled", "true", check=False)
+    adb("shell", "settings", "put", "secure", "location_mode", "3", check=False)
+    adb("shell", "settings", "put", "system", "volume_alarm", "6", check=False)
+    adb("shell", "settings", "put", "global", "zen_mode", "0", check=False)
+    adb("shell", "appops", "set", PACKAGE, "SCHEDULE_EXACT_ALARM", "allow", check=False)
+    adb("shell", "appops", "set", PACKAGE, "USE_FULL_SCREEN_INTENT", "allow", check=False)
+
+
 def dump_hierarchy(destination: Path) -> ET.Element:
     remote = "/data/local/tmp/rafeeqak-window.xml"
     adb("shell", "mkdir", "-p", "/data/local/tmp", check=False, timeout=10)
@@ -284,6 +294,30 @@ def hierarchy_labels(root: ET.Element) -> list[str]:
             if value and value not in labels:
                 labels.append(value)
     return labels
+
+
+def hierarchy_label_enabled(root: ET.Element, labels: Iterable[str]) -> bool:
+    """Return whether a matching accessibility action has an enabled clickable parent."""
+    needles = [normal(label) for label in labels]
+    parents: dict[ET.Element, ET.Element] = {}
+    for parent in root.iter():
+        for child in parent:
+            parents[child] = parent
+
+    for node in root.iter("node"):
+        values = (
+            normal(node.attrib.get("text", "")),
+            normal(node.attrib.get("content-desc", "")),
+        )
+        if not any(needle and needle in value for needle in needles for value in values):
+            continue
+        target: ET.Element | None = node
+        while target is not None:
+            if target.attrib.get("clickable") == "true":
+                return target.attrib.get("enabled", "true") == "true"
+            target = parents.get(target)
+        return node.attrib.get("enabled", "true") == "true"
+    return False
 
 
 def locate(root: ET.Element, labels: Iterable[str]) -> tuple[str, str] | None:
@@ -628,8 +662,7 @@ def main() -> int:
         # first-run flow, and persist an actual Tasbih counter value.
         clear_app_data()
         grant_runtime_permissions()
-        adb("shell", "cmd", "location", "set-location-enabled", "false", check=False)
-        adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
+        prepare_first_run_prerequisites()
         launch_app()
         time.sleep(12)
         screenshot(args.output, "01-previous-release-first-launch.png")
@@ -641,6 +674,7 @@ def main() -> int:
         # system Wait action; never force-close the app under test.
         dashboard_markers = ["صلوات اليوم", "today prayers", "الفجر"]
         landing = None
+        finish_disabled_since: float | None = None
         landing_deadline = time.time() + 240
         while time.time() < landing_deadline:
             # TCG emulators can briefly stall Pixel Launcher while the app is
@@ -687,8 +721,63 @@ def main() -> int:
                 time.sleep(3)
                 continue
 
+            # This APK's first-run screen is a four-page flow. The first
+            # three pages use «التالي», and the last page has a permissions-gated
+            # «تم، ابدأ استخدام رفيقك» button.
+            if visible(["التالي", "Next"]):
+                if not tap_labels(
+                    ["التالي", "Next"],
+                    timeout=8,
+                    scroll=False,
+                    report=interactions,
+                ):
+                    time.sleep(1)
+                    continue
+                time.sleep(1)
+                continue
+
+            finish_labels = [
+                "تم، ابدأ استخدام رفيقك",
+                "ابدأ استخدام رفيقك",
+                "Start using Rafeeqak",
+            ]
+            if visible(finish_labels):
+                finish_root = dump_hierarchy(
+                    args.output / "previous-release-onboarding-finish-ui.xml"
+                )
+                if not hierarchy_label_enabled(finish_root, finish_labels):
+                    if finish_disabled_since is None:
+                        finish_disabled_since = time.time()
+                    if time.time() - finish_disabled_since > 20:
+                        report["previous_release_onboarding_finish_labels"] = (
+                            hierarchy_labels(finish_root)[:160]
+                        )
+                        screenshot(args.output, "previous-release-onboarding-blocked.png")
+                        raise RuntimeError(
+                            "The previous release onboarding finish action remained "
+                            "disabled after the emulator permissions preflight."
+                        )
+                    time.sleep(1)
+                    continue
+                if not tap_labels(
+                    finish_labels,
+                    timeout=8,
+                    scroll=False,
+                    report=interactions,
+                ):
+                    time.sleep(1)
+                    continue
+                landing = "onboarding"
+                break
+            finish_disabled_since = None
+
             if visible(["متابعة", "Continue"]):
-                if not tap_labels(["متابعة", "Continue"], timeout=8, scroll=False, report=interactions):
+                if not tap_labels(
+                    ["متابعة", "Continue"],
+                    timeout=8,
+                    scroll=False,
+                    report=interactions,
+                ):
                     time.sleep(2)
                     continue
                 landing = "continue"
@@ -698,9 +787,19 @@ def main() -> int:
                 break
             time.sleep(2)
 
-        if landing == "continue":
+        if landing in {"continue", "onboarding"}:
             if not wait_for(dashboard_markers, timeout=60):
-                raise RuntimeError("The previous public release Continue action was tapped but the prayer dashboard did not appear.")
+                try:
+                    root = dump_hierarchy(
+                        args.output / "previous-release-post-onboarding-ui.xml"
+                    )
+                    report["previous_release_post_onboarding_labels"] = hierarchy_labels(root)[:160]
+                except Exception as hierarchy_error:
+                    report["previous_release_post_onboarding_ui_error"] = str(hierarchy_error)
+                raise RuntimeError(
+                    "The previous public release onboarding action was tapped, "
+                    "but the prayer dashboard did not appear."
+                )
             report["checks"]["previous_release_first_run_completed"] = True
         elif landing == "dashboard":
             # Direct dashboard entry is a valid first-run path for the old
@@ -889,8 +988,7 @@ def main() -> int:
         report["checks"]["clean_install_candidate"] = True
         clear_app_data()
         grant_runtime_permissions()
-        adb("shell", "cmd", "location", "set-location-enabled", "false", check=False)
-        adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
+        prepare_first_run_prerequisites()
         launch_app()
         time.sleep(8)
         legacy_pdf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]

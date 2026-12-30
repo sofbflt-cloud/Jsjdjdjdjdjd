@@ -8,7 +8,11 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from android_emulator_smoke import hierarchy_labels, hierarchy_matches  # noqa: E402
+from android_emulator_smoke import (  # noqa: E402
+    hierarchy_label_enabled,
+    hierarchy_labels,
+    hierarchy_matches,
+)
 
 
 class AccessibilityHierarchyTests(unittest.TestCase):
@@ -23,6 +27,32 @@ class AccessibilityHierarchyTests(unittest.TestCase):
 
     def test_matches_visible_text(self) -> None:
         self.assertTrue(hierarchy_matches(self.root, ["Prayer timetable"]))
+
+    def test_matches_arabic_onboarding_next_action(self) -> None:
+        onboarding = ET.fromstring(
+            '<hierarchy><node text="" content-desc="التالي" '
+            'clickable="true" enabled="true" /></hierarchy>'
+        )
+        self.assertTrue(hierarchy_matches(onboarding, ["التالي", "Next"]))
+        self.assertTrue(hierarchy_label_enabled(onboarding, ["التالي"]))
+
+    def test_matches_arabic_onboarding_finish_action(self) -> None:
+        onboarding = ET.fromstring(
+            '<hierarchy><node text="" content-desc="تم، ابدأ استخدام رفيقك" '
+            'clickable="true" enabled="true" /></hierarchy>'
+        )
+        labels = ["تم، ابدأ استخدام رفيقك", "Start using Rafeeqak"]
+        self.assertTrue(hierarchy_matches(onboarding, labels))
+        self.assertTrue(hierarchy_label_enabled(onboarding, labels))
+
+    def test_disabled_onboarding_finish_action_is_not_tappable(self) -> None:
+        onboarding = ET.fromstring(
+            '<hierarchy><node text="" content-desc="تم، ابدأ استخدام رفيقك" '
+            'clickable="true" enabled="false" /></hierarchy>'
+        )
+        self.assertFalse(
+            hierarchy_label_enabled(onboarding, ["تم، ابدأ استخدام رفيقك"])
+        )
 
     def test_matches_flutter_accessibility_content_description(self) -> None:
         self.assertTrue(hierarchy_matches(self.root, ["صلوات اليوم"]))
