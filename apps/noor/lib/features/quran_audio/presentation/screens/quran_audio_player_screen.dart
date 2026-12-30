@@ -46,15 +46,21 @@ class _QuranAudioPlayerScreenState extends ConsumerState<QuranAudioPlayerScreen>
       await handler.setCatalog(quran.surahs);
       if (!mounted) return;
       ref.read(activeQuranAudioHandlerProvider.notifier).state = handler;
+      final QuranReciter selectedReciter = _reciters.firstWhere(
+        (QuranReciter item) => item.id == handler.reciter.id,
+        orElse: () => _reciter,
+      );
       setState(() {
         _quran = quran;
         _handler = handler;
-        _reciter = _reciters.firstWhere(
-          (QuranReciter item) => item.id == handler.reciter.id,
-          orElse: () => _reciter,
-        );
+        _reciter = selectedReciter;
         _loading = false;
       });
+      // The catalogue request and player initialization run in parallel.
+      // Apply a dynamically selected reciter even if the API completed first.
+      if (selectedReciter.id != handler.reciter.id) {
+        await handler.selectReciter(selectedReciter);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
