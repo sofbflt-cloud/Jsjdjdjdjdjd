@@ -323,6 +323,11 @@ jobs:
 
       - name: Verify universal and x86_64 APKs on a configured Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted runners without KVM must explicitly opt in to the
+          # emulator's TCG software CPU backend; current emulator versions
+          # reject the runner action's automatic "-accel off" fallback otherwise.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
