@@ -1,0 +1,261 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:awan/features/quran_audio/data/quran_audio_handler.dart';
+import 'package:awan/features/quran_audio/presentation/providers/quran_audio_providers.dart';
+import 'package:awan/features/quran_tafseer/presentation/providers/quran_providers.dart';
+import 'package:awan/features/religious_audio/data/religious_audio_catalog.dart';
+
+class ReligiousAudioHubScreen extends ConsumerStatefulWidget {
+  const ReligiousAudioHubScreen({super.key});
+
+  @override
+  ConsumerState<ReligiousAudioHubScreen> createState() =>
+      _ReligiousAudioHubScreenState();
+}
+
+class _ReligiousAudioHubScreenState
+    extends ConsumerState<ReligiousAudioHubScreen> {
+  final TextEditingController _search = TextEditingController();
+  late Future<List<ReligiousAudioTrack>> _catalog;
+  QuranAudioHandler? _handler;
+  String _query = '';
+  ReligiousAudioCategory _category = ReligiousAudioCategory.podcast;
+  String? _playerError;
+
+  @override
+  void initState() {
+    super.initState();
+    _catalog = ReligiousAudioCatalog.load();
+    unawaited(_preparePlayer());
+  }
+
+  Future<void> _preparePlayer() async {
+    try {
+      final quran = await ref.read(quranTextProvider.future);
+      final QuranAudioHandler handler =
+          await ref.read(quranAudioHandlerProvider.future);
+      await handler.setCatalog(quran.surahs);
+      if (!mounted) return;
+      ref.read(activeQuranAudioHandlerProvider.notifier).state = handler;
+      setState(() => _handler = handler);
+    } catch (error) {
+      if (mounted) setState(() => _playerError = error.toString());
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<ReligiousAudioTrack> _filter(List<ReligiousAudioTrack> tracks) {
+    final String query = _query.trim().toLowerCase();
+    return tracks.where((ReligiousAudioTrack track) {
+      final bool categoryMatches =
+          _category == ReligiousAudioCategory.podcast ||
+              track.categories.contains(_category);
+      final bool textMatches = query.isEmpty ||
+          track.title.toLowerCase().contains(query) ||
+          track.publisher.toLowerCase().contains(query) ||
+          track.description.toLowerCase().contains(query);
+      return categoryMatches && textMatches;
+    }).toList(growable: false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool arabic =
+        Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(arabic ? 'مركز الصوتيات الدينية' : 'Religious audio hub'),
+      ),
+      body: FutureBuilder<List<ReligiousAudioTrack>>(
+        future: _catalog,
+        builder: (BuildContext context,
+            AsyncSnapshot<List<ReligiousAudioTrack>> snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) return _errorState(arabic);
+          final List<ReligiousAudioTrack> visible =
+              _filter(snapshot.data ?? <ReligiousAudioTrack>[]);
+          return Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                child: TextField(
+                  controller: _search,
+                  onChanged: (String value) => setState(() => _query = value),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: arabic ? 'ابحث في الحلقات الصوتية' : 'Search audio episodes',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: arabic ? 'مسح البحث' : 'Clear search',
+                            onPressed: () {
+                              _search.clear();
+                              setState(() => _query = '');
+                            },
+                            icon: const Icon(Icons.close),
+                          ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                child: Row(
+                  children: <Widget>[
+                    _categoryChip(
+                      ReligiousAudioCategory.podcast,
+                      arabic ? 'البودكاست' : 'Podcasts',
+                    ),
+                    _categoryChip(
+                      ReligiousAudioCategory.hadith,
+                      arabic ? 'الحديث' : 'Hadith',
+                    ),
+                    _categoryChip(
+                      ReligiousAudioCategory.stories,
+                      arabic ? 'القصص والسيرة' : 'Stories & Seerah',
+                    ),
+                  ],
+                ),
+              ),
+              if (_handler == null)
+                const LinearProgressIndicator(minHeight: 2),
+              if (_playerError != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  child: Text(
+                    arabic
+                        ? 'يتعذر تهيئة مشغّل الصوت حالياً.'
+                        : 'The shared audio player is unavailable.',
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ),
+              Expanded(
+                child: visible.isEmpty
+                    ? Center(
+                        child: Text(arabic
+                            ? 'لا توجد حلقات في هذا التصنيف حالياً.'
+                            : 'No episodes in this category yet.'),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                        itemCount: visible.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (BuildContext context, int index) {
+                          final ReligiousAudioTrack track = visible[index];
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            leading: CircleAvatar(
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primaryContainer,
+                              child: Icon(
+                                track.categories.contains(ReligiousAudioCategory.hadith)
+                                    ? Icons.menu_book_rounded
+                                    : track.categories.contains(ReligiousAudioCategory.stories)
+                                        ? Icons.auto_stories_rounded
+                                        : Icons.podcasts_rounded,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                            title: Text(
+                              track.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Text(
+                              track.publisher +
+                                  (track.publishedAt == null
+                                      ? ''
+                                      : ' · ' +
+                                          track.publishedAt!.toLocal().toString().split(' ').first),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: IconButton(
+                              tooltip: arabic ? 'تشغيل الحلقة' : 'Play episode',
+                              onPressed: _handler == null
+                                  ? null
+                                  : () => unawaited(_play(track, visible)),
+                              icon: const Icon(Icons.play_circle_outline_rounded),
+                            ),
+                            onTap: _handler == null
+                                ? null
+                                : () => unawaited(_play(track, visible)),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _errorState(bool arabic) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(Icons.cloud_off_rounded, size: 42),
+            const SizedBox(height: 12),
+            Text(
+              arabic
+                  ? 'تعذر تحميل المكتبة الصوتية. تحقق من الاتصال ثم أعد المحاولة.'
+                  : 'The audio catalog could not be loaded. Check the connection and retry.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () => setState(() {
+                _catalog = ReligiousAudioCatalog.load();
+              }),
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(arabic ? 'إعادة المحاولة' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _categoryChip(ReligiousAudioCategory category, String label) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 7),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: _category == category,
+        onSelected: (_) => setState(() => _category = category),
+      ),
+    );
+  }
+
+  Future<void> _play(
+    ReligiousAudioTrack selected,
+    List<ReligiousAudioTrack> queue,
+  ) async {
+    final QuranAudioHandler? handler = _handler;
+    if (handler == null) return;
+    await handler.playReligiousTrack(selected, queue);
+  }
+}

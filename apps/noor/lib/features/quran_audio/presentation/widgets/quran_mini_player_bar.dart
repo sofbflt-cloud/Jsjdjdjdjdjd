@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:awan/features/quran_audio/presentation/providers/quran_audio_providers.dart';
 import 'package:awan/features/quran_audio/presentation/screens/quran_audio_player_screen.dart';
+import 'package:awan/features/religious_audio/presentation/screens/religious_audio_hub_screen.dart';
 
 class QuranMiniPlayerBar extends ConsumerWidget {
   const QuranMiniPlayerBar({super.key});
@@ -30,11 +31,16 @@ class QuranMiniPlayerBar extends ConsumerWidget {
             return Material(
               color: colors.surfaceContainerHighest,
               child: InkWell(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const QuranAudioPlayerScreen(),
-                  ),
-                ),
+                onTap: () {
+                  final bool religious = item.extras?['kind'] == 'religious_audio';
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => religious
+                          ? const ReligiousAudioHubScreen()
+                          : const QuranAudioPlayerScreen(),
+                    ),
+                  );
+                },
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(12, 7, 8, 7),
                   child: Row(

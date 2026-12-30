@@ -16,7 +16,11 @@ class QuranAudioShortcutCard extends ConsumerWidget {
     final bool arabic =
         Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';
 
-    return Align(
+    return Semantics(
+      button: true,
+      label: arabic ? 'القرآن الكريم، استماع صوتي' : 'Quran listening',
+      hint: arabic ? 'فتح القارئ واختيار السورة والقارئ' : 'Open reciter and surah selection',
+      child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: SizedBox(
         width: 156,
@@ -125,6 +129,6 @@ class QuranAudioShortcutCard extends ConsumerWidget {
           },
         ),
       ),
-    );
+    ));
   }
 }

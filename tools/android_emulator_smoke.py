@@ -672,7 +672,7 @@ def main() -> int:
         # emulator, Android may also show its own "isn't responding" dialog.
         # Wait for either legitimate app landing state and dismiss only the
         # system Wait action; never force-close the app under test.
-        dashboard_markers = ["صلوات اليوم", "today prayers", "الفجر"]
+        dashboard_markers = ["صلوات اليوم", "today prayers", "الفجر", "حدّد موقعك أولاً", "تحديد الموقع أو اختيار مدينة"]
         landing = None
         finish_disabled_since: float | None = None
         landing_deadline = time.time() + 240

@@ -23,6 +23,15 @@ void main() {
       }
     });
 
+    test('retains riwayah metadata and HTTPS fallback audio sources', () {
+      for (final QuranReciter reciter in QuranReciter.all) {
+        expect(reciter.riwayah, isNotEmpty);
+        expect(reciter.displayRiwayah, isNotEmpty);
+        expect(reciter.supportsSurah(1), isTrue);
+        expect(Uri.parse(reciter.audioUrlsForSurah(1).first).scheme, 'https');
+      }
+    });
+
     test('rejects surah numbers outside the 1..114 range', () {
       for (final QuranReciter reciter in QuranReciter.all) {
         expect(() => reciter.audioUrlsForSurah(0), throwsA(isA<RangeError>()));
