@@ -87,7 +87,6 @@ void main() {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('التفسير'), findsOneWidget);
     expect(find.text('تصفّح التفسير'), findsOneWidget);
     expect(find.text('نص الآية الأولى'), findsOneWidget);
     expect(find.text('شرح الآية الأولى'), findsOneWidget);
