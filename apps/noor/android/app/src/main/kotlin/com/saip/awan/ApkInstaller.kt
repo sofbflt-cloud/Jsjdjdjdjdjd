@@ -30,6 +30,8 @@ class ApkInstaller(
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "canInstall" -> result.success(canInstall())
+            "installedApkPath" -> result.success(context.applicationInfo?.sourceDir)
+            "primaryAbi" -> result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "")
             "availableStorageBytes" -> {
                 try {
                     val stats = StatFs(context.cacheDir.absolutePath)
