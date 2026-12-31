@@ -11,27 +11,24 @@ class AppConstants {
 
   /// The version the app reports, in one place: `pubspec.yaml`'s version line.
   /// `test/about_version_test.dart` keeps the two from drifting apart.
-  static const String appVersion = '1.2.3';
+  static const String appVersion = '1.2.5';
 
-  /// `owner/repo` of the project the manual update button asks for a release.
-  ///
-  /// Set at build time — `--dart-define=AWAN_UPDATE_REPO=owner/repo` — because a
-  /// channel baked into the code is a channel nobody can move. Empty means this
-  /// build has no update channel, and the button says so instead of guessing.
-  /// Defaults to this project's own repository so a build from source still has
-  /// a working update channel; `--dart-define=AWAN_UPDATE_REPO=` overrides it.
-  static const String updateRepo = String.fromEnvironment(
-    'AWAN_UPDATE_REPO',
-    defaultValue: 'sofbflt-cloud/Jsjdjdjdjdjd',
+  /// Dedicated public release channel. Its address is configuration only
+  /// and is never rendered in the application interface.
+  static const String updateRepo = 'sofbflt-cloud/update-app-rafik';
+
+  static const String updateManifestUrl = String.fromEnvironment(
+    'AWAN_UPDATE_MANIFEST_URL',
+    defaultValue:
+        'https://raw.githubusercontent.com/sofbflt-cloud/update-app-rafik/main/update.json',
   );
 
-  /// Where releases are read from. GitHub by default; overridable so a build
-  /// can be pointed at a mirror — or at a local server, which is how the delta
-  /// updater is exercised end to end without publishing anything.
-  static const String updateApiBase = String.fromEnvironment(
-    'AWAN_UPDATE_API',
-    defaultValue: 'https://api.github.com',
-  );
+  /// Fallback only for desktop/tests where Android PackageManager is absent.
+  /// On Android, versionCode/versionName/applicationId are read natively.
+  static const int currentVersionCode = 4202;
+
+  /// Kept for legacy release parsing tests; runtime checks use update.json.
+  static const String updateApiBase = 'https://api.github.com';
 
   // ---------------------------------------------------------------- assets
   static const String quranAsset = 'assets/data/quran_uthmani.json';

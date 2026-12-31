@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart' show Digest, sha256;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -10,20 +11,14 @@ import 'package:awan/features/updates/data/datasources/apk_installer.dart';
 import 'package:awan/features/updates/data/datasources/chunk_patch.dart';
 import 'package:awan/features/updates/data/datasources/github_releases.dart';
 import 'package:awan/features/updates/domain/entities/update_entities.dart';
-import 'package:awan/features/updates/domain/usecases/compare_versions.dart';
+import 'package:awan/features/updates/domain/entities/update_manifest.dart';
 
-/// The whole update story: ask GitHub, decide, download, verify, hand over.
+/// The update pipeline: read a static manifest, decide, download, verify,
+/// validate the package identity/signature, then submit it to Android.
 ///
-/// Three decisions worth stating out loud:
-///
-/// * **Nothing is checked automatically.** No timer, no boot receiver, no
-///   background isolate — the user pressed a button, or nothing happened.
-/// * **A checksum decides trust.** If the release publishes a SHA-256, the
-///   downloaded bytes must match it or the file is deleted and the update is
-///   refused. If no checksum was published, the UI says "not verified" in
-///   plain words instead of showing a green tick it did not earn.
-/// * **The app never installs silently.** It hands the APK to Android's own
-///   installer; the user's confirmation is the last step and cannot be skipped.
+/// Runtime updates require an exact APK byte count and SHA-256. Missing or
+/// mismatched integrity metadata is rejected rather than treated as optional.
+/// The installer is never asked to install a package that failed validation.
 class UpdateRepository {
   UpdateRepository({
     GithubReleases? releases,
@@ -31,7 +26,13 @@ class UpdateRepository {
     Dio? dio,
   })  : _releases = releases ?? GithubReleases(repo: AppConstants.updateRepo),
         _installer = installer,
-        _dio = dio ?? Dio();
+        _dio = dio ??
+            Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 20),
+                receiveTimeout: const Duration(minutes: 10),
+              ),
+            );
 
   final GithubReleases _releases;
   final ApkInstallerBridge _installer;
@@ -40,43 +41,92 @@ class UpdateRepository {
   String get currentVersion => AppConstants.appVersion;
 
   Future<UpdateCheck> check() async {
-    if (!_releases.isConfigured) {
-      return UpdateCheck(
-        status: UpdateStatus.notConfigured,
-        currentVersion: currentVersion,
-      );
-    }
+    // Read the installed package first. Even when the manifest has not been
+    // published yet, the UI can still report the actual installed version.
+    InstalledAppInfo installed = const InstalledAppInfo(
+      applicationId: AppConstants.packageId,
+      versionCode: AppConstants.currentVersionCode,
+      versionName: AppConstants.appVersion,
+    );
+
     try {
-      final Map<String, dynamic> json = await _releases.latestRelease();
-      final String? sumsUrl = _checksumAssetUrl(json);
-      final String? sums = sumsUrl == null ? null : await _releases.fetchTextAsset(sumsUrl);
-      // Which asset to hand this phone: 32-bit and 64-bit builds are both
-      // published, and installing the wrong one fails at the very end.
-      final String? abi = await _installer.primaryAbi();
-      final AppRelease? release = parseRelease(json, checksumsText: sums, abi: abi);
-      if (release == null) {
+      final InstalledAppInfo? nativeInstalled = await _installer.installedAppInfo();
+      if (nativeInstalled == null && Platform.isAndroid) {
         return UpdateCheck(
           status: UpdateStatus.failed,
-          currentVersion: currentVersion,
-          message: 'no_apk_asset',
+          currentVersion: installed.versionName,
+          currentVersionCode: installed.versionCode,
+          message: 'package_info_unavailable',
         );
       }
-      final bool newer = isNewerVersion(release.version, currentVersion);
+      if (nativeInstalled != null) installed = nativeInstalled;
+
+      final UpdateManifest manifest =
+          UpdateManifest.fromJson(await _releases.latestManifest());
+
+      if (installed.applicationId != AppConstants.packageId ||
+          manifest.appId != installed.applicationId) {
+        return UpdateCheck(
+          status: UpdateStatus.failed,
+          currentVersion: installed.versionName,
+          currentVersionCode: installed.versionCode,
+          message: 'invalid_manifest',
+        );
+      }
+
+      if (!manifest.isNewerThan(installed.versionCode)) {
+        return UpdateCheck(
+          status: UpdateStatus.upToDate,
+          currentVersion: installed.versionName,
+          currentVersionCode: installed.versionCode,
+        );
+      }
+
+      final bool forced = manifest.requiresForcedUpdate(installed.versionCode);
+      final AppRelease release = AppRelease(
+        version: manifest.versionName,
+        tag: 'v${manifest.versionName}',
+        notes: manifest.releaseNotes.join('\n'),
+        apkUrl: manifest.apkUrl.toString(),
+        apkBytes: manifest.apkSizeBytes,
+        sha256: manifest.sha256,
+        publishedAt: manifest.publishedAt,
+        appId: manifest.appId,
+        versionCode: manifest.versionCode,
+        minSupportedVersionCode: manifest.minSupportedVersionCode,
+        forceUpdate: forced,
+        releaseNotes: manifest.releaseNotes,
+      );
       return UpdateCheck(
-        status: newer ? UpdateStatus.available : UpdateStatus.upToDate,
+        status: UpdateStatus.available,
         release: release,
-        currentVersion: currentVersion,
+        currentVersion: installed.versionName,
+        currentVersionCode: installed.versionCode,
+        isForced: forced,
       );
-    } on ReleasesUnavailable catch (e) {
+    } on ReleasesUnavailable catch (error) {
+      debugPrint('UPDATE_CHECK ${error.code}');
+      if (error.code == 'manifest_not_found') {
+        return UpdateCheck(
+          status: UpdateStatus.notPublished,
+          currentVersion: installed.versionName,
+          currentVersionCode: installed.versionCode,
+          message: 'manifest_not_published',
+        );
+      }
       return UpdateCheck(
         status: UpdateStatus.failed,
-        currentVersion: currentVersion,
-        message: e.code,
+        currentVersion: installed.versionName,
+        currentVersionCode: installed.versionCode,
+        message: error.code,
       );
-    } catch (e) {
+    } catch (error, stackTrace) {
+      debugPrint('UPDATE_CHECK manifest processing failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       return UpdateCheck(
         status: UpdateStatus.failed,
-        currentVersion: currentVersion,
+        currentVersion: installed.versionName,
+        currentVersionCode: installed.versionCode,
         message: 'network',
       );
     }
@@ -148,17 +198,6 @@ class UpdateRepository {
     );
   }
 
-  static String? _checksumAssetUrl(Map<String, dynamic> json) {
-    for (final dynamic raw in (json['assets'] as List<dynamic>?) ?? <dynamic>[]) {
-      if (raw is! Map<String, dynamic>) continue;
-      final String name = (raw['name'] as String? ?? '').toUpperCase();
-      if (name.startsWith('SHA256') || name == 'CHECKSUMS.TXT') {
-        return raw['browser_download_url'] as String?;
-      }
-    }
-    return null;
-  }
-
   /// Accepts `sha256: <hex>`, `<hex>  file.apk`, or a bare 64-hex line.
   static String? _findChecksum(String? text, String? apkName) {
     if (text == null || text.isEmpty) return null;
@@ -177,23 +216,92 @@ class UpdateRepository {
   Future<File> download(
     AppRelease release, {
     void Function(int received, int total)? onProgress,
+    CancelToken? cancelToken,
   }) async {
     final Directory dir = Directory(p.join((await getTemporaryDirectory()).path, 'updates'));
     await dir.create(recursive: true);
     final File out = File(p.join(dir.path, 'awan-${release.version}.apk'));
+    final File partial = File('${out.path}.part');
     if (await out.exists()) await out.delete();
 
-    await _dio.download(
-      release.apkUrl,
-      out.path,
-      onReceiveProgress: onProgress,
-      options: Options(
-        followRedirects: true,
-        receiveTimeout: const Duration(minutes: 10),
-        headers: <String, String>{'Accept': 'application/octet-stream'},
-      ),
-    );
-    return out;
+    int offset = await partial.exists() ? await partial.length() : 0;
+    if (offset >= release.apkBytes) {
+      if (offset == release.apkBytes) return await partial.rename(out.path);
+      await partial.delete();
+      offset = 0;
+    }
+
+    final int? availableBytes = await _installer.availableStorageBytes();
+    const int installationReserveBytes = 32 * 1024 * 1024;
+    final int requiredBytes = release.apkBytes - offset + installationReserveBytes;
+    if (availableBytes != null && availableBytes < requiredBytes) {
+      throw const DownloadValidationException('insufficient_storage');
+    }
+
+    Future<Response<dynamic>> transfer({required bool append, required int startAt}) {
+      return _dio.download(
+        release.apkUrl,
+        partial.path,
+        onReceiveProgress: (int received, int total) {
+          onProgress?.call(startAt + received, release.apkBytes);
+        },
+        cancelToken: cancelToken,
+        deleteOnError: false,
+        fileAccessMode: append ? FileAccessMode.append : FileAccessMode.write,
+        options: Options(
+          followRedirects: true,
+          receiveTimeout: const Duration(minutes: 10),
+          headers: <String, String>{
+            'Accept': 'application/octet-stream',
+            if (startAt > 0) 'Range': 'bytes=$startAt-',
+          },
+        ),
+      );
+    }
+
+    try {
+      Response<dynamic> response = await transfer(
+        append: offset > 0,
+        startAt: offset,
+      );
+
+      // Some mirrors ignore Range and return the whole file with HTTP 200.
+      // Discard that appended result and perform one clean full download.
+      if (offset > 0) {
+        final String? contentRange = response.headers.value('content-range');
+        if (response.statusCode != 206 ||
+            contentRange == null ||
+            !contentRange.startsWith('bytes $offset-')) {
+          await partial.delete();
+          offset = 0;
+          response = await transfer(append: false, startAt: 0);
+        }
+      }
+
+      if (response.statusCode != 200 && response.statusCode != 206) {
+        if (await partial.exists()) await partial.delete();
+        throw const DownloadValidationException('http_download_failed');
+      }
+
+      if (!await partial.exists()) {
+        throw const DownloadValidationException('empty_download');
+      }
+
+      final int completedBytes = await partial.length();
+      if (completedBytes != release.apkBytes) {
+        if (completedBytes > release.apkBytes) {
+          await partial.delete();
+        }
+        // A short file is retained so the next attempt can resume with Range.
+        throw const DownloadValidationException('incomplete_download');
+      }
+
+      return await partial.rename(out.path);
+    } catch (_) {
+      // Keep a short partial file for a later Range request. Integrity checks
+      // still run against the complete file before it can be installed.
+      rethrow;
+    }
   }
 
   /// Returns true when a published checksum was verified.
@@ -201,12 +309,35 @@ class UpdateRepository {
   /// Throws [ChecksumMismatch] when a checksum exists and does not match — the
   /// file is deleted first, because a corrupt APK lying around is a trap.
   Future<bool> verify(File file, AppRelease release) async {
+    final int actualSize = await file.length();
+    if (release.apkBytes <= 0 || actualSize != release.apkBytes) {
+      await file.delete();
+      throw const DownloadValidationException('size_mismatch');
+    }
+
     final String? expected = release.sha256;
-    if (expected == null) return false;
-    final Digest actual = sha256.convert(await file.readAsBytes());
+    if (expected == null || expected.isEmpty) {
+      await file.delete();
+      throw const DownloadValidationException('missing_checksum');
+    }
+
+    final Digest actual = await _digest(file);
     if (actual.toString().toLowerCase() == expected.toLowerCase()) return true;
     await file.delete();
     throw const ChecksumMismatch();
+  }
+
+  Future<void> validateApk(File file, AppRelease release) async {
+    try {
+      await _installer.validateApk(
+        file.path,
+        expectedPackageId: release.appId,
+        expectedVersionCode: release.versionCode,
+      );
+    } catch (_) {
+      if (await file.exists()) await file.delete();
+      throw const DownloadValidationException('apk_validation_failed');
+    }
   }
 
   /// Path of the APK this process runs from — the input of every delta.
@@ -304,6 +435,14 @@ class _DigestSink implements Sink<Digest> {
   void add(Digest data) => digest = data;
   @override
   void close() {}
+}
+
+class DownloadValidationException implements Exception {
+  const DownloadValidationException(this.reason);
+  final String reason;
+
+  @override
+  String toString() => 'DownloadValidationException($reason)';
 }
 
 class ChecksumMismatch implements Exception {

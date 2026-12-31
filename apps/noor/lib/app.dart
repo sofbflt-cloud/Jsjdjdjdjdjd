@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +11,12 @@ import 'package:awan/core/theme/app_settings_provider.dart';
 import 'package:awan/core/theme/app_theme.dart';
 import 'package:awan/features/onboarding/presentation/first_run_onboarding.dart';
 import 'package:awan/features/prayer_engine/presentation/widgets/pre_prayer_banner.dart';
+import 'package:awan/features/updates/domain/entities/update_entities.dart';
+import 'package:awan/features/updates/presentation/providers/updates_providers.dart';
+import 'package:awan/features/updates/presentation/widgets/update_card.dart';
 import 'package:awan/l10n/app_localizations.dart';
+
+final GlobalKey<NavigatorState> _appNavigatorKey = GlobalKey<NavigatorState>();
 
 /// The root widget (Task 5 of Step 2).
 ///
@@ -32,6 +39,7 @@ class AwanApp extends ConsumerWidget {
       minTextAdapt: true,
       splitScreenMode: true,
       builder: (BuildContext context, Widget? child) => MaterialApp(
+        navigatorKey: _appNavigatorKey,
         onGenerateTitle: (BuildContext context) =>
             AppLocalizations.of(context).appName,
         debugShowCheckedModeBanner: false,
@@ -104,7 +112,10 @@ class _BootstrapperState extends ConsumerState<_Bootstrapper> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _start();
+      unawaited(_checkForUpdates());
+    });
   }
 
   Future<void> _start() async {
@@ -116,6 +127,34 @@ class _BootstrapperState extends ConsumerState<_Bootstrapper> {
         .catchError((Object _) => false);
   }
 
+  /// A lightweight launch check, deliberately detached from first-frame work.
+  Future<void> _checkForUpdates() async {
+    try {
+      // This check runs independently of app bootstrap and never delays the
+      // first frame or blocks core offline functionality.
+      await ref.read(updateControllerProvider.notifier).checkNow();
+      if (!mounted) return;
+
+      final UpdateCheck? result = ref.read(updateControllerProvider).check;
+      if (result == null || result.status == UpdateStatus.failed ||
+          !result.hasUpdate || result.release == null) {
+        return;
+      }
+
+      final BuildContext? navigatorContext = _appNavigatorKey.currentState?.overlay?.context;
+      if (navigatorContext != null) {
+        await showUpdateDialog(
+          navigatorContext,
+          forced: result.isForced,
+        );
+      }
+    } catch (_) {
+      // Update availability is non-critical: offline or malformed metadata
+      // must never prevent the normal application from opening.
+    }
+  }
+
   @override
   Widget build(BuildContext context) => widget.child;
 }
+

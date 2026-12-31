@@ -1,37 +1,80 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import 'package:awan/core/constants/app_constants.dart';
 
-/// GitHub Releases, read directly.
-///
-/// One unauthenticated `GET` when the user taps "check", and nothing else ever
-/// leaves the device. No Firebase, no store SDK, no analytics: the release is
-/// the update channel. The endpoint is rate-limited per IP (60/hour) which is
-/// far more than a manual button can spend.
+/// Fetches the static update manifest over HTTPS. The historical release
+/// parser remains for compatibility tests; active application checks use only
+/// `latestManifest()` and never open a web page.
 class GithubReleases {
-  GithubReleases({Dio? dio, required this.repo})
-      : _dio = dio ??
+  GithubReleases({
+    Dio? dio,
+    required this.repo,
+    String? manifestUrl,
+  })  : _manifestUrl = manifestUrl ?? AppConstants.updateManifestUrl,
+        _dio = dio ??
             Dio(
               BaseOptions(
-                baseUrl: AppConstants.updateApiBase,
                 connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 20),
+                receiveTimeout: const Duration(seconds: 25),
                 headers: <String, String>{
-                  'Accept': 'application/vnd.github+json',
-                  'User-Agent': 'Awan-Updater',
+                  'Accept': 'application/json',
+                  'User-Agent': 'Rafeeqak-Updater',
+                  'Cache-Control': 'no-cache',
+                  'Pragma': 'no-cache',
                 },
-                // A 404 is an answer ("no release published yet"), not an
-                // exception the UI should dress up as a network failure.
                 validateStatus: (int? code) => code != null && code < 500,
               ),
             );
 
   final Dio _dio;
+  final String _manifestUrl;
 
   /// `owner/repo`, or empty when this build has no channel configured.
   final String repo;
 
   bool get isConfigured => repo.contains('/') && !repo.startsWith('OWNER');
+
+  /// Reads the static release manifest. Runtime clients never call a
+  /// repository API or open an external page.
+  Future<Map<String, dynamic>> latestManifest() async {
+    final Uri uri = Uri.tryParse(_manifestUrl) ?? Uri();
+    if (uri.scheme != 'https' || uri.host.isEmpty) {
+      throw const ReleasesUnavailable('invalid_manifest_url');
+    }
+
+    final Response<dynamic> response = await _dio.get<dynamic>(
+      _manifestUrl,
+      options: Options(
+        responseType: ResponseType.json,
+        headers: const <String, String>{
+          'Cache-Control': 'no-cache',
+          'Pragma': 'no-cache',
+        },
+      ),
+    );
+
+    if (response.statusCode == 404) {
+      throw const ReleasesUnavailable('manifest_not_found');
+    }
+    if (response.statusCode == 403 || response.statusCode == 429) {
+      throw const ReleasesUnavailable('temporarily_unavailable');
+    }
+    if (response.statusCode != 200) {
+      throw const ReleasesUnavailable('manifest_unavailable');
+    }
+
+    final Object? data = response.data;
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    if (data is String) {
+      final Object? decoded = jsonDecode(data);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    }
+    throw const ReleasesUnavailable('invalid_manifest');
+  }
 
   Future<Map<String, dynamic>> latestRelease() async {
     final Response<dynamic> res = await _dio.get<dynamic>('/repos/$repo/releases/latest');

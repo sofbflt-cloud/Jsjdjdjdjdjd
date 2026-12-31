@@ -6,10 +6,10 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Updates are a manual, one-tap download of the project's own GitHub
-         release. Android shows its own confirmation before anything installs;
-         this permission only lets the app *offer* that installer. -->
+    <!-- In-app update downloads use HTTPS; Android PackageInstaller owns the
+         final confirmation and installation step. -->
 <!-- The recitation checker listens, but never records: the microphone is
          opened as a live PCM stream and dropped when the screen closes. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -129,6 +129,14 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Transparent trampoline for Android's official installer confirmation. -->
+        <activity
+            android:name=".ApkInstallResultActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
 
         <!-- flutter_local_notifications: the scheduled adhan and the re-arm after
              a device restart. -->

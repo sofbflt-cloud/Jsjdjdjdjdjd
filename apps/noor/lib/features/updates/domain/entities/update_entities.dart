@@ -40,6 +40,11 @@ class AppRelease extends Equatable {
     required this.sha256,
     required this.publishedAt,
     this.patches = const <String, PatchAsset>{},
+    this.appId = 'com.saip.awan',
+    this.versionCode = 0,
+    this.minSupportedVersionCode = 0,
+    this.forceUpdate = false,
+    this.releaseNotes = const <String>[],
   });
 
   /// `1.19.2` — the tag without its leading `v`, which is what a version is.
@@ -58,6 +63,13 @@ class AppRelease extends Equatable {
 
   /// Deltas published with this release, keyed by asset name.
   final Map<String, PatchAsset> patches;
+
+  /// Strict manifest metadata used by the in-app update flow.
+  final String appId;
+  final int versionCode;
+  final int minSupportedVersionCode;
+  final bool forceUpdate;
+  final List<String> releaseNotes;
 
   /// The delta that upgrades [currentVersion] to this release, if published.
   ///
@@ -80,7 +92,19 @@ class AppRelease extends Equatable {
   }
 
   @override
-  List<Object?> get props => <Object?>[version, tag, apkUrl, apkBytes, sha256, patches];
+  List<Object?> get props => <Object?>[
+        version,
+        tag,
+        apkUrl,
+        apkBytes,
+        sha256,
+        patches,
+        appId,
+        versionCode,
+        minSupportedVersionCode,
+        forceUpdate,
+        releaseNotes,
+      ];
 }
 
 /// The outcome of a manual check. There are five of them because the app has to
@@ -88,6 +112,9 @@ class AppRelease extends Equatable {
 enum UpdateStatus {
   /// This build was compiled without a repository to ask.
   notConfigured,
+
+  /// The manifest is reachable, but no update manifest has been published yet.
+  notPublished,
 
   /// Asked, and the published release is this one or older.
   upToDate,
@@ -105,17 +132,28 @@ class UpdateCheck extends Equatable {
     this.release,
     this.currentVersion = '',
     this.message,
+    this.currentVersionCode = 0,
+    this.isForced = false,
   });
 
   final UpdateStatus status;
   final AppRelease? release;
   final String currentVersion;
   final String? message;
+  final int currentVersionCode;
+  final bool isForced;
 
   bool get hasUpdate => status == UpdateStatus.available && release != null;
 
   @override
-  List<Object?> get props => <Object?>[status, release, currentVersion, message];
+  List<Object?> get props => <Object?>[
+        status,
+        release,
+        currentVersion,
+        message,
+        currentVersionCode,
+        isForced,
+      ];
 }
 
 /// What the download is doing right now.
@@ -146,7 +184,7 @@ class DownloadState extends Equatable {
   /// tenth of the size the user expected.
   final bool viaPatch;
 
-  double get progress => total <= 0 ? 0 : (received / total).clamp(0.0, 1.0);
+  double get progress => total <= 0 ? 0.0 : (received / total).clamp(0.0, 1.0).toDouble();
 
   DownloadState copyWith({
     DownloadPhase? phase,

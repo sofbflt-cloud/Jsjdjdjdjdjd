@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:awan/core/constants/app_constants.dart';
 import 'package:awan/core/l10n/l10n.dart';
 import 'package:awan/features/settings/presentation/screens/legal_document_screen.dart';
+import 'package:awan/features/updates/presentation/widgets/update_card.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
 class AboutScreen extends StatelessWidget {
@@ -50,6 +51,8 @@ class AboutScreen extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 14),
+          const UpdateCard(),
           const SizedBox(height: 14),
           Card(
             child: Column(
