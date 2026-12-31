@@ -12,7 +12,7 @@ Map<String, dynamic> validManifest({
     'versionName': '1.2.4',
     'apkUrl': 'https://example.test/releases/v1.2.4/app-release.apk',
     'apkSizeBytes': 25 * 1024 * 1024,
-    'sha256': 'a' * 64,
+    'sha256': List<String>.filled(64, 'a').join(),
     'minSupportedVersionCode': 4200,
     'forceUpdate': false,
     'releaseNotes': <String>['تحسين الأداء.', 'إصلاح الأخطاء.'],
@@ -33,7 +33,7 @@ void main() {
       expect(manifest.versionName, '1.2.4');
       expect(manifest.apkUrl.scheme, 'https');
       expect(manifest.apkSizeBytes, 25 * 1024 * 1024);
-      expect(manifest.sha256, 'a' * 64);
+      expect(manifest.sha256, List<String>.filled(64, 'a').join());
       expect(manifest.minSupportedVersionCode, 4200);
       expect(manifest.forceUpdate, isFalse);
       expect(manifest.releaseNotes, <String>['تحسين الأداء.', 'إصلاح الأخطاء.']);
@@ -69,7 +69,7 @@ void main() {
     });
 
     test('rejects a missing or malformed SHA-256 digest', () {
-      for (final String digest in <String>['', 'abc', 'z' * 64]) {
+      for (final String digest in <String>['', 'abc', List<String>.filled(64, 'z').join()]) {
         expect(
           () => UpdateManifest.fromJson(
             validManifest(overrides: <String, dynamic>{'sha256': digest}),
@@ -121,12 +121,12 @@ void main() {
       final UpdateManifest manifest = UpdateManifest.fromJson(
         validManifest(
           overrides: <String, dynamic>{
-            'sha256': 'A' * 64,
+            'sha256': List<String>.filled(64, 'A').join(),
             'publishedAt': '2026-12-31T12:00:00+01:00',
           },
         ),
       );
-      expect(manifest.sha256, 'a' * 64);
+      expect(manifest.sha256, List<String>.filled(64, 'a').join());
       expect(manifest.publishedAt.isUtc, isTrue);
     });
   });
