@@ -56,6 +56,70 @@ patch(
     "remove redundant hadith test cast",
 )
 
+# The workflow extracts a bundled Quran UI source archive after checkout. That
+# archive can carry an older notification_service.dart and overwrite the
+# diagnostics API added by the Adhan reliability work. Restore that narrow
+# method after the extraction, before analysis, so the checked-out branch and
+# the exact source being compiled remain consistent.
+notification_service = ROOT / "lib/core/services/notification_service.dart"
+if not notification_service.is_file():
+    raise SystemExit(f"Required notification service is missing: {notification_service}")
+
+diagnostics_method = """  /// Reads the native AlarmManager plan instead of trusting a stale Dart-side
+  /// approximation of the number of registered alarms.
+  Future<Map<String, Object?>> readAdhanScheduleDiagnostics() async {
+    if (!Platform.isAndroid) {
+      return <String, Object?>{
+        'pending': await pendingCount(),
+        'exactAllowed': true,
+        'exactArmed': 0,
+        'fallbackArmed': 0,
+        'scheduledAt': 0,
+      };
+    }
+    try {
+      final Map<String, Object?>? diagnostics =
+          await _adhanAlarms.invokeMapMethod<String, Object?>('diagnostics');
+      return <String, Object?>{
+        'pending': (diagnostics?['pending'] as num?)?.toInt() ?? 0,
+        'exactAllowed': diagnostics?['exactAllowed'] == true,
+        'exactArmed': (diagnostics?['exactArmed'] as num?)?.toInt() ?? 0,
+        'fallbackArmed': (diagnostics?['fallbackArmed'] as num?)?.toInt() ?? 0,
+        'scheduledAt': (diagnostics?['scheduledAt'] as num?)?.toInt() ?? 0,
+      };
+    } catch (error) {
+      _lastError = 'adhan_schedule_diagnostics:$error';
+      return <String, Object?>{
+        'pending': 0,
+        'exactAllowed': false,
+        'exactArmed': 0,
+        'fallbackArmed': 0,
+        'scheduledAt': 0,
+        'error': error.toString(),
+      };
+    }
+  }
+
+"""
+
+notification_source = notification_service.read_text(encoding="utf-8")
+if "Future<Map<String, Object?>> readAdhanScheduleDiagnostics()" not in notification_source:
+    insertion_anchor = "  Future<List<PendingNotificationRequest>> _pendingOrEmpty() async {"
+    count = notification_source.count(insertion_anchor)
+    if count != 1:
+        raise SystemExit(
+            "Adhan diagnostics restoration: expected one _pendingOrEmpty anchor, "
+            f"found {count}"
+        )
+    notification_source = notification_source.replace(
+        insertion_anchor, diagnostics_method + insertion_anchor, 1
+    )
+    notification_service.write_text(notification_source, encoding="utf-8")
+
+if "Future<Map<String, Object?>> readAdhanScheduleDiagnostics()" not in notification_service.read_text(encoding="utf-8"):
+    raise SystemExit("Adhan schedule diagnostics API was not restored after source overrides.")
+
+
 # Re-read the source and fail if any of the five reviewed diagnostics remain.
 checks = {
     "lib/core/utils/maps_launcher.dart": "        return launchUrl(uri, mode: LaunchMode.externalApplication);",
