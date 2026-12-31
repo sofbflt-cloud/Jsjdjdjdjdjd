@@ -194,7 +194,7 @@ class _UpdateDialog extends ConsumerWidget {
     final bool ready = download.phase == DownloadPhase.ready &&
         download.verified &&
         download.path != null;
-    final double progress = download.progress.clamp(0.0, 1.0);
+    final double progress = download.progress.clamp(0.0, 1.0).toDouble();
     final String progressLabel = '${(progress * 100).round()}%';
 
     return PopScope(
