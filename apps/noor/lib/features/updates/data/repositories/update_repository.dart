@@ -213,6 +213,13 @@ class UpdateRepository {
       offset = 0;
     }
 
+    final int? availableBytes = await _installer.availableStorageBytes();
+    const int installationReserveBytes = 32 * 1024 * 1024;
+    final int requiredBytes = release.apkBytes - offset + installationReserveBytes;
+    if (availableBytes != null && availableBytes < requiredBytes) {
+      throw const DownloadValidationException('insufficient_storage');
+    }
+
     Future<Response<dynamic>> transfer({required bool append, required int startAt}) {
       return _dio.download(
         release.apkUrl,
