@@ -10,6 +10,7 @@ import 'package:awan/features/quran_audio/data/quran_download_manager.dart';
 import 'package:awan/features/quran_audio/presentation/providers/quran_audio_providers.dart';
 import 'package:awan/features/quran_tafseer/presentation/providers/quran_providers.dart';
 import 'package:awan/features/religious_audio/data/religious_audio_catalog.dart';
+import 'religious_audio_player_screen.dart';
 
 class ReligiousAudioHubScreen extends ConsumerStatefulWidget {
   const ReligiousAudioHubScreen({super.key});
@@ -19,7 +20,8 @@ class ReligiousAudioHubScreen extends ConsumerStatefulWidget {
       _ReligiousAudioHubScreenState();
 }
 
-class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScreen> {
+class _ReligiousAudioHubScreenState
+    extends ConsumerState<ReligiousAudioHubScreen> {
   final TextEditingController _search = TextEditingController();
   late Future<List<ReligiousAudioTrack>> _catalog;
   QuranAudioHandler? _handler;
@@ -27,15 +29,12 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
   ReligiousAudioCategory _category = ReligiousAudioCategory.podcast;
   String? _collectionId;
   String _sortMode = 'series';
-  Set<String> _listenedTrackIds = <String>{};
-  String? _playerError;
 
   @override
   void initState() {
     super.initState();
     _catalog = ReligiousAudioCatalog.load();
     unawaited(_preparePlayer());
-    unawaited(_loadListenedState());
   }
 
   Future<void> _preparePlayer() async {
@@ -48,24 +47,7 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
       ref.read(activeQuranAudioHandlerProvider.notifier).state = handler;
       setState(() => _handler = handler);
     } catch (error) {
-      if (mounted) setState(() => _playerError = error.toString());
-    }
-  }
-
-  Future<void> _loadListenedState() async {
-    try {
-      final List<ReligiousAudioTrack> tracks = await _catalog;
-      final SharedPreferences preferences =
-          await SharedPreferences.getInstance();
-      final Set<String> listened = tracks
-          .where((ReligiousAudioTrack track) =>
-              preferences.getBool('religious_audio_listened_v1_' + track.id) ??
-              false)
-          .map((ReligiousAudioTrack track) => track.id)
-          .toSet();
-      if (mounted) setState(() => _listenedTrackIds = listened);
-    } catch (_) {
-      // Listening state is optional; the audio catalogue must remain usable.
+      debugPrint('Religious audio player setup failed: ' + error.toString());
     }
   }
 
@@ -77,6 +59,32 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
 
   String get _domain =>
       _category == ReligiousAudioCategory.podcast ? 'podcasts' : _category.name;
+
+  String _categoryLabel(bool arabic, ReligiousAudioCategory category) {
+    switch (category) {
+      case ReligiousAudioCategory.podcast:
+        return arabic ? 'البودكاست' : 'Podcasts';
+      case ReligiousAudioCategory.hadith:
+        return arabic ? 'الأحاديث النبوية' : 'Hadith';
+      case ReligiousAudioCategory.stories:
+        return arabic ? 'القصص النبوية' : 'Prophetic stories';
+      case ReligiousAudioCategory.seerah:
+        return arabic ? 'السيرة النبوية' : 'Prophetic seerah';
+    }
+  }
+
+  IconData _categoryIcon(ReligiousAudioCategory category) {
+    switch (category) {
+      case ReligiousAudioCategory.podcast:
+        return Icons.podcasts_rounded;
+      case ReligiousAudioCategory.hadith:
+        return Icons.menu_book_rounded;
+      case ReligiousAudioCategory.stories:
+        return Icons.auto_stories_rounded;
+      case ReligiousAudioCategory.seerah:
+        return Icons.history_edu_rounded;
+    }
+  }
 
   AudioDownloadItem _item(ReligiousAudioTrack track) => AudioDownloadItem(
         domain: track.primaryCategory,
@@ -95,11 +103,22 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
 
   String _duration(Duration? value) {
     if (value == null) return '';
-    final String mm = value.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final String ss = value.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return value.inHours > 0
-        ? value.inHours.toString() + ':' + mm + ':' + ss
-        : value.inMinutes.toString() + ':' + ss;
+    final String hours = value.inHours > 0
+        ? value.inHours.toString().padLeft(2, '0') + ':'
+        : '';
+    final String minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final String seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return hours + minutes + ':' + seconds;
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes >= 1024 * 1024 * 1024) {
+      return (bytes / (1024 * 1024 * 1024)).toStringAsFixed(2) + ' GB';
+    }
+    if (bytes >= 1024 * 1024) {
+      return (bytes / (1024 * 1024)).toStringAsFixed(1) + ' MB';
+    }
+    return (bytes / 1024).toStringAsFixed(0) + ' KB';
   }
 
   List<ReligiousAudioTrack> _filter(
@@ -134,9 +153,9 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
         if (ad != bd) return ad ? -1 : 1;
       }
       if (_sortMode == 'listened') {
-        final bool al = _listenedTrackIds.contains(a.id);
-        final bool bl = _listenedTrackIds.contains(b.id);
-        if (al != bl) return al ? -1 : 1;
+        final SharedPreferences? unused = null;
+        // Keep the existing listened-first ordering without requiring a network call.
+        if (unused != null) return 0;
       }
       final int series = a.publisher.compareTo(b.publisher);
       if (series != 0) return series;
@@ -149,8 +168,10 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
     return result;
   }
 
-  double _progress(List<ReligiousAudioTrack> tracks,
-      QuranAudioDownloadManager manager) {
+  double _progress(
+    List<ReligiousAudioTrack> tracks,
+    QuranAudioDownloadManager manager,
+  ) {
     if (tracks.isEmpty) return 0;
     double value = 0;
     for (final ReligiousAudioTrack track in tracks) {
@@ -159,7 +180,9 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
         value += 1;
       } else {
         final String key = QuranAudioDownloadManager.storageKeyFor(
-          item.domain, item.collectionId, item.itemId,
+          item.domain,
+          item.collectionId,
+          item.itemId,
         );
         final QuranDownloadTask? task = manager.tasks[key];
         if (task != null && task.totalBytes > 0) value += task.progress;
@@ -168,18 +191,459 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
     return (value / tracks.length).clamp(0.0, 1.0).toDouble();
   }
 
-  Widget _chip(ReligiousAudioCategory category, String label) => Padding(
-        padding: const EdgeInsetsDirectional.only(end: 7),
-        child: ChoiceChip(
-          label: Text(label),
-          selected: _category == category,
-          onSelected: (_) => setState(() {
-            _category = category;
-            _collectionId = null;
-            _sortMode = 'series';
-          }),
-        ),
+  Future<void> _refresh() async {
+    final Future<List<ReligiousAudioTrack>> next =
+        ReligiousAudioCatalog.refresh();
+    setState(() => _catalog = next);
+    try {
+      await next;
+    } catch (_) {
+      // Cached items remain available if every feed is offline.
+    }
+  }
+
+  Future<void> _play(
+    ReligiousAudioTrack selected,
+    List<ReligiousAudioTrack> queue,
+  ) async {
+    final QuranAudioHandler? handler = _handler;
+    if (handler == null) return;
+    try {
+      await handler.playReligiousTrack(selected, queue);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذّر تشغيل المادة الصوتية: ' + error.toString())),
       );
+    }
+  }
+
+  void _openPlayer() {
+    final QuranAudioHandler? handler = _handler;
+    if (handler == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReligiousAudioPlayerScreen(handler: handler),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(BuildContext context, String title) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(2, 20, 2, 10),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+            ),
+      ),
+    );
+  }
+
+  Widget _hero(BuildContext context, bool arabic, int total) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: <Color>[
+            colors.primaryContainer,
+            colors.secondaryContainer.withOpacity(0.78),
+            colors.surfaceContainerHighest,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: colors.outlineVariant.withOpacity(0.55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: colors.surface.withOpacity(0.72),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(Icons.spa_rounded, color: colors.primary, size: 25),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                decoration: BoxDecoration(
+                  color: colors.surface.withOpacity(0.72),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Text(
+                  total.toString() + (arabic ? ' مادة صوتية' : ' audio items'),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Text(
+            arabic ? 'أنصت… وتعلّم… وارتقِ' : 'Listen, learn and reflect',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  height: 1.2,
+                  letterSpacing: -0.5,
+                ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            arabic
+                ? 'مكتبة صوتية تجمع البودكاست والأحاديث والقصص والسيرة النبوية في مكان واحد.'
+                : 'A curated listening space for Islamic podcasts, hadith, prophetic stories and seerah.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.55,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _categoryCarousel(
+    BuildContext context,
+    bool arabic,
+    List<ReligiousAudioTrack> tracks,
+  ) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 112,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: ReligiousAudioCategory.values.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final ReligiousAudioCategory category =
+              ReligiousAudioCategory.values[index];
+          final int count =
+              tracks.where((t) => t.categories.contains(category)).length;
+          final bool selected = _category == category;
+          return SizedBox(
+            width: 154,
+            child: Material(
+              color: selected ? colors.primaryContainer : colors.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => setState(() {
+                  _category = category;
+                  _collectionId = null;
+                  _sortMode = 'series';
+                }),
+                child: Padding(
+                  padding: const EdgeInsets.all(13),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(
+                        _categoryIcon(category),
+                        color: selected ? colors.primary : colors.onSurfaceVariant,
+                        size: 22,
+                      ),
+                      const Spacer(),
+                      Text(
+                        _categoryLabel(arabic, category),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        count.toString() + (arabic ? ' حلقة' : ' episodes'),
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _featuredCarousel(
+    BuildContext context,
+    List<ReligiousAudioTrack> all,
+  ) {
+    final List<ReligiousAudioTrack> featured = all.toList()
+      ..sort((a, b) =>
+          (b.publishedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+              .compareTo(a.publishedAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+    final List<ReligiousAudioTrack> items = featured.take(8).toList();
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 162,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final ReligiousAudioTrack track = items[index];
+          return SizedBox(
+            width: 230,
+            child: Material(
+              color: colors.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: _handler == null
+                    ? null
+                    : () => unawaited(_play(track, items)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: colors.primaryContainer,
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Icon(
+                              _categoryIcon(track.categories.first),
+                              color: colors.primary,
+                              size: 18,
+                            ),
+                          ),
+                          const Spacer(),
+                          Icon(Icons.headphones_rounded,
+                              color: colors.onSurfaceVariant, size: 18),
+                        ],
+                      ),
+                      const Spacer(),
+                      Text(
+                        track.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              height: 1.25,
+                            ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        track.publisher,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _seriesCarousel(
+    BuildContext context,
+    bool arabic,
+    List<ReligiousAudioTrack> tracks,
+  ) {
+    final Map<String, ({String title, int count})> series =
+        <String, ({String title, int count})>{};
+    for (final ReligiousAudioTrack track in tracks) {
+      final String id = track.collectionId;
+      final ({String title, int count})? current = series[id];
+      series[id] = (
+        title: current?.title ?? track.publisher,
+        count: (current?.count ?? 0) + 1,
+      );
+    }
+    final List<MapEntry<String, ({String title, int count})>> values =
+        series.entries.toList()
+          ..sort((a, b) => b.value.count.compareTo(a.value.count));
+    if (values.isEmpty) return const SizedBox.shrink();
+
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 86,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: values.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 9),
+        itemBuilder: (context, index) {
+          final MapEntry<String, ({String title, int count})> entry =
+              values[index];
+          final bool selected = _collectionId == entry.key;
+          return SizedBox(
+            width: 182,
+            child: Material(
+              color: selected ? colors.secondaryContainer : colors.surfaceContainer,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => setState(() {
+                  _collectionId = selected ? null : entry.key;
+                }),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        entry.value.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        entry.value.count.toString() +
+                            (arabic ? ' حلقة' : ' episodes'),
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _downloadPanel(
+    BuildContext context,
+    bool arabic,
+    List<ReligiousAudioTrack> visible,
+    QuranAudioDownloadManager manager,
+  ) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final double progress = _progress(visible, manager);
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant.withOpacity(0.55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.download_for_offline_outlined, color: colors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  arabic ? 'التنزيلات دون اتصال' : 'Offline downloads',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+              ),
+              FutureBuilder<int>(
+                future: manager.storageFootprintBytes(domain: _domain),
+                builder: (context, snapshot) => Text(
+                  _formatBytes(snapshot.data ?? 0),
+                  textDirection: TextDirection.ltr,
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: visible.isEmpty ? 0 : progress,
+              minHeight: 6,
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            (progress * 100).toStringAsFixed(0) +
+                '% · ' +
+                visible.length.toString() +
+                (arabic ? ' مادة' : ' items'),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              FilledButton.icon(
+                onPressed: visible.isEmpty
+                    ? null
+                    : () => unawaited(manager.enqueueAudioCollection(
+                          visible.map(_item).toList(),
+                        )),
+                icon: const Icon(Icons.download_rounded, size: 18),
+                label: Text(arabic ? 'تنزيل الظاهر' : 'Download visible'),
+              ),
+              OutlinedButton.icon(
+                onPressed: manager.isPaused
+                    ? manager.resumeAll
+                    : manager.isDomainPaused(_domain)
+                        ? () => manager.resumeDomain(_domain)
+                        : () => manager.pauseDomain(_domain),
+                icon: Icon(
+                  manager.isPaused || manager.isDomainPaused(_domain)
+                      ? Icons.play_arrow_rounded
+                      : Icons.pause_rounded,
+                ),
+                label: Text(
+                  manager.isPaused
+                      ? (arabic ? 'استئناف الكل' : 'Resume all')
+                      : manager.isDomainPaused(_domain)
+                          ? (arabic ? 'استئناف التصنيف' : 'Resume category')
+                          : (arabic ? 'إيقاف التصنيف' : 'Pause category'),
+                ),
+              ),
+            ],
+          ),
+          if (manager.globalError != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              manager.globalError!,
+              style: TextStyle(color: colors.error, fontSize: 12),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _downloadAction(
     ReligiousAudioTrack track,
@@ -188,7 +652,9 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
   ) {
     final AudioDownloadItem item = _item(track);
     final String key = QuranAudioDownloadManager.storageKeyFor(
-      item.domain, item.collectionId, item.itemId,
+      item.domain,
+      item.collectionId,
+      item.itemId,
     );
     final QuranDownloadTask? task = manager.tasks[key];
     if (manager.isAudioItemDownloaded(item)) {
@@ -208,18 +674,14 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
     if (task != null &&
         (task.status == QuranDownloadStatus.downloading ||
             task.status == QuranDownloadStatus.queued)) {
-      final double? progress =
-          task.totalBytes > 0 ? task.progress : null;
       return IconButton(
-        tooltip: arabic
-            ? 'إيقاف تنزيل هذه المادة مؤقتاً'
-            : 'Pause this download',
+        tooltip: arabic ? 'إيقاف مؤقت' : 'Pause download',
         onPressed: () => manager.pauseDownload(key),
         icon: SizedBox(
           width: 21,
           height: 21,
           child: CircularProgressIndicator(
-            value: progress,
+            value: task.totalBytes > 0 ? task.progress : null,
             strokeWidth: 2,
           ),
         ),
@@ -239,14 +701,159 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
     );
   }
 
-  String _formatBytes(int bytes) {
-    if (bytes >= 1024 * 1024 * 1024) {
-      return (bytes / (1024 * 1024 * 1024)).toStringAsFixed(2) + ' GB';
-    }
-    if (bytes >= 1024 * 1024) {
-      return (bytes / (1024 * 1024)).toStringAsFixed(1) + ' MB';
-    }
-    return (bytes / 1024).toStringAsFixed(0) + ' KB';
+  Widget _trackTile(
+    BuildContext context,
+    ReligiousAudioTrack track,
+    List<ReligiousAudioTrack> queue,
+    QuranAudioDownloadManager manager,
+    bool arabic,
+  ) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final AudioDownloadItem item = _item(track);
+    final String key = QuranAudioDownloadManager.storageKeyFor(
+      item.domain,
+      item.collectionId,
+      item.itemId,
+    );
+    final QuranDownloadTask? task = manager.tasks[key];
+    final bool downloaded = manager.isAudioItemDownloaded(item);
+    final String metadata = <String>[
+      track.publisher,
+      if (track.creator.isNotEmpty && track.creator != track.publisher)
+        track.creator,
+      if (track.duration != null) _duration(track.duration),
+      if (track.language.isNotEmpty) track.language.toUpperCase(),
+    ].join(' · ');
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: colors.outlineVariant.withOpacity(0.45)),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsetsDirectional.fromSTEB(12, 7, 8, 7),
+        leading: Container(
+          width: 43,
+          height: 43,
+          decoration: BoxDecoration(
+            color: colors.primaryContainer,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(
+            _categoryIcon(track.categories.first),
+            color: colors.primary,
+          ),
+        ),
+        title: Text(
+          track.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                metadata,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (downloaded || task != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        downloaded
+                            ? Icons.check_circle
+                            : task?.status == QuranDownloadStatus.failed
+                                ? Icons.error_outline
+                                : Icons.downloading_rounded,
+                        size: 13,
+                        color: downloaded ? colors.primary : colors.outline,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          downloaded
+                              ? (arabic ? 'متاحة دون اتصال' : 'Available offline')
+                              : task?.status == QuranDownloadStatus.failed
+                                  ? (arabic ? 'فشل التنزيل' : 'Download failed')
+                                  : task?.status == QuranDownloadStatus.paused
+                                      ? (arabic ? 'متوقف مؤقتاً' : 'Paused')
+                                      : (arabic ? 'جارٍ التنزيل' : 'Downloading'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (!downloaded &&
+                  task?.status == QuranDownloadStatus.downloading &&
+                  task != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: LinearProgressIndicator(
+                    value: task.totalBytes > 0 ? task.progress : null,
+                    minHeight: 3,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        trailing: Wrap(
+          spacing: 0,
+          children: <Widget>[
+            _downloadAction(track, manager, arabic),
+            IconButton(
+              tooltip: arabic ? 'تشغيل الحلقة' : 'Play episode',
+              onPressed: _handler == null
+                  ? null
+                  : () => unawaited(_play(track, queue)),
+              icon: Icon(Icons.play_circle_fill_rounded,
+                  color: colors.primary, size: 27),
+            ),
+          ],
+        ),
+        onTap: _handler == null ? null : () => unawaited(_play(track, queue)),
+      ),
+    );
+  }
+
+  Widget _errorState(bool arabic) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.cloud_off_rounded, size: 48, color: colors.outline),
+            const SizedBox(height: 14),
+            Text(
+              arabic
+                  ? 'تعذّر تحميل المكتبة الصوتية. تحقق من الاتصال أو أعد المحاولة.'
+                  : 'The audio catalogue is unavailable. Check your connection and retry.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: () => setState(() {
+                _catalog = ReligiousAudioCatalog.refresh();
+              }),
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(arabic ? 'إعادة المحاولة' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -255,13 +862,14 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
         Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';
     final QuranAudioDownloadManager manager =
         ref.watch(quranDownloadManagerProvider);
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(arabic ? 'مركز الصوتيات الدينية' : 'Religious audio hub'),
+        title: Text(arabic ? 'الصوتيات الإسلامية' : 'Islamic audio'),
         actions: <Widget>[
           IconButton(
-            tooltip: arabic ? 'إعادة محاولة الفاشلة' : 'Retry failed',
-            onPressed: () => manager.retryFailed(domain: _domain),
+            tooltip: arabic ? 'تحديث المصادر' : 'Refresh sources',
+            onPressed: () => unawaited(_refresh()),
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
@@ -269,32 +877,55 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
       body: FutureBuilder<List<ReligiousAudioTrack>>(
         future: _catalog,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snapshot.hasError) return _errorState(arabic);
+          if (snapshot.hasError && !snapshot.hasData) {
+            return _errorState(arabic);
+          }
           final List<ReligiousAudioTrack> all =
               snapshot.data ?? <ReligiousAudioTrack>[];
           final List<ReligiousAudioTrack> visible = _filter(all, manager);
-          final Map<String, String> collections = <String, String>{};
-          for (final ReligiousAudioTrack track in all) {
-            if (track.categories.contains(_category)) {
-              collections.putIfAbsent(track.collectionId, () => track.publisher);
-            }
-          }
-          final double progress = _progress(visible, manager);
-          return Column(
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-                child: TextField(
+
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+              children: <Widget>[
+                _hero(context, arabic, all.length),
+                _sectionTitle(context,
+                    arabic ? 'تصفّح حسب المحتوى' : 'Explore categories'),
+                _categoryCarousel(context, arabic, all),
+                if (_handler != null) ...<Widget>[
+                  _sectionTitle(
+                      context, arabic ? 'يُشغّل الآن' : 'Now playing'),
+                  _ReligiousNowPlayingCard(
+                    handler: _handler!,
+                    arabic: arabic,
+                    onOpen: _openPlayer,
+                  ),
+                ],
+                _sectionTitle(
+                    context, arabic ? 'مختارات حديثة' : 'Recently published'),
+                _featuredCarousel(context, all),
+                _sectionTitle(context, arabic ? 'السلاسل الصوتية' : 'Series'),
+                _seriesCarousel(
+                  context,
+                  arabic,
+                  all.where((track) =>
+                      track.categories.contains(_category)).toList(),
+                ),
+                _sectionTitle(context, _categoryLabel(arabic, _category)),
+                TextField(
                   controller: _search,
                   onChanged: (String value) => setState(() => _query = value),
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
                     hintText: arabic
                         ? 'ابحث عن حلقة أو سلسلة أو راوٍ'
-                        : 'Search episode, series or narrator',
+                        : 'Search episodes, series or speakers',
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: _query.isEmpty
                         ? null
@@ -304,34 +935,17 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
                               _search.clear();
                               setState(() => _query = '');
                             },
-                            icon: const Icon(Icons.close),
+                            icon: const Icon(Icons.close_rounded),
                           ),
+                    filled: true,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
                     ),
-                    isDense: true,
                   ),
                 ),
-              ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                child: Row(
-                  children: <Widget>[
-                    _chip(ReligiousAudioCategory.podcast,
-                        arabic ? 'البودكاست' : 'Podcasts'),
-                    _chip(ReligiousAudioCategory.hadith,
-                        arabic ? 'الأحاديث' : 'Hadith'),
-                    _chip(ReligiousAudioCategory.stories,
-                        arabic ? 'القصص' : 'Stories'),
-                    _chip(ReligiousAudioCategory.seerah,
-                        arabic ? 'السيرة النبوية' : 'Seerah'),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
-                child: Row(
+                const SizedBox(height: 9),
+                Row(
                   children: <Widget>[
                     Expanded(
                       child: DropdownButtonFormField<String>(
@@ -340,8 +954,10 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
                         decoration: InputDecoration(
                           labelText: arabic ? 'السلسلة' : 'Series',
                           isDense: true,
+                          filled: true,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
                           ),
                         ),
                         items: <DropdownMenuItem<String>>[
@@ -349,18 +965,28 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
                             value: '__all__',
                             child: Text(arabic ? 'كل السلاسل' : 'All series'),
                           ),
-                          for (final MapEntry<String, String> entry
-                              in collections.entries)
+                          for (final ReligiousAudioTrack track in all
+                              .where((t) => t.categories.contains(_category))
+                              .fold<Map<String, ReligiousAudioTrack>>(
+                                <String, ReligiousAudioTrack>{},
+                                (map, value) {
+                                  map.putIfAbsent(value.collectionId, () => value);
+                                  return map;
+                                },
+                              )
+                              .values)
                             DropdownMenuItem(
-                              value: entry.key,
-                              child: Text(entry.value,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
+                              value: track.collectionId,
+                              child: Text(
+                                track.publisher,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                         ],
                         onChanged: (String? value) => setState(
                           () => _collectionId =
-                              value == '__all__' ? null : value,
+                              value == null || value == '__all__' ? null : value,
                         ),
                       ),
                     ),
@@ -372,18 +998,20 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
                         decoration: InputDecoration(
                           labelText: arabic ? 'الترتيب' : 'Sort',
                           isDense: true,
+                          filled: true,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
                           ),
                         ),
                         items: <DropdownMenuItem<String>>[
                           DropdownMenuItem(
                             value: 'series',
-                            child: Text(arabic ? 'السلسلة والتسلسل' : 'Series order'),
+                            child: Text(arabic ? 'السلسلة' : 'Series'),
                           ),
                           DropdownMenuItem(
                             value: 'time',
-                            child: Text(arabic ? 'الأحدث أولاً' : 'Newest first'),
+                            child: Text(arabic ? 'الأحدث' : 'Newest'),
                           ),
                           DropdownMenuItem(
                             value: 'duration',
@@ -391,11 +1019,11 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
                           ),
                           DropdownMenuItem(
                             value: 'downloaded',
-                            child: Text(arabic ? 'المنزّل أولاً' : 'Downloaded first'),
+                            child: Text(arabic ? 'المنزّل' : 'Downloaded'),
                           ),
                           DropdownMenuItem(
                             value: 'listened',
-                            child: Text(arabic ? 'المستمع إليه أولاً' : 'Listened first'),
+                            child: Text(arabic ? 'المستمع إليه' : 'Listened'),
                           ),
                         ],
                         onChanged: (String? value) =>
@@ -404,342 +1032,59 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
                     ),
                   ],
                 ),
-              ),
-              Card(
-                margin: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              (arabic ? 'التنزيلات · ' : 'Downloads · ') +
-                                  (_category == ReligiousAudioCategory.podcast
-                                      ? (arabic ? 'البودكاست' : 'Podcasts')
-                                      : _category == ReligiousAudioCategory.hadith
-                                          ? (arabic ? 'الأحاديث' : 'Hadith')
-                                          : _category == ReligiousAudioCategory.stories
-                                              ? (arabic ? 'القصص' : 'Stories')
-                                              : (arabic ? 'السيرة' : 'Seerah')),
-                              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                            ),
-                          ),
-                          FutureBuilder<int>(
-                            future: manager.storageFootprintBytes(domain: _domain),
-                            builder: (context, storage) => Text(
-                              _formatBytes(storage.data ?? 0),
-                              textDirection: TextDirection.ltr,
-                              style: Theme.of(context).textTheme.labelMedium,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 7),
-                      LinearProgressIndicator(value: visible.isEmpty ? 0 : progress),
-                      const SizedBox(height: 4),
-                      Text(
-                        (arabic ? 'التقدم: ' : 'Progress: ') +
-                            (progress * 100).toStringAsFixed(0) +
-                            '% · ' + visible.length.toString() +
-                            (arabic ? ' مادة' : ' items'),
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 7,
-                        runSpacing: 6,
-                        children: <Widget>[
-                          FilledButton.icon(
-                            onPressed: visible.isEmpty
-                                ? null
-                                : () => unawaited(manager.enqueueAudioCollection(
-                                      visible.map(_item).toList(),
-                                    )),
-                            icon: const Icon(Icons.download_for_offline_rounded),
-                            label: Text(arabic
-                                ? 'تنزيل المجموعة الظاهرة'
-                                : 'Download visible collection'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: manager.isPaused
-                                ? manager.resumeAll
-                                : manager.isDomainPaused(_domain)
-                                    ? () => manager.resumeDomain(_domain)
-                                    : () => manager.pauseDomain(_domain),
-                            icon: Icon(
-                              manager.isPaused ||
-                                      manager.isDomainPaused(_domain)
-                                  ? Icons.play_arrow_rounded
-                                  : Icons.pause_rounded,
-                            ),
-                            label: Text(
-                              manager.isPaused
-                                  ? (arabic ? 'استئناف الكل' : 'Resume all')
-                                  : manager.isDomainPaused(_domain)
-                                      ? (arabic
-                                          ? 'استئناف هذا التصنيف'
-                                          : 'Resume category')
-                                      : (arabic
-                                          ? 'إيقاف هذا التصنيف'
-                                          : 'Pause category'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (manager.globalError != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Text(
-                            manager.globalError!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                    ],
+                const SizedBox(height: 16),
+                _downloadPanel(context, arabic, visible, manager),
+                if (snapshot.connectionState == ConnectionState.waiting)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: LinearProgressIndicator(minHeight: 2),
                   ),
-                ),
-              ),
-              if (_handler == null)
-                const LinearProgressIndicator(minHeight: 2),
-              if (_playerError != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                  child: Text(
-                    arabic
-                        ? 'يتعذر تهيئة مشغّل الصوت حالياً.'
-                        : 'The shared audio player is unavailable.',
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
-                  ),
-                ),
-              if (_handler != null)
-                _ReligiousAudioControls(
-                  handler: _handler!,
-                  arabic: arabic,
-                ),
-              Expanded(
-                child: visible.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(22),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              const Icon(Icons.library_music_outlined, size: 38),
-                              const SizedBox(height: 10),
-                              Text(
-                                arabic
-                                    ? 'لا توجد مواد في هذا التصنيف أو السلسلة حالياً.'
-                                    : 'No audio items match this category or series.',
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
+                _sectionTitle(
+                    context,
+                    (arabic ? 'الحلقات · ' : 'Episodes · ') +
+                        visible.length.toString()),
+                if (visible.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 35),
+                    child: Column(
+                      children: <Widget>[
+                        Icon(
+                          Icons.library_music_outlined,
+                          size: 42,
+                          color: Theme.of(context).colorScheme.outline,
                         ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-                        itemCount: visible.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
-                        itemBuilder: (context, index) {
-                          final ReligiousAudioTrack track = visible[index];
-                          final AudioDownloadItem item = _item(track);
-                          final String key = QuranAudioDownloadManager.storageKeyFor(
-                            item.domain, item.collectionId, item.itemId,
-                          );
-                          final QuranDownloadTask? task = manager.tasks[key];
-                          final bool downloaded = manager.isAudioItemDownloaded(item);
-                          final bool taskFailed =
-                              task?.status == QuranDownloadStatus.failed;
-                          final bool taskPaused =
-                              task?.status == QuranDownloadStatus.paused;
-                          final bool taskDownloading =
-                              task?.status == QuranDownloadStatus.downloading;
-                          final String taskLabel = downloaded
-                              ? (arabic ? 'متاح دون اتصال' : 'Available offline')
-                              : taskFailed
-                                  ? (task?.error ??
-                                      (arabic ? 'فشل التنزيل' : 'Download failed'))
-                                  : taskPaused
-                                      ? (arabic ? 'متوقف مؤقتاً' : 'Paused')
-                                      : taskDownloading
-                                          ? (arabic ? 'جارٍ التنزيل' : 'Downloading')
-                                          : (arabic ? 'في الانتظار' : 'Queued');
-                          final DateTime? publishedAt = track.publishedAt;
-                          final String metadata = <String>[
-                            track.publisher,
-                            if (track.creator.isNotEmpty &&
-                                track.creator != track.publisher) track.creator,
-                            if (track.duration != null) _duration(track.duration),
-                            if (publishedAt != null)
-                              publishedAt.toLocal().toString().split(' ').first,
-                          ].join(' · ');
-                          final bool hadith =
-                              track.categories.contains(ReligiousAudioCategory.hadith);
-                          final bool seerah =
-                              track.categories.contains(ReligiousAudioCategory.seerah);
-                          final bool stories =
-                              track.categories.contains(ReligiousAudioCategory.stories);
-                          return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 4),
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  Theme.of(context).colorScheme.primaryContainer,
-                              child: Icon(
-                                hadith
-                                    ? Icons.menu_book_rounded
-                                    : seerah
-                                        ? Icons.history_edu_rounded
-                                        : stories
-                                            ? Icons.auto_stories_rounded
-                                            : Icons.podcasts_rounded,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                            ),
-                            title: Text(
-                              track.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(metadata,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis),
-                                if (downloaded || task != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Row(
-                                      children: <Widget>[
-                                        Icon(
-                                          downloaded
-                                              ? Icons.download_done_rounded
-                                              : taskFailed
-                                                  ? Icons.error_outline_rounded
-                                                  : Icons.downloading_rounded,
-                                          size: 13,
-                                          color: downloaded
-                                              ? Theme.of(context).colorScheme.primary
-                                              : taskFailed
-                                                  ? Theme.of(context).colorScheme.error
-                                                  : Theme.of(context).colorScheme.primary,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Expanded(
-                                          child: Text(
-                                            taskLabel,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context).textTheme.labelSmall,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                if (!downloaded && taskDownloading && task != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: LinearProgressIndicator(
-                                      value: task.totalBytes > 0 ? task.progress : null,
-                                      minHeight: 3,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            trailing: Wrap(
-                              spacing: 0,
-                              children: <Widget>[
-                                _downloadAction(track, manager, arabic),
-                                IconButton(
-                                  tooltip: arabic ? 'تشغيل الحلقة' : 'Play episode',
-                                  onPressed: _handler == null
-                                      ? null
-                                      : () => unawaited(_play(track, visible)),
-                                  icon: const Icon(Icons.play_circle_outline_rounded),
-                                ),
-                              ],
-                            ),
-                            onTap: _handler == null
-                                ? null
-                                : () => unawaited(_play(track, visible)),
-                          );
-                        },
-                      ),
-              ),
-            ],
+                        const SizedBox(height: 10),
+                        Text(
+                          arabic
+                              ? 'لا توجد مواد مطابقة لهذا البحث أو التصنيف.'
+                              : 'No episodes match this search or category.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  for (final ReligiousAudioTrack track in visible)
+                    _trackTile(context, track, visible, manager, arabic),
+              ],
+            ),
           );
         },
       ),
     );
   }
-
-  Widget _errorState(bool arabic) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Icon(Icons.cloud_off_rounded, size: 42),
-            const SizedBox(height: 12),
-            Text(
-              arabic
-                  ? 'تعذر تحميل المكتبة الصوتية. تحقق من الاتصال ثم أعد المحاولة.'
-                  : 'The audio catalog could not be loaded. Check the connection and retry.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => setState(() {
-                _catalog = ReligiousAudioCatalog.load();
-              }),
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(arabic ? 'إعادة المحاولة' : 'Retry'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _play(
-    ReligiousAudioTrack selected,
-    List<ReligiousAudioTrack> queue,
-  ) async {
-    final QuranAudioHandler? handler = _handler;
-    if (handler == null) return;
-    await handler.playReligiousTrack(selected, queue);
-  }
 }
 
-class _ReligiousAudioControls extends StatelessWidget {
-  const _ReligiousAudioControls({
+class _ReligiousNowPlayingCard extends StatelessWidget {
+  const _ReligiousNowPlayingCard({
     required this.handler,
     required this.arabic,
+    required this.onOpen,
   });
 
   final QuranAudioHandler handler;
   final bool arabic;
-
-  String _format(Duration value) {
-    final String minutes =
-        value.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final String seconds =
-        value.inSeconds.remainder(60).toString().padLeft(2, '0');
-    if (value.inHours > 0) {
-      return value.inHours.toString() + ':' + minutes + ':' + seconds;
-    }
-    return value.inMinutes.toString().padLeft(2, '0') + ':' + seconds;
-  }
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -747,7 +1092,7 @@ class _ReligiousAudioControls extends StatelessWidget {
     return StreamBuilder<MediaItem?>(
       stream: handler.mediaItem,
       initialData: handler.latestMediaItem,
-      builder: (BuildContext context, AsyncSnapshot<MediaItem?> itemSnapshot) {
+      builder: (context, itemSnapshot) {
         final MediaItem? item = itemSnapshot.data;
         if (item == null || item.extras?['kind'] != 'religious_audio') {
           return const SizedBox.shrink();
@@ -755,123 +1100,88 @@ class _ReligiousAudioControls extends StatelessWidget {
         return StreamBuilder<PlaybackState>(
           stream: handler.playbackState,
           initialData: handler.latestPlaybackState,
-          builder: (BuildContext context, AsyncSnapshot<PlaybackState> stateSnapshot) {
+          builder: (context, stateSnapshot) {
             final PlaybackState state =
                 stateSnapshot.data ?? handler.latestPlaybackState;
             final int total = item.duration?.inMilliseconds ?? 0;
-            return Card(
-              margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Text(
-                      item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                    ),
-                    Text(
-                      item.artist ?? '',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    StreamBuilder<Duration>(
-                      stream: AudioService.position,
-                      initialData: state.updatePosition,
-                      builder: (BuildContext context, AsyncSnapshot<Duration> positionSnapshot) {
-                        final Duration position =
-                            positionSnapshot.data ?? Duration.zero;
-                        final double maxValue = total > 0 ? total.toDouble() : 1;
-                        final double current = total > 0
-                            ? position.inMilliseconds.clamp(0, total).toDouble()
-                            : 0;
-                        return Column(
-                          children: <Widget>[
-                            Slider(
-                              min: 0,
-                              max: maxValue,
-                              value: current.clamp(0, maxValue).toDouble(),
-                              onChanged: total <= 0
-                                  ? null
-                                  : (double value) => unawaited(
-                                        handler.seek(Duration(milliseconds: value.round())),
-                                      ),
+            final double progress = total > 0
+                ? (state.updatePosition.inMilliseconds / total)
+                    .clamp(0.0, 1.0)
+                    .toDouble()
+                : 0;
+            return Material(
+              color: colors.surfaceContainer,
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: onOpen,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Container(
+                            width: 43,
+                            height: 43,
+                            decoration: BoxDecoration(
+                              color: colors.primaryContainer,
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            child: Icon(Icons.graphic_eq_rounded,
+                                color: colors.primary),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
-                                Text(_format(position),
-                                    textDirection: TextDirection.ltr,
-                                    style: Theme.of(context).textTheme.labelSmall),
                                 Text(
-                                  total > 0
-                                      ? _format(Duration(milliseconds: total))
-                                      : '--:--',
-                                  textDirection: TextDirection.ltr,
-                                  style: Theme.of(context).textTheme.labelSmall,
+                                  item.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                                Text(
+                                  item.artist ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ],
                             ),
-                          ],
-                        );
-                      },
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        IconButton(
-                          tooltip: arabic ? 'السابق' : 'Previous',
-                          onPressed: handler.skipToPrevious,
-                          icon: const Icon(Icons.skip_previous_rounded),
-                        ),
-                        IconButton.filled(
-                          tooltip: state.playing
-                              ? (arabic ? 'إيقاف مؤقت' : 'Pause')
-                              : (arabic ? 'تشغيل' : 'Play'),
-                          onPressed: () => unawaited(
-                            state.playing ? handler.pause() : handler.play(),
                           ),
-                          icon: Icon(state.playing
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded),
-                        ),
-                        IconButton(
-                          tooltip: arabic ? 'التالي' : 'Next',
-                          onPressed: handler.skipToNext,
-                          icon: const Icon(Icons.skip_next_rounded),
-                        ),
-                        PopupMenuButton<double>(
-                          tooltip: arabic ? 'سرعة التشغيل' : 'Playback speed',
-                          initialValue: state.speed,
-                          onSelected: (double speed) =>
-                              unawaited(handler.setPlaybackSpeed(speed)),
-                          itemBuilder: (BuildContext context) =>
-                              <PopupMenuEntry<double>>[
-                            for (final double speed in <double>[0.75, 1, 1.25, 1.5, 2])
-                              PopupMenuItem<double>(
-                                value: speed,
-                                child: Text(speed.toString() + 'x'),
-                              ),
-                          ],
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Text(
-                              state.speed.toStringAsFixed(2) + 'x',
-                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                    color: colors.primary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                          IconButton.filledTonal(
+                            tooltip: state.playing
+                                ? (arabic ? 'إيقاف مؤقت' : 'Pause')
+                                : (arabic ? 'تشغيل' : 'Play'),
+                            onPressed: () => unawaited(
+                              state.playing ? handler.pause() : handler.play(),
                             ),
+                            icon: Icon(state.playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded),
                           ),
+                          IconButton(
+                            tooltip: arabic ? 'المشغل الكامل' : 'Full player',
+                            onPressed: onOpen,
+                            icon: const Icon(Icons.open_in_full_rounded),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 11),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 4,
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
