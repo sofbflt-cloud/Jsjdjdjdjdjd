@@ -221,8 +221,8 @@ class ApkInstaller(
                         session.fsync(output)
                     }
                 }
-                val callbackIntent = Intent(context, ApkInstallResultReceiver::class.java).apply {
-                    action = ApkInstallResultReceiver.ACTION_INSTALL_STATUS
+                val callbackIntent = Intent(context, ApkInstallResultActivity::class.java).apply {
+                    action = ApkInstallResultActivity.ACTION_INSTALL_STATUS
                     data = Uri.parse("packageinstaller://session/$sessionId")
                 }
                 val mutableFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -230,7 +230,7 @@ class ApkInstaller(
                 } else {
                     0
                 }
-                val callback = PendingIntent.getBroadcast(
+                val callback = PendingIntent.getActivity(
                     context,
                     sessionId,
                     callbackIntent,
