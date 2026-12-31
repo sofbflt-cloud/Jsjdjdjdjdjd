@@ -63,11 +63,11 @@ final Provider<ClockOverlayService> clockOverlayServiceProvider =
 final Provider<NotificationService> notificationServiceProvider =
     Provider<NotificationService>((Ref ref) => NotificationService());
 
-final FutureProvider.autoDispose<Map<String, Object?>>
-    adhanScheduleDiagnosticsProvider =
-    FutureProvider.autoDispose<Map<String, Object?>>(
-  (Ref ref) => ref.watch(notificationServiceProvider).readAdhanScheduleDiagnostics(),
-);
+final adhanScheduleDiagnosticsProvider =
+    FutureProvider.autoDispose<Map<String, Object?>>((Ref ref) async {
+  final NotificationService service = ref.watch(notificationServiceProvider);
+  return await service.readAdhanScheduleDiagnostics();
+});
 
 final Provider<AudioManagerService> audioManagerServiceProvider =
     Provider<AudioManagerService>((Ref ref) => AudioManagerService());
