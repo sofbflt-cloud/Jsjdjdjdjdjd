@@ -321,6 +321,11 @@ class ReligiousAudioCatalog {
       }
     }
 
+    if (successfulSources.isEmpty && fallback.isNotEmpty) {
+      // A total upstream outage must not refresh the cache timestamp. Otherwise
+      // stale episodes would be treated as fresh for another full cache window.
+      return List<ReligiousAudioTrack>.unmodifiable(fallback);
+    }
     if (merged.isEmpty) {
       if (fallback.isNotEmpty) return fallback;
       throw const SocketException(
@@ -371,7 +376,7 @@ class ReligiousAudioCatalog {
       if (body.trim().isEmpty) return _FeedResult(source, const [], false);
       final List<ReligiousAudioTrack> tracks =
           parseFeedPayload(body, source);
-      return _FeedResult(source, tracks, true);
+      return _FeedResult(source, tracks, tracks.isNotEmpty);
     } on DioException catch (error) {
       // Per-source timeouts/errors are isolated; one unavailable publisher
       // never blocks the other audio providers.
