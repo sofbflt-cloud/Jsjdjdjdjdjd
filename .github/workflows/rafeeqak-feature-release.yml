@@ -38,9 +38,9 @@ permissions:
   contents: write
 
 concurrency:
-  # Keep each release-validation run isolated from other branch builds.
-  group: rafeeqak-android-${{ github.run_id }}
-  cancel-in-progress: false
+  # Keep only the newest validation for each branch; stale builds cannot publish.
+  group: rafeeqak-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   android:
