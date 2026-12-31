@@ -25,7 +25,13 @@ class UpdateRepository {
     Dio? dio,
   })  : _releases = releases ?? GithubReleases(repo: AppConstants.updateRepo),
         _installer = installer,
-        _dio = dio ?? Dio();
+        _dio = dio ??
+            Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 20),
+                receiveTimeout: const Duration(minutes: 10),
+              ),
+            );
 
   final GithubReleases _releases;
   final ApkInstallerBridge _installer;
