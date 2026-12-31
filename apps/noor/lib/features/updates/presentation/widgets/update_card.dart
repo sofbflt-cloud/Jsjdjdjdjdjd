@@ -316,12 +316,16 @@ class _UpdateDialog extends ConsumerWidget {
                 const SizedBox(height: 14),
                 Text(
                   ar
-                      ? download.error == 'checksum' || download.error == 'validation'
-                          ? 'تعذر التحقق من ملف التحديث. تم رفض التثبيت.'
-                          : 'حدث خطأ أثناء تنزيل التحديث. يرجى إعادة المحاولة.'
-                      : download.error == 'checksum' || download.error == 'validation'
-                          ? 'The downloaded package could not be verified. Installation was blocked.'
-                          : 'The update could not be downloaded. Please try again.',
+                      ? download.error == 'storage'
+                          ? 'مساحة التخزين غير كافية لتنزيل التحديث. وفّر مساحة ثم أعد المحاولة.'
+                          : download.error == 'checksum' || download.error == 'validation'
+                              ? 'تعذر التحقق من ملف التحديث. تم رفض التثبيت.'
+                              : 'حدث خطأ أثناء تنزيل التحديث. يرجى إعادة المحاولة.'
+                      : download.error == 'storage'
+                          ? 'There is not enough free storage. Free up space and retry.'
+                          : download.error == 'checksum' || download.error == 'validation'
+                              ? 'The downloaded package could not be verified. Installation was blocked.'
+                              : 'The update could not be downloaded. Please try again.',
                   style: TextStyle(color: colors.error),
                 ),
               ],
