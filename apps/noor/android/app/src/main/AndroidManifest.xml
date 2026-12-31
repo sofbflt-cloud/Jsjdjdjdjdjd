@@ -129,11 +129,13 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Receives PackageInstaller status and launches only Android's own
-             confirmation screen when user action is required. -->
-        <receiver
-            android:name=".ApkInstallResultReceiver"
-            android:exported="false" />
+        <!-- Transparent trampoline for Android's official installer confirmation. -->
+        <activity
+            android:name=".ApkInstallResultActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
 
         <!-- flutter_local_notifications: the scheduled adhan and the re-arm after
              a device restart. -->
