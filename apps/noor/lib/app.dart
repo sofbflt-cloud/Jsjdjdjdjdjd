@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/core/services/background_sync_service.dart';
@@ -133,27 +132,23 @@ class _BootstrapperState extends ConsumerState<_Bootstrapper> {
   /// every launch until the user completes the Android installation.
   Future<void> _checkForUpdates() async {
     try {
-      final SharedPreferences preferences = await SharedPreferences.getInstance();
-      const String lastCheckKey = 'app_update_last_successful_auto_check_ms_v1';
-      final int now = DateTime.now().millisecondsSinceEpoch;
-      final int last = preferences.getInt(lastCheckKey) ?? 0;
-      if (now - last < const Duration(hours: 6).inMilliseconds) return;
-
+      // This check runs independently of app bootstrap and never delays the
+      // first frame or blocks core offline functionality.
       await ref.read(updateControllerProvider.notifier).checkNow();
       if (!mounted) return;
 
       final UpdateCheck? result = ref.read(updateControllerProvider).check;
-      if (result == null || result.status == UpdateStatus.failed) return;
-
-      if (!result.isForced) {
-        await preferences.setInt(lastCheckKey, now);
+      if (result == null || result.status == UpdateStatus.failed ||
+          !result.hasUpdate || result.release == null) {
+        return;
       }
 
-      if (!result.hasUpdate || result.release == null || !mounted) return;
-      final bool forced = result.isForced;
       final BuildContext? navigatorContext = _appNavigatorKey.currentContext;
       if (navigatorContext != null) {
-        await showUpdateDialog(navigatorContext, forced: forced);
+        await showUpdateDialog(
+          navigatorContext,
+          forced: result.isForced,
+        );
       }
     } catch (_) {
       // Update availability is non-critical: offline or malformed metadata
