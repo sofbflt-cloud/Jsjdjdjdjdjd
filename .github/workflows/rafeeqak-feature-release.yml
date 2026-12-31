@@ -1,4 +1,4 @@
-name: Rafeeqak 1.2.4 Android QA and release
+name: Rafeeqak Android QA and release
 
 on:
   push:
@@ -39,7 +39,7 @@ permissions:
 
 concurrency:
   # Keep each release-validation run isolated from other branch builds.
-  group: rafeeqak-1-2-2-${{ github.run_id }}
+  group: rafeeqak-android-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -329,7 +329,7 @@ jobs:
       - name: Upload Android release packages
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.4-build-candidate
+          name: RAFIQAK-build-candidate
           path: release/*
           if-no-files-found: error
           retention-days: 7
@@ -338,7 +338,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.4-analysis-log
+          name: RAFIQAK-analysis-log
           path: ${{ runner.temp }}/flutter-analyze.log
           if-no-files-found: warn
           retention-days: 30
@@ -358,7 +358,7 @@ jobs:
       - name: Download signed Android build candidate
         uses: actions/download-artifact@v4
         with:
-          name: RAFIQAK-1.2.4-build-candidate
+          name: RAFIQAK-build-candidate
           path: release
 
       - name: Verify candidate package checksums
@@ -455,7 +455,7 @@ jobs:
       - name: Upload verified Android release packages
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.4-release-packages
+          name: RAFIQAK-release-packages
           path: release/*
           if-no-files-found: error
           retention-days: 7
@@ -463,7 +463,7 @@ jobs:
       - name: Upload verified ARM64 installer
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.4-ARM64-installer
+          name: RAFIQAK-ARM64-installer
           path: release/RAFIQAK-Android-arm64.apk
           compression-level: 0
           if-no-files-found: error
@@ -472,7 +472,7 @@ jobs:
       - name: Upload verified universal APK installer
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.4-Universal-installer
+          name: RAFIQAK-Universal-installer
           path: release/RAFIQAK-Android.apk
           compression-level: 0
           if-no-files-found: error
@@ -482,14 +482,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.4-emulator-evidence
+          name: RAFIQAK-emulator-evidence
           path: emulator-smoke/
           if-no-files-found: warn
           retention-days: 14
 
   publish-release:
     name: Publish verified update to the distribution channel
-    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/feature/in-app-updater-distribution-repo' && needs.android.result == 'success' && (needs.android-emulator.result == 'success' || needs.android-emulator.result == 'skipped') }}
+    if: ${{ always() && github.event_name == 'push' && (github.ref == 'refs/heads/feature/in-app-updater-distribution-repo' || github.ref == 'refs/heads/fix/warsh-native-reader-prayer-times') && needs.android.result == 'success' && (needs.android-emulator.result == 'success' || needs.android-emulator.result == 'skipped') }}
     needs: [android, android-emulator]
     runs-on: ubuntu-latest
     permissions:
@@ -522,35 +522,54 @@ jobs:
           ref: ${{ github.sha }}
           sparse-checkout: |
             apps/noor/pubspec.yaml
+            apps/noor/update_policy.json
 
       - name: Download emulator-verified packages
         if: steps.publish_guard.outputs.publish == 'true' && needs.android-emulator.result == 'success'
         uses: actions/download-artifact@v4
         with:
-          name: RAFIQAK-1.2.4-release-packages
+          name: RAFIQAK-release-packages
           path: release
 
       - name: Download build-verified packages
         if: steps.publish_guard.outputs.publish == 'true' && needs.android-emulator.result != 'success'
         uses: actions/download-artifact@v4
         with:
-          name: RAFIQAK-1.2.4-build-candidate
+          name: RAFIQAK-build-candidate
           path: release
+
+      - name: Extract release identity
+        id: release_metadata
+        if: steps.publish_guard.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(sed -n 's/^Version: //p' release/BUILD-INFO.txt | head -n 1)"
+          VERSION_CODE="$(sed -n 's/^Version code \/ build number: //p' release/BUILD-INFO.txt | head -n 1)"
+          PACKAGE_ID="$(sed -n 's/^Package: //p' release/BUILD-INFO.txt | head -n 1)"
+          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?$ ]]
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]
+          [[ "$PACKAGE_ID" == "com.saip.awan" ]]
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "package_id=$PACKAGE_ID" >> "$GITHUB_OUTPUT"
 
       - name: Verify package checksums and prepare the universal installer
         if: steps.publish_guard.outputs.publish == 'true'
         shell: bash
+        env:
+          EXPECTED_VERSION_NAME: ${{ steps.release_metadata.outputs.version_name }}
+          EXPECTED_PACKAGE_ID: ${{ steps.release_metadata.outputs.package_id }}
         run: |
           set -euo pipefail
           cd release
           sha256sum -c SHA256SUMS.txt
           test -s RAFIQAK-Android.apk
           cp RAFIQAK-Android.apk app-release.apk
-          sha256sum app-release.apk > APP-SHA256SUM.txt
           test -s app-release.apk
           cd ..
-          grep -F "Package: com.saip.awan" release/BUILD-INFO.txt
-          grep -F "Version: 1.2.4" release/BUILD-INFO.txt
+          grep -F "Package: ${EXPECTED_PACKAGE_ID}" release/BUILD-INFO.txt
+          grep -F "Version: ${EXPECTED_VERSION_NAME}" release/BUILD-INFO.txt
 
       - name: Publish APK assets to the distribution release
         if: steps.publish_guard.outputs.publish == 'true'
@@ -558,12 +577,12 @@ jobs:
         with:
           repository: sofbflt-cloud/update-app-rafik
           token: ${{ secrets.UPDATE_REPO_TOKEN }}
-          tag_name: v1.2.4
-          name: رفيقك Android 1.2.4
+          tag_name: v${{ steps.release_metadata.outputs.version_name }}
+          name: رفيقك Android ${{ steps.release_metadata.outputs.version_name }}
           body: |
             إصدار Android جديد من تطبيق رفيقك.
 
-            يحتوي هذا الإصدار على تحسينات في تجربة الاستخدام والصوتيات، ومعالجة جدولة الأذان والإشعارات، ونظام تحديث داخلي يتحقق من سلامة الحزمة قبل طلب التثبيت من Android.
+            يتم التحقق من ملف التثبيت ومطابقته لبيانات الحزمة قبل نشر معلومات التحديث داخل التطبيق.
           files: |
             release/app-release.apk
             release/RAFIQAK-Android-arm64.apk
@@ -582,29 +601,36 @@ jobs:
         run: |
           set -euo pipefail
           TARGET="sofbflt-cloud/update-app-rafik"
-          TAG="v1.2.4"
+          VERSION_NAME="${{ steps.release_metadata.outputs.version_name }}"
+          VERSION_CODE="${{ steps.release_metadata.outputs.version_code }}"
+          PACKAGE_ID="${{ steps.release_metadata.outputs.package_id }}"
+          TAG="v${VERSION_NAME}"
 
           # Do not publish metadata until the real release asset is visible.
           gh api "repos/${TARGET}/releases/tags/${TAG}" > release/target-release.json
           jq -e '.assets[] | select(.name == "app-release.apk" and .state == "uploaded" and .size > 1048576)' release/target-release.json >/dev/null
 
+          export VERSION_NAME VERSION_CODE PACKAGE_ID
           python3 - <<'PY'
           import hashlib
           import json
-          import re
+          import os
           from datetime import datetime, timezone
           from pathlib import Path
 
-          info = Path("release/BUILD-INFO.txt").read_text(encoding="utf-8")
-          def field(label):
-              match = re.search(rf"^{re.escape(label)}:\s*(.+)$", info, re.MULTILINE)
-              if not match:
-                  raise SystemExit(f"Missing build metadata: {label}")
-              return match.group(1).strip()
-
-          version_name = field("Version")
-          version_code = int(field("Version code / build number"))
-          package_id = field("Package")
+          version_name = os.environ["VERSION_NAME"]
+          version_code = int(os.environ["VERSION_CODE"])
+          package_id = os.environ["PACKAGE_ID"]
+          policy = json.loads(Path("apps/noor/update_policy.json").read_text(encoding="utf-8"))
+          min_supported_version_code = int(policy["minSupportedVersionCode"])
+          force_update = policy["forceUpdate"]
+          notes = policy["releaseNotes"]
+          if not isinstance(force_update, bool) or not isinstance(notes, list):
+              raise SystemExit("Invalid update policy.")
+          if min_supported_version_code < 0 or min_supported_version_code > version_code:
+              raise SystemExit("Invalid minimum supported version code.")
+          if not all(isinstance(note, str) and note.strip() for note in notes):
+              raise SystemExit("Invalid release notes.")
           apk = Path("release/app-release.apk")
           checksum = hashlib.sha256()
           with apk.open("rb") as stream:
@@ -612,8 +638,8 @@ jobs:
                   checksum.update(block)
           digest = checksum.hexdigest()
           size = apk.stat().st_size
-          if package_id != "com.saip.awan" or version_name != "1.2.4":
-              raise SystemExit("The release metadata does not match the expected application/version.")
+          if package_id != "com.saip.awan":
+              raise SystemExit("The release metadata does not match the expected application.")
           if size <= 1_048_576:
               raise SystemExit("The APK is unexpectedly small.")
 
@@ -622,16 +648,12 @@ jobs:
               "appId": package_id,
               "versionCode": version_code,
               "versionName": version_name,
-              "apkUrl": "https://github.com/sofbflt-cloud/update-app-rafik/releases/download/v1.2.4/app-release.apk",
+              "apkUrl": f"https://github.com/sofbflt-cloud/update-app-rafik/releases/download/{tag}/app-release.apk",
               "apkSizeBytes": size,
               "sha256": digest,
-              "minSupportedVersionCode": 4200,
-              "forceUpdate": False,
-              "releaseNotes": [
-                  "تحسينات في تجربة الاستخدام والصوتيات.",
-                  "معالجة جدولة الأذان والإشعارات.",
-                  "إضافة فحص وتنزيل وتحقق داخلي من تحديثات التطبيق."
-              ],
+              "minSupportedVersionCode": min_supported_version_code,
+              "forceUpdate": force_update,
+              "releaseNotes": notes,
               "publishedAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
           }
           Path("release/update.json").write_text(
@@ -657,13 +679,13 @@ jobs:
           CONTENT_B64="$(base64 -w 0 release/update.json)"
           if [[ -n "${CONTENT_SHA}" ]]; then
             gh api --method PUT "repos/${TARGET}/contents/update.json" \
-              -f message="Publish update manifest for v1.2.4" \
+              -f message="Publish update manifest for ${TAG}" \
               -f branch=main \
               -f sha="${CONTENT_SHA}" \
               -f content="${CONTENT_B64}" >/dev/null
           else
             gh api --method PUT "repos/${TARGET}/contents/update.json" \
-              -f message="Publish update manifest for v1.2.4" \
+              -f message="Publish update manifest for ${TAG}" \
               -f branch=main \
               -f content="${CONTENT_B64}" >/dev/null
           fi
