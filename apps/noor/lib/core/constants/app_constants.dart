@@ -13,14 +13,8 @@ class AppConstants {
   /// `test/about_version_test.dart` keeps the two from drifting apart.
   static const String appVersion = '1.2.4';
 
-  /// `owner/repo` of the project the manual update button asks for a release.
-  ///
-  /// Set at build time — `--dart-define=AWAN_UPDATE_REPO=owner/repo` — because a
-  /// channel baked into the code is a channel nobody can move. Empty means this
-  /// build has no update channel, and the button says so instead of guessing.
-  /// Defaults to this project's own repository so a build from source still has
-  /// Static update channel. The app reads this manifest over HTTPS; the
-  /// repository is a transport detail and is never shown in the interface.
+  /// Dedicated public release channel. Its address is configuration only
+  /// and is never rendered in the application interface.
   static const String updateRepo = 'sofbflt-cloud/update-app-rafik';
 
   static const String updateManifestUrl = String.fromEnvironment(
