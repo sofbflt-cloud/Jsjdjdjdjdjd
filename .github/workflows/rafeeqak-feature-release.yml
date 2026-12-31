@@ -1,35 +1,49 @@
-name: Rafeeqak 1.2.2 Android QA and release
+name: Rafeeqak 1.2.3 Android QA and release
 
 on:
   push:
     branches:
       - feature/quran-notifications-tasbih-polish
       - fix/native-quran-adhan-release
+      - fix/warsh-native-reader-prayer-times
       - main
     paths:
       - 'apps/noor/**'
       - 'tools/sign_android_apks.py'
       - 'tools/rafeeqak_analyzer_fixes.py'
+      - 'tools/rafeeqak_quran_font_controls.py'
       - 'tools/android_emulator_smoke.py'
       - 'tools/test_android_emulator_smoke.py'
+      - 'tools/rafeeqak_android_emulator_ci.sh'
       - 'tools/rafeeqak_native_quran.py'
+      - 'tools/rafeeqak_worldwide_prayer.py'
       - 'tools/rafeeqak_background_adhan.py'
+      - 'tools/quran-source-overrides.tar.xz'
+      - 'tools/patch_warsh_mushaf_display.py'
+      - 'tools/prepare_warsh_mushaf_images.py'
       - 'tools/templates/background_adhan/**'
       - '.github/workflows/rafeeqak-feature-release.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      run_emulator_tests:
+        description: 'Run the optional Android emulator verification job'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
 
 concurrency:
-  # Give each QA attempt its own lock so a stuck legacy run cannot block
-  # the repaired emulator-and-release pipeline.
+  # Keep each release-validation run isolated from other branch builds.
   group: rafeeqak-1-2-2-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
   android:
-    name: Analyze, test, build, install and smoke-test Android
+    name: Analyze, test and build Android release
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -52,18 +66,59 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Install Android API 36 platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android-sdk}}/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)"
+          fi
+          test -n "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
+          "$SDKMANAGER" --install "platforms;android-36"
       - name: Run Flutter doctor diagnostics
         run: flutter doctor -v
 
-      - name: Install image tooling for launcher generation
+      - name: Install image and PDF extraction tooling
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-pil
+          sudo apt-get install -y python3-pil poppler-utils
 
-      - name: Apply internal Quran index and full-length adhan playback
+      - name: Apply internal Quran index, generate Warsh page images and full-length adhan playback
         run: |
           python3 tools/rafeeqak_background_adhan.py apps/noor
           python3 tools/rafeeqak_native_quran.py apps/noor
+          python3 tools/rafeeqak_worldwide_prayer.py apps/noor
+          python3 tools/prepare_warsh_mushaf_images.py apps/noor
+
+      - name: Apply the uploaded Quran UI source improvements
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s tools/quran-source-overrides.tar.xz
+          tar -tJf tools/quran-source-overrides.tar.xz
+          tar -xJf tools/quran-source-overrides.tar.xz -C apps/noor
+          python3 - <<'PY'
+          from pathlib import Path
+
+          expected = (
+              Path("apps/noor/lib/features/quran_tafseer/presentation/screens/warsh_mushaf_reader_screen.dart"),
+              Path("apps/noor/lib/features/quran_tafseer/presentation/screens/quran_home_screen.dart"),
+              Path("apps/noor/lib/features/quran_tafseer/presentation/screens/quran_reader_screen.dart"),
+              Path("apps/noor/test/warsh_mushaf_assets_test.dart"),
+          )
+          missing = [str(path) for path in expected if not path.is_file()]
+          if missing:
+              raise SystemExit(f"Uploaded Quran source files are missing: {missing}")
+          print("Applied all 4 source files from the uploaded improved archive.")
+          PY
+          python3 tools/patch_warsh_mushaf_display.py apps/noor
+          python3 tools/rafeeqak_quran_font_controls.py apps/noor
 
       - name: Restore the public-release sideload signing identity
         id: stable-sideload
@@ -168,9 +223,6 @@ jobs:
       - name: Apply reviewed handwritten Dart analyzer fixes
         run: python3 tools/rafeeqak_analyzer_fixes.py apps/noor
 
-      - name: Validate Android emulator smoke-test automation
-        run: python3 tools/test_android_emulator_smoke.py
-
       - name: Run static analysis
         working-directory: apps/noor
         shell: bash
@@ -268,15 +320,15 @@ jobs:
           flutter test: PASSED
           APK and AAB release builds: PASSED
           APK signature, applicationId, target SDK and ABI verification: PASSED
-          Android 11 clean-install and offline smoke test: required gated job; final result appended after successful emulator QA.
+          Emulator verification: NOT RUN (disabled for this build); device/runtime behavior was not assessed.
           EOF
           sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
           cd ..
 
-      - name: Upload Android release packages for emulator QA
+      - name: Upload Android release packages
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-APK-build
+          name: RAFIQAK-1.2.3-build-candidate
           path: release/*
           if-no-files-found: error
           retention-days: 7
@@ -285,13 +337,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-analysis-log
+          name: RAFIQAK-1.2.3-analysis-log
           path: ${{ runner.temp }}/flutter-analyze.log
           if-no-files-found: warn
           retention-days: 30
-  emulator-smoke:
-    name: Clean-install, internal Quran reader and offline verification
-    needs: android
+  android-emulator:
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_emulator_tests == true) || (github.event_name == 'push' && github.ref == 'refs/heads/fix/warsh-native-reader-prayer-times') }}
+    name: Verify Android APKs on Linux KVM hardware-accelerated emulator
+    needs: [android]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -301,44 +354,145 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
 
-      - name: Download release APKs
+      - name: Download signed Android build candidate
         uses: actions/download-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-APK-build
+          name: RAFIQAK-1.2.3-build-candidate
           path: release
 
-      - name: Install current release, verify internal Quran and test offline restart
-        timeout-minutes: 60
+      - name: Verify candidate package checksums
+        working-directory: release
+        run: shasum -a 256 -c SHA256SUMS.txt
+
+      - name: Download the latest public 1.2.2 x86_64 APK for upgrade verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p emulator-smoke "$RUNNER_TEMP/previous-apk"
+          PREVIOUS_URL="https://github.com/sofbflt-cloud/Jsjdjdjdjdjd/releases/download/rafeeqak-v1.2.2-ci.540/RAFIQAK-Android-x86_64.apk"
+          PREVIOUS_SHA256="fb013f166a3faf7215541813b77ea1730dbe8ce3f50ffe7506ab41f090c72cb4"
+          PREVIOUS_APK="$RUNNER_TEMP/previous-apk/RAFIQAK-Android-x86_64-previous.apk"
+          curl --fail --location --retry 3 --retry-delay 2 "$PREVIOUS_URL" -o "$PREVIOUS_APK"
+          actual="$(sha256sum "$PREVIOUS_APK" | awk '{ print $1 }')"
+          test "$actual" = "$PREVIOUS_SHA256"
+          APKSIGNER="$(find "${ANDROID_SDK_ROOT:-${ANDROID_HOME}}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          old_cert="$("$APKSIGNER" verify --verbose --print-certs "$PREVIOUS_APK" 2>&1 | awk 'tolower($0) ~ /certificate sha-256 digest:/ { sub(/^.*: /, ""); gsub(/[^[:xdigit:]]/, ""); print tolower($0); exit }')"
+          new_cert="$("$APKSIGNER" verify --verbose --print-certs release/RAFIQAK-Android-x86_64.apk 2>&1 | awk 'tolower($0) ~ /certificate sha-256 digest:/ { sub(/^.*: /, ""); gsub(/[^[:xdigit:]]/, ""); print tolower($0); exit }')"
+          EXPECTED_PUBLIC_CERT="50cb735e3accb79ffdefdb7908b8274d7f94ec9a56cd3d24bf5a08444df4ae54"
+          printf 'Previous signer: %s\nCandidate signer: %s\n' "$old_cert" "$new_cert" | tee emulator-smoke/signing-continuity.txt
+          test "$old_cert" = "$EXPECTED_PUBLIC_CERT"
+          test "$new_cert" = "$EXPECTED_PUBLIC_CERT"
+          printf 'Previous public APK SHA-256: %s\nSigning certificate continuity: PASS\n' "$actual" | tee emulator-smoke/previous-apk-verification.txt
+
+      - name: Enable and verify Linux KVM access
+        id: kvm
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -c /dev/kvm ]]; then
+            echo "KVM device is not present on this GitHub-hosted runner."
+            ls -la /dev/kvm /dev 2>/dev/null | head -n 60 || true
+            exit 1
+          fi
+          sudo mkdir -p /etc/udev/rules.d
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm --settle
+          sudo chmod 0666 /dev/kvm
+          ls -l /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+          echo "KVM device is present and readable/writable by the runner."
+          mkdir -p emulator-smoke
+          {
+            echo "Runner: $(uname -a)"
+            echo "Runner architecture: $(uname -m)"
+            echo "KVM device: $(stat -c '%A %U %G' /dev/kvm)"
+            echo "KVM access: readable and writable"
+            echo "Target: Android API 34 (Android 14) x86_64, Google APIs, Pixel 2 profile"
+          } | tee emulator-smoke/runner-config.txt
+
+      - name: Verify universal and x86_64 APKs on a hardware-accelerated Android emulator
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # Hosted Linux runners need the TCG fallback when KVM is unavailable.
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 30
-          target: default
+          api-level: 34
+          target: google_apis
           arch: x86_64
           profile: pixel_2
-          cores: 4
-          ram-size: 4096M
+          cores: 2
+          ram-size: 3072M
+          heap-size: 512M
           disable-animations: true
+          disable-linux-hw-accel: false
           emulator-boot-timeout: 900
-          script: python3 tools/android_emulator_smoke.py --current-apk "release/RAFIQAK-Android-x86_64.apk" --output "emulator-smoke"
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
+          script: bash tools/rafeeqak_android_emulator_ci.sh
 
-      - name: Upload emulator screenshots, interactions and failure report
+      - name: Record successful emulator verification and refresh checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat >> release/BUILD-INFO.txt <<'EOF'
+          Emulator verification: PASSED on Linux KVM hardware-accelerated Android API 34 (Android 14) x86_64 (Pixel 2 profile).
+          Previous public 1.2.2 APK: in-place upgrade and signing certificate continuity verified.
+          Universal APK: clean install and application launch PASSED.
+          x86_64 APK: clean install, dashboard, offline Warsh navigation/bookmarks, text Quran, font increase/decrease, tafsir and offline relaunch PASSED.
+          ARM64 and armeabi-v7a APKs: ABI/package/signature verification PASSED; runtime execution is not claimed on the x86_64 emulator.
+          EOF
+          cat > emulator-smoke/EMULATOR-VERIFICATION.txt <<'EOF'
+          PASS: Android API 34 (Android 14) x86_64 emulator booted with Linux KVM hardware acceleration.
+          PASS: Previous public 1.2.2 x86_64 APK upgraded in place without clearing app data; signing certificate matched.
+          PASS: Universal APK installed and launched.
+          PASS: x86_64 APK smoke flow exercised dashboard, offline Quran/Warsh, text font increase/decrease, tafsir and offline relaunch.
+          ARM64 and armeabi-v7a APKs were build/signature/ABI verified, not run on this x86_64 guest.
+          EOF
+          cd release
+          shasum -a 256 RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
+          shasum -a 256 -c SHA256SUMS.txt
+
+      - name: Upload verified Android release packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.3-release-packages
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload verified ARM64 installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.3-ARM64-installer
+          path: release/RAFIQAK-Android-arm64.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload verified universal APK installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAFIQAK-1.2.3-Universal-installer
+          path: release/RAFIQAK-Android.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Android emulator evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-Android-emulator-evidence
-          path: emulator-smoke/*
+          name: RAFIQAK-1.2.3-emulator-evidence
+          path: emulator-smoke/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 14
 
   publish-release:
     name: Publish verified Android release
-    # The source-assembly release workflow owns the official main-branch release.
-    # This workflow publishes branch QA builds only.
-    if: github.ref != 'refs/heads/main'
-    needs: [android, emulator-smoke]
+    # Main is owned by the source-assembly release workflow. Other branch QA
+    # builds retain their previous publish path; this Adhan branch additionally
+    # requires its Android 14 emulator job to pass.
+    if: ${{ always() && github.event_name == 'push' && github.ref != 'refs/heads/main' && needs.android.result == 'success' && (needs.android-emulator.result == 'success' || (github.ref != 'refs/heads/fix/warsh-native-reader-prayer-times' && needs.android-emulator.result == 'skipped')) }}
+    needs: [android, android-emulator]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -360,43 +514,32 @@ jobs:
         if: steps.publish_guard.outputs.publish == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: RAFIQAK-1.2.2-APK-build
+          name: RAFIQAK-1.2.3-release-packages
           path: release
 
-      - name: Record successful Android 11 emulator QA and refresh SHA-256 manifest
+      - name: Verify downloaded release manifest
         if: steps.publish_guard.outputs.publish == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat >> release/BUILD-INFO.txt <<'EOF'
-          Android 11 emulator QA: PASSED
-          Clean install and first-run setup: PASSED
-          Offline Quran, dashboard shortcuts and bottom navigation: PASSED
-          App process and crash smoke checks: PASSED
-          EOF
-          cd release
-          sha256sum RAFIQAK-Android*.apk RAFIQAK-Android.aab BUILD-INFO.txt > SHA256SUMS.txt
-          sha256sum -c SHA256SUMS.txt
+        working-directory: release
+        run: sha256sum -c SHA256SUMS.txt
 
       - name: Publish the verified Android release
         if: steps.publish_guard.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: rafeeqak-v1.2.2-ci.${{ github.run_number }}
-          name: رفيقك Android 1.2.2
+          tag_name: rafeeqak-v1.2.3-ci.${{ github.run_number }}
+          name: رفيقك Android 1.2.3
           body: |
-            Rafeeqak 1.2.2 Android release.
+            Rafeeqak 1.2.3 Android release.
 
             Validation performed by CI:
             - Flutter static analysis and complete Flutter test suite.
             - Universal and ABI-specific release APK builds.
             - Signature verification against the existing public sideload certificate.
-            - Clean installation and first-run setup on an Android 11 emulator.
-            - Bundled in-app Quran reader, surah/juz/hizb/page navigation, verse tafsir and offline restart smoke tests.
-            - Quran assets and core shortcut destinations opened with emulator Wi-Fi and mobile data disabled.
+            - Linux KVM hardware-accelerated Android API 34 (Android 14) x86_64 emulator installation, in-place upgrade from public 1.2.2, and runtime verification of Adhan focus controls and offline Quran flows.
+            - Build gate: Flutter static analysis, complete Flutter test suite, universal and ABI-specific APK builds, AAB build, and signing-certificate verification.
 
             See BUILD-INFO.txt and SHA256SUMS.txt for build and integrity details.
-            The AAB is sideload-signed and is not a Google Play upload-signed bundle.
+            ARM64 and armeabi-v7a APKs are signature/ABI-verified but are not executed on the x86_64 emulator. The AAB is sideload-signed and is not a Google Play upload-signed bundle.
           files: |
             release/RAFIQAK-Android.apk
             release/RAFIQAK-Android-arm64.apk

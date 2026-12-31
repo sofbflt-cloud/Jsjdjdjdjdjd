@@ -63,8 +63,8 @@ class ScheduleMonthlyPrayers {
       return 0;
     }
 
-    final DateTime now = DateTime.now();
-    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime now = engine.nowFor(spec);
+    final DateTime today = engine.calendarDate(now, spec);
     final List<ScheduledAdhan> items = <ScheduledAdhan>[];
 
     for (int offset = 0; offset < days; offset++) {
@@ -76,7 +76,7 @@ class ScheduleMonthlyPrayers {
       // instant is shifted an hour. Egypt ends DST at the end of October — inside
       // this 30-day window — so this is not hypothetical: it was caught by the
       // 30-distinct-days assertion in `schedule_monthly_prayers_test.dart`.
-      final DateTime date = DateTime(today.year, today.month, today.day + offset);
+      final DateTime date = engine.calendarDateOffset(today, offset, spec);
       final DayPrayerTimes day =
           dayOverrides[DayPrayerTimes.dayKey(date)] ??
           engine.forDate(date: date, spec: spec);
@@ -118,6 +118,7 @@ class ScheduleMonthlyPrayers {
           payload: 'prayer:${prayer.key}:${date.toIso8601String()}',
           // Per prayer: quiet, a buzz, or a buzz with the tone.
           alertMode: settings.adhanPreferences.alertModeFor(prayer.key),
+          timeZoneId: spec.timeZoneId,
         ));
 
         if (settings.prayerFocusEnabled) {
@@ -131,6 +132,7 @@ class ScheduleMonthlyPrayers {
             isReminder: false,
             playsSound: false,
             alertMode: AdhanAlertMode.quiet,
+            timeZoneId: spec.timeZoneId,
           ));
         }
 
@@ -158,6 +160,7 @@ class ScheduleMonthlyPrayers {
             // notification lands 20 minutes early, and the number on the lock
             // screen has to be time left until the prayer.
             countdownTo: at,
+            timeZoneId: spec.timeZoneId,
             payload: 'reminder:${prayer.key}',
           ));
         }
@@ -190,7 +193,7 @@ class ScheduleMonthlyPrayers {
       return const <EidMoment>[];
     }
     return planEidMoments(
-      now: DateTime.now(),
+      now: engine.nowFor(spec),
       hijriOffsetDays: settings.hijriOffsetDays,
       sunriseOf: (DateTime day) =>
           engine.forDate(date: day, spec: spec).timeOf(PrayerName.sunrise),

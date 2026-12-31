@@ -19,6 +19,8 @@ import 'package:awan/features/prayer_engine/presentation/widgets/silent_now_bann
 import 'package:awan/features/hadith/presentation/widgets/hadith_shortcut_card.dart';
 import 'package:awan/features/prayer_engine/presentation/widgets/quick_actions.dart';
 import 'package:awan/features/quran_tafseer/presentation/widgets/quran_shortcut_card.dart';
+import 'package:awan/features/quran_audio/presentation/widgets/quran_audio_shortcut_card.dart';
+import 'package:awan/features/religious_audio/presentation/widgets/religious_audio_shortcut_card.dart';
 import 'package:awan/features/knowledge_graph/presentation/widgets/mutashabihat_shortcut_card.dart';
 import 'package:awan/features/smart_calendar/presentation/widgets/smart_calendar_shortcut_card.dart';
 import 'package:awan/features/shamila_library/presentation/widgets/library_shortcut_card.dart';
@@ -155,6 +157,18 @@ class _StandardDashboard extends ConsumerWidget {
         ),
         SizedBox(height: 18.h),
         const QuranShortcutCard(),
+        const SizedBox(height: 12),
+        const SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              QuranAudioShortcutCard(),
+              SizedBox(width: 12),
+              ReligiousAudioShortcutCard(),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
         const HadithShortcutCard(),
         const LibraryShortcutCard(),

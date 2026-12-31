@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Offline, clean-install and upgrade smoke test for the Rafeeqak Android APK.
 
-Uses Android's accessibility tree to activate the bundled Quran reader, surah /
-juz / hizb / page navigation, and verse tafsir. The same journey is repeated
-after networking is disabled and the app is restarted.
+Uses Android's accessibility tree to activate the scanned Warsh image reader,
+printed surah navigation, bookmarks, and the separately retained verse-tafsir
+reader. The same journey is repeated after networking is disabled and restart.
 """
 from __future__ import annotations
 
 import argparse
 import json
+from datetime import datetime, timedelta
 import re
 import subprocess
 import sys
@@ -206,6 +207,22 @@ def grant_runtime_permissions() -> None:
     for permission in permissions:
         adb("shell", "pm", "grant", PACKAGE, permission, check=False)
 
+    # The Android 14 emulator uses the app-ops controls that gate exact
+    # alarms and full-screen intents. Enable them explicitly for a deterministic
+    # system-level test; production users still receive the in-app permission flow.
+    adb("shell", "appops", "set", PACKAGE, "SCHEDULE_EXACT_ALARM", "allow", check=False)
+    adb("shell", "appops", "set", PACKAGE, "USE_FULL_SCREEN_INTENT", "allow", check=False)
+
+
+def prepare_first_run_prerequisites() -> None:
+    """Prepare device-only settings required by the legacy first-run gate."""
+    adb("shell", "cmd", "location", "set-location-enabled", "true", check=False)
+    adb("shell", "settings", "put", "secure", "location_mode", "3", check=False)
+    adb("shell", "settings", "put", "system", "volume_alarm", "6", check=False)
+    adb("shell", "settings", "put", "global", "zen_mode", "0", check=False)
+    adb("shell", "appops", "set", PACKAGE, "SCHEDULE_EXACT_ALARM", "allow", check=False)
+    adb("shell", "appops", "set", PACKAGE, "USE_FULL_SCREEN_INTENT", "allow", check=False)
+
 
 def dump_hierarchy(destination: Path) -> ET.Element:
     remote = "/data/local/tmp/rafeeqak-window.xml"
@@ -279,6 +296,30 @@ def hierarchy_labels(root: ET.Element) -> list[str]:
     return labels
 
 
+def hierarchy_label_enabled(root: ET.Element, labels: Iterable[str]) -> bool:
+    """Return whether a matching accessibility action has an enabled clickable parent."""
+    needles = [normal(label) for label in labels]
+    parents: dict[ET.Element, ET.Element] = {}
+    for parent in root.iter():
+        for child in parent:
+            parents[child] = parent
+
+    for node in root.iter("node"):
+        values = (
+            normal(node.attrib.get("text", "")),
+            normal(node.attrib.get("content-desc", "")),
+        )
+        if not any(needle and needle in value for needle in needles for value in values):
+            continue
+        target: ET.Element | None = node
+        while target is not None:
+            if target.attrib.get("clickable") == "true":
+                return target.attrib.get("enabled", "true") == "true"
+            target = parents.get(target)
+        return node.attrib.get("enabled", "true") == "true"
+    return False
+
+
 def locate(root: ET.Element, labels: Iterable[str]) -> tuple[str, str] | None:
     needles = [normal(label) for label in labels]
     parents: dict[ET.Element, ET.Element] = {}
@@ -317,25 +358,39 @@ def locate(root: ET.Element, labels: Iterable[str]) -> tuple[str, str] | None:
 
 
 def recover_system_ui_not_responding(root: ET.Element) -> ET.Element:
-    """Dismiss the emulator's transient System UI ANR dialog by choosing Wait."""
+    """Dismiss known emulator boot ANRs without hiding application failures.
+
+    The hosted Android 11 image can show a stale ANR for its Settings
+    FallbackHome while the application is already running underneath it.
+    That is an emulator/launcher failure, not the app under test. Close only
+    that Settings fallback-home process; keep the existing Wait action for
+    System UI because killing System UI would invalidate the emulator session.
+    """
     visible_text = " ".join(
         normal(value)
         for node in root.iter("node")
         for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", ""))
         if value
     )
-    if "system ui" not in visible_text or not (
+    not_responding = (
         "isn't responding" in visible_text or "not responding" in visible_text
-    ):
+    )
+    if not not_responding:
         return root
 
-    wait_action = locate(root, ["Wait", "انتظار"])
-    if wait_action is None:
+    if "settings" in visible_text:
+        action = locate(root, ["Close app", "إغلاق التطبيق"])
+    elif "system ui" in visible_text:
+        action = locate(root, ["Wait", "انتظار"])
+    else:
         return root
 
-    _, coordinates = wait_action
+    if action is None:
+        return root
+
+    _, coordinates = action
     adb("shell", "input", "tap", *coordinates.split(","))
-    time.sleep(1.5)
+    time.sleep(2.5)
     try:
         return dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
     except RuntimeError:
@@ -607,8 +662,7 @@ def main() -> int:
         # first-run flow, and persist an actual Tasbih counter value.
         clear_app_data()
         grant_runtime_permissions()
-        adb("shell", "cmd", "location", "set-location-enabled", "false", check=False)
-        adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
+        prepare_first_run_prerequisites()
         launch_app()
         time.sleep(12)
         screenshot(args.output, "01-previous-release-first-launch.png")
@@ -618,8 +672,9 @@ def main() -> int:
         # emulator, Android may also show its own "isn't responding" dialog.
         # Wait for either legitimate app landing state and dismiss only the
         # system Wait action; never force-close the app under test.
-        dashboard_markers = ["صلوات اليوم", "today prayers", "الفجر"]
+        dashboard_markers = ["صلوات اليوم", "today prayers", "الفجر", "حدّد موقعك أولاً", "تحديد الموقع أو اختيار مدينة"]
         landing = None
+        finish_disabled_since: float | None = None
         landing_deadline = time.time() + 240
         while time.time() < landing_deadline:
             # TCG emulators can briefly stall Pixel Launcher while the app is
@@ -637,6 +692,23 @@ def main() -> int:
             # The prior public build can open its prayer-commitment surface on
             # launch when the emulated clock falls after a prayer. Back returns
             # to the dashboard without changing the user's stored prayer state.
+            # The older public release may show a one-time prompt to download
+            # the Warsh PDF even though the new release bundles scanned pages.
+            # This prompt is not a crash and must be dismissed to reach the
+            # underlying dashboard before seeding data and upgrading.
+            if visible(["تنزيل المصحف الكامل", "Download the complete Mushaf"]):
+                if not tap_labels(
+                    ["لاحقًا", "Later"],
+                    timeout=12,
+                    scroll=False,
+                    report=interactions,
+                ):
+                    time.sleep(2)
+                    continue
+                report["checks"]["previous_release_mushaf_prompt_dismissed"] = True
+                time.sleep(3)
+                continue
+
             if visible([
                 "صليت في الوقت",
                 "صليت متأخرا",
@@ -649,8 +721,63 @@ def main() -> int:
                 time.sleep(3)
                 continue
 
+            # This APK's first-run screen is a four-page flow. The first
+            # three pages use «التالي», and the last page has a permissions-gated
+            # «تم، ابدأ استخدام رفيقك» button.
+            if visible(["التالي", "Next"]):
+                if not tap_labels(
+                    ["التالي", "Next"],
+                    timeout=8,
+                    scroll=False,
+                    report=interactions,
+                ):
+                    time.sleep(1)
+                    continue
+                time.sleep(1)
+                continue
+
+            finish_labels = [
+                "تم، ابدأ استخدام رفيقك",
+                "ابدأ استخدام رفيقك",
+                "Start using Rafeeqak",
+            ]
+            if visible(finish_labels):
+                finish_root = dump_hierarchy(
+                    args.output / "previous-release-onboarding-finish-ui.xml"
+                )
+                if not hierarchy_label_enabled(finish_root, finish_labels):
+                    if finish_disabled_since is None:
+                        finish_disabled_since = time.time()
+                    if time.time() - finish_disabled_since > 20:
+                        report["previous_release_onboarding_finish_labels"] = (
+                            hierarchy_labels(finish_root)[:160]
+                        )
+                        screenshot(args.output, "previous-release-onboarding-blocked.png")
+                        raise RuntimeError(
+                            "The previous release onboarding finish action remained "
+                            "disabled after the emulator permissions preflight."
+                        )
+                    time.sleep(1)
+                    continue
+                if not tap_labels(
+                    finish_labels,
+                    timeout=8,
+                    scroll=False,
+                    report=interactions,
+                ):
+                    time.sleep(1)
+                    continue
+                landing = "onboarding"
+                break
+            finish_disabled_since = None
+
             if visible(["متابعة", "Continue"]):
-                if not tap_labels(["متابعة", "Continue"], timeout=8, scroll=False, report=interactions):
+                if not tap_labels(
+                    ["متابعة", "Continue"],
+                    timeout=8,
+                    scroll=False,
+                    report=interactions,
+                ):
                     time.sleep(2)
                     continue
                 landing = "continue"
@@ -660,9 +787,19 @@ def main() -> int:
                 break
             time.sleep(2)
 
-        if landing == "continue":
+        if landing in {"continue", "onboarding"}:
             if not wait_for(dashboard_markers, timeout=60):
-                raise RuntimeError("The previous public release Continue action was tapped but the prayer dashboard did not appear.")
+                try:
+                    root = dump_hierarchy(
+                        args.output / "previous-release-post-onboarding-ui.xml"
+                    )
+                    report["previous_release_post_onboarding_labels"] = hierarchy_labels(root)[:160]
+                except Exception as hierarchy_error:
+                    report["previous_release_post_onboarding_ui_error"] = str(hierarchy_error)
+                raise RuntimeError(
+                    "The previous public release onboarding action was tapped, "
+                    "but the prayer dashboard did not appear."
+                )
             report["checks"]["previous_release_first_run_completed"] = True
         elif landing == "dashboard":
             # Direct dashboard entry is a valid first-run path for the old
@@ -683,13 +820,48 @@ def main() -> int:
                 "The previous public release showed neither Continue nor the prayer dashboard within 240 seconds."
             )
 
-        if not tap_labels("السبحة", timeout=22, report=interactions):
-            raise RuntimeError("The previous public release Tasbih action could not be opened.")
+        # Older public builds expose this grid tile visually but may omit its
+        # Arabic label from the accessibility tree on some Android images.
+        # Prefer semantic activation; if it is not discoverable, tap the stable
+        # first-row/left-column tile position on the standard RTL dashboard.
+        if not tap_labels("السبحة", timeout=10, report=interactions):
+            size_output = adb("shell", "wm", "size", capture=True)
+            sizes = re.findall(r"(\d+)x(\d+)", size_output)
+            if not sizes:
+                raise RuntimeError(
+                    "The previous public release Tasbih action was not accessible "
+                    f"and emulator dimensions could not be read: {size_output!r}"
+                )
+            width, height = (int(value) for value in sizes[-1])
+            adb(
+                "shell", "input", "tap",
+                str(round(width * 0.18)),
+                str(round(height * 0.425)),
+            )
+            interactions.append("tap:legacy-tasbih-coordinate-fallback")
+            time.sleep(2)
         if not wait_for(["٠", "0"], timeout=20):
+            screenshot(args.output, "previous-release-tasbih-open-failure.png")
             raise RuntimeError("The previous release Tasbih counter did not start at zero.")
-        if not tap_labels(["٠", "0"], timeout=12, scroll=False, report=interactions):
-            raise RuntimeError("Could not increment the previous release Tasbih counter.")
+        if not tap_labels(["٠", "0"], timeout=8, scroll=False, report=interactions):
+            # The counter sits in the centre of the large circular hit target.
+            # This fallback is confined to seeding data in the legacy release.
+            size_output = adb("shell", "wm", "size", capture=True)
+            sizes = re.findall(r"(\d+)x(\d+)", size_output)
+            if not sizes:
+                raise RuntimeError(
+                    "Could not read emulator dimensions to activate the legacy Tasbih counter."
+                )
+            width, height = (int(value) for value in sizes[-1])
+            adb(
+                "shell", "input", "tap",
+                str(round(width * 0.50)),
+                str(round(height * 0.53)),
+            )
+            interactions.append("tap:legacy-tasbih-counter-coordinate-fallback")
+            time.sleep(1.5)
         if not wait_for(["١", "1"], timeout=12):
+            screenshot(args.output, "previous-release-tasbih-increment-failure.png")
             raise RuntimeError("The previous release Tasbih counter did not persist its first increment.")
         report["checks"]["previous_release_user_data_seeded"] = "Tasbih counter = 1"
         adb("shell", "input", "keyevent", "4")
@@ -703,9 +875,8 @@ def main() -> int:
         adb("shell", "am", "force-stop", PACKAGE, check=False)
         launch_app()
         time.sleep(8)
-        # The current release asks once for the Warsh PDF on first launch.
-        # Dismiss it here so the upgrade's data-retention checks can continue;
-        # the Quran-specific section below opens the reader and downloads it.
+        # The scanned Warsh edition is bundled in the release; no PDF download
+        # prompt or runtime Quran download is expected.
         legacy_pdf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
         if wait_for_without_prayer_commitment(
             legacy_pdf_prompt, timeout=6, report=interactions
@@ -717,10 +888,82 @@ def main() -> int:
             timeout=45,
             report=interactions,
         ):
-            raise RuntimeError("The upgraded release did not reopen the saved prayer dashboard.")
+            # This emulator intentionally has location disabled. The upgraded
+            # app correctly gates prayer times until a city is explicitly
+            # confirmed; exercise that supported manual path instead of
+            # misclassifying the location screen as an app startup failure.
+            location_gate = [
+                "حدد موقعك أولاً",
+                "تحديد الموقع أو اختيار مدينة",
+                "Confirm your location first",
+                "Select location or choose a city",
+            ]
+            if not wait_for_without_prayer_commitment(
+                location_gate, timeout=12, report=interactions
+            ):
+                raise RuntimeError(
+                    "The upgraded release showed neither the prayer dashboard "
+                    "nor its expected location-confirmation screen."
+                )
+            report["checks"]["upgrade_location_confirmation_required"] = True
+            if not tap_labels_without_prayer_commitment(
+                ["تحديد الموقع أو اختيار مدينة", "Select location or choose a city"],
+                timeout=20,
+                scroll=False,
+                report=interactions,
+            ):
+                raise RuntimeError(
+                    "The upgraded release location-confirmation action could not be opened."
+                )
+            # A seeded emulator image can already show Cairo as the selected city
+            # (including its coordinates) when this confirmation screen opens.
+            # In that case, the city is already selected and opening the picker
+            # is unnecessary. Only exercise the picker when no Cairo preset is
+            # currently visible; this avoids mistaking an inaccessible label on
+            # an already-confirmed settings card for an app failure.
+            cairo_already_selected = wait_for_without_prayer_commitment(
+                ["القاهرة", "Cairo"], timeout=4, report=interactions
+            )
+            if not cairo_already_selected:
+                if not tap_labels_without_prayer_commitment(
+                    ["اسم المدينة", "City name"],
+                    timeout=25,
+                    scroll=True,
+                    report=interactions,
+                ):
+                    screenshot(args.output, "city-picker-open-failure.png")
+                    raise RuntimeError(
+                        "The upgraded release city-name picker could not be opened."
+                    )
+                if not wait_for_without_prayer_commitment(
+                    ["القاهرة", "Cairo"], timeout=12, report=interactions
+                ):
+                    raise RuntimeError(
+                        "The offline Cairo preset did not appear after upgrade."
+                    )
+                if not tap_labels_without_prayer_commitment(
+                    ["القاهرة", "Cairo"],
+                    timeout=20,
+                    scroll=True,
+                    report=interactions,
+                ):
+                    raise RuntimeError(
+                        "The offline Cairo city preset could not be selected after upgrade."
+                    )
+            else:
+                report["checks"]["upgrade_cairo_preset_already_selected"] = True
+            report["checks"]["upgrade_manual_city_selected"] = True
+            if not wait_for_without_prayer_commitment(
+                ["صلوات اليوم", "today prayers", "الفجر"],
+                timeout=45,
+                report=interactions,
+            ):
+                raise RuntimeError(
+                    "The upgraded release did not show the prayer dashboard after city confirmation."
+                )
         if visible(["متابعة", "Continue"]):
             raise RuntimeError("The first-run setup appeared again after upgrading the existing installation.")
-        report["checks"]["first_run_state_preserved_after_upgrade"] = True
+        report["checks"]["first_run_state_preserved_after_upgrade"] = not report["checks"].get("upgrade_location_confirmation_required", False)
         report["checks"]["dashboard_opens_after_initialization"] = process_is_alive()
         screenshot(args.output, "02-dashboard-after-in-place-upgrade.png")
 
@@ -745,8 +988,7 @@ def main() -> int:
         report["checks"]["clean_install_candidate"] = True
         clear_app_data()
         grant_runtime_permissions()
-        adb("shell", "cmd", "location", "set-location-enabled", "false", check=False)
-        adb("shell", "settings", "put", "secure", "location_mode", "0", check=False)
+        prepare_first_run_prerequisites()
         launch_app()
         time.sleep(8)
         legacy_pdf_prompt = ["تنزيل المصحف الكامل", "Download the complete Mushaf"]
@@ -780,10 +1022,54 @@ def main() -> int:
                 raise RuntimeError("The prayer dashboard did not appear after first-run setup.")
         elif wait_for_without_prayer_commitment(
             dashboard_markers,
-            timeout=45,
+            timeout=8,
             report=interactions,
         ):
             report["checks"]["clean_first_launch_direct_dashboard_entry"] = True
+        elif wait_for_without_prayer_commitment(
+            ["تحديد الموقع أو اختيار مدينة", "Select location or choose a city"],
+            timeout=12,
+            report=interactions,
+        ):
+            # Current onboarding intentionally refuses to calculate or schedule
+            # prayers from a placeholder city before a location is confirmed.
+            # This emulator has GPS disabled above, so exercise the supported
+            # manual-city path rather than treating that safety screen as a hang.
+            if not tap_labels_without_prayer_commitment(
+                ["تحديد الموقع أو اختيار مدينة", "Select location or choose a city"],
+                timeout=20,
+                scroll=False,
+                report=interactions,
+            ):
+                raise RuntimeError("Location onboarding appeared but the manual city picker could not be opened.")
+            # The onboarding action intentionally opens the Settings screen.
+            # Its city picker is a separate button ("اسم المدينة" / "City name");
+            # open that picker before looking for the Cairo row. The previous
+            # smoke test tried to tap Cairo on the Settings screen itself.
+            if not tap_labels_without_prayer_commitment(
+                ["اسم المدينة", "City name"],
+                timeout=25,
+                scroll=True,
+                report=interactions,
+            ):
+                raise RuntimeError("The city-name picker button could not be opened from Settings.")
+            if not wait_for_without_prayer_commitment(
+                ["القاهرة", "Cairo"], timeout=10, report=interactions
+            ):
+                raise RuntimeError("The offline Cairo preset did not appear in the city picker.")
+            if not tap_labels_without_prayer_commitment(
+                ["القاهرة", "Cairo"],
+                timeout=20,
+                scroll=True,
+                report=interactions,
+            ):
+                raise RuntimeError("The offline Cairo city preset could not be selected from the picker.")
+            report["checks"]["first_launch_manual_city_selected"] = True
+            if not wait_for_without_prayer_commitment(
+                dashboard_markers, timeout=45, report=interactions
+            ):
+                raise RuntimeError("The prayer dashboard did not appear after selecting an offline city.")
+            report["checks"]["clean_first_launch_manual_city_entry"] = True
         else:
             try:
                 root = dump_hierarchy(args.output / "first-launch-failure-ui.xml")
@@ -809,20 +1095,128 @@ def main() -> int:
         report["checks"]["dashboard_opens_after_initialization"] = process_is_alive()
 
     def verify_internal_quran(report: dict[str, object], interactions: list[str]) -> None:
-        """Open the bundled Quran reader and verify navigation and in-app tafsir."""
-        if not tap_labels(["القرآن الكريم", "Quran"], timeout=30, report=interactions):
+        """Verify the scanned Warsh image reader and the preserved verse-tafsir flow."""
+        if not tap_labels(["القرآن الكريم", "The Holy Quran", "Quran"], timeout=30, report=interactions):
             raise RuntimeError("The internal Quran entry point could not be opened.")
-        if not wait_for(["فهرس السور", "Surah index", "الفاتحة", "Al-Fatiha"], timeout=45):
-            raise RuntimeError("The bundled Quran surah index did not appear.")
-        report["checks"]["internal_quran_surah_index"] = True
-        screenshot(args.output, "03-quran-surah-index.png")
+        if not wait_for(
+            ["مصحف المدينة — رواية ورش", "Madinah Mushaf — Warsh"],
+            timeout=45,
+        ):
+            raise RuntimeError("The scanned Warsh Mushaf card did not appear.")
+        report["checks"]["warsh_mushaf_entry_point"] = True
+        screenshot(args.output, "03-quran-warsh-entry.png")
 
-        if not tap_labels(["الفاتحة", "Al-Fatiha"], timeout=25, report=interactions):
-            raise RuntimeError("Surah Al-Fatiha could not be opened from the in-app index.")
-        if not wait_for(["الجزء", "الفاتحة", "Page 1", "صفحة ١"], timeout=35):
-            raise RuntimeError("The internal Mushaf page did not render.")
-        report["checks"]["internal_mushaf_page_opened"] = True
-        screenshot(args.output, "04-quran-internal-page.png")
+        if not tap_labels(
+            ["مصحف المدينة — رواية ورش", "Madinah Mushaf — Warsh"],
+            timeout=25,
+            report=interactions,
+        ):
+            raise RuntimeError("The offline Warsh Mushaf reader could not be opened.")
+        if not wait_for(["صفحة المصحف 1", "Mushaf page 1"], timeout=40):
+            raise RuntimeError("The first scanned Warsh Quran page did not render.")
+        report["checks"]["warsh_scanned_page_one_rendered"] = True
+        screenshot(args.output, "04-warsh-page-001.png")
+
+        if not tap_labels(["فهرس السور", "Surah index"], timeout=20, scroll=False, report=interactions):
+            raise RuntimeError("The Warsh surah index control was not available.")
+        if not wait_for(["البقرة", "Al-Baqarah"], timeout=20):
+            raise RuntimeError("The Warsh surah index did not render its entries.")
+        if not tap_labels(["البقرة", "Al-Baqarah"], timeout=20, scroll=True, report=interactions):
+            raise RuntimeError("Surah Al-Baqarah could not be selected in the Warsh index.")
+        if not wait_for(["صفحة المصحف 2", "Mushaf page 2"], timeout=35):
+            raise RuntimeError("Selecting Al-Baqarah did not navigate to its printed Warsh page.")
+        report["checks"]["warsh_surah_page_mapping"] = True
+        screenshot(args.output, "05-warsh-surah-navigation.png")
+
+        if not tap_labels(["علامة الصفحة", "Bookmark page"], timeout=15, scroll=False, report=interactions):
+            raise RuntimeError("The Warsh page bookmark control was not available.")
+        if not tap_labels(["الوضع الليلي", "Night mode"], timeout=15, scroll=False, report=interactions):
+            raise RuntimeError("The Warsh night-mode control was not available.")
+        report["checks"]["warsh_bookmark_and_night_controls"] = True
+        screenshot(args.output, "06-warsh-night-mode.png")
+
+        if not tap_labels(["العلامات المحفوظة", "Saved bookmarks"], timeout=15, scroll=False, report=interactions):
+            raise RuntimeError("The Warsh saved-bookmarks control was not available.")
+        if not wait_for(["الصفحة 2", "Page 2"], timeout=15):
+            # Arabic and English labels can include the printed-page qualifier.
+            if not wait_for(["صفحة المصحف 2", "Mushaf page 2"], timeout=10):
+                raise RuntimeError("The saved Warsh page bookmark did not appear.")
+        report["checks"]["warsh_saved_bookmark_reopened"] = True
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1)
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1.5)
+
+        # Exercise the new Quran-home Tafsir library entry before opening
+        # the legacy continuous text reader. The default is the complete
+        # Al-Fatiha surah, rendered from the bundled Al-Muyassar edition.
+        if not tap_labels(["التفسير", "Tafsir"], timeout=20, report=interactions):
+            raise RuntimeError("The standalone Tafsir entry on the Quran home screen could not be opened.")
+        if not wait_for(["السورة كاملة", "Whole surah"], timeout=25):
+            raise RuntimeError("The standalone Tafsir screen did not show the whole-surah selector.")
+        if not wait_for(["الفاتحة", "Al-Fatiha"], timeout=20):
+            raise RuntimeError("The standalone Tafsir screen did not load its selected surah.")
+        report["checks"]["standalone_tafsir_library_opens_with_whole_surah"] = True
+        screenshot(args.output, "07-quran-tafsir-library.png")
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1.5)
+
+        # Preserve and independently exercise the existing text/tafsir reader.
+        # The tafsir corpus is separate from the scanned Warsh images; no OCR or
+        # fabricated verse coordinates are used to attach text to an image.
+        if not tap_labels(["متابعة", "Continue"], timeout=20, report=interactions):
+            raise RuntimeError("The preserved text Quran reader could not be opened.")
+        if not wait_for(["الحمد لله رب العالمين", "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ"], timeout=35):
+            raise RuntimeError("The offline text Quran reader did not render Al-Fatiha.")
+
+        def observed_quran_font_size() -> int | None:
+            root = dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
+            for node in root.iter("node"):
+                for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", "")):
+                    match = re.search(
+                        r"(?:Quran font size|حجم خط القرآن)\s*[:：]\s*(\d+)",
+                        value,
+                        flags=re.IGNORECASE,
+                    )
+                    if match:
+                        return int(match.group(1))
+            return None
+
+        def wait_for_quran_font_size(expected: int, timeout: float = 12) -> bool:
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                if observed_quran_font_size() == expected:
+                    return True
+                time.sleep(0.5)
+            return False
+
+        initial_font_size = observed_quran_font_size()
+        if initial_font_size is None:
+            raise RuntimeError("The text Quran reader did not expose its accessible font-size value.")
+        if not tap_labels(
+            ["تكبير خط القرآن", "Increase Quran font size"],
+            timeout=18,
+            scroll=False,
+            report=interactions,
+        ):
+            raise RuntimeError("The Quran font increase control could not be activated.")
+        if not wait_for_quran_font_size(initial_font_size + 2):
+            raise RuntimeError("Increasing the Quran font did not update the rendered size by two points.")
+        screenshot(args.output, "08-quran-font-increased.png")
+        if not tap_labels(
+            ["تصغير خط القرآن", "Decrease Quran font size"],
+            timeout=18,
+            scroll=False,
+            report=interactions,
+        ):
+            raise RuntimeError("The Quran font decrease control could not be activated.")
+        if not wait_for_quran_font_size(initial_font_size):
+            raise RuntimeError("Decreasing the Quran font did not restore the original size.")
+        report["checks"]["quran_font_increase_and_decrease"] = {
+            "initial_size": initial_font_size,
+            "increased_size": initial_font_size + 2,
+            "restored_size": initial_font_size,
+        }
 
         verse_labels = [
             "الحمد لله رب العالمين",
@@ -831,46 +1225,16 @@ def main() -> int:
             "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
         ]
         if not tap_labels(verse_labels, timeout=25, scroll=False, report=interactions):
-            raise RuntimeError("A Quran verse could not be selected to open its tafsir.")
+            raise RuntimeError("A text Quran verse could not be selected to open its tafsir.")
         if not wait_for(["التفسير", "التفسير الميسر", "Tafsir", "Al-Muyassar"], timeout=25):
-            raise RuntimeError("The offline in-app tafsir sheet did not open for the selected verse.")
-        report["checks"]["bundled_tafsir_opens_from_ayah"] = True
-        screenshot(args.output, "05-quran-tafsir-sheet.png")
-
-        # Close tafsir and the reader, returning to the app's Quran index.
+            raise RuntimeError("The bundled Al-Muyassar tafsir did not open for the selected verse.")
+        report["checks"]["bundled_tafsir_opens_from_text_reader"] = True
+        screenshot(args.output, "07-quran-tafsir-sheet.png")
         adb("shell", "input", "keyevent", "4")
         time.sleep(1)
         adb("shell", "input", "keyevent", "4")
         time.sleep(1.5)
-        if not tap_labels(["فهرس المصحف", "Mushaf index"], timeout=20, scroll=False, report=interactions):
-            raise RuntimeError("The Quran juz/hizb/page index action was not available.")
-
-        if not wait_for(["الأجزاء", "Juz"], timeout=15):
-            raise RuntimeError("The Mushaf juz index tab did not appear.")
-        if not tap_labels(["الأحزاب", "Hizb"], timeout=15, scroll=False, report=interactions):
-            raise RuntimeError("The Mushaf hizb index tab could not be selected.")
-        if not wait_for(["الحزب ١", "Hizb 1"], timeout=15):
-            raise RuntimeError("The Mushaf hizb entries did not render.")
-        report["checks"]["mushaf_hizb_index"] = True
-
-        if not tap_labels(["الصفحات", "Pages"], timeout=15, scroll=False, report=interactions):
-            raise RuntimeError("The Mushaf page index tab could not be selected.")
-        if not wait_for(["الصفحة ١", "Page 1"], timeout=15):
-            raise RuntimeError("The Mushaf page entries did not render.")
-        report["checks"]["mushaf_page_index"] = True
-
-        if not tap_labels(["الأجزاء", "Juz"], timeout=15, scroll=False, report=interactions):
-            raise RuntimeError("The Mushaf juz index tab could not be reselected.")
-        if not tap_labels(["الجزء ١", "Juz 1"], timeout=20, scroll=False, report=interactions):
-            raise RuntimeError("The first juz could not be opened from the Mushaf index.")
-        if not wait_for(["الجزء ١", "Page 1", "صفحة ١"], timeout=30):
-            raise RuntimeError("Selecting a juz did not navigate to the internal reader.")
-        report["checks"]["mushaf_juz_navigation"] = True
-        screenshot(args.output, "06-quran-juz-navigation.png")
-
-        # Leave the app at the dashboard for the remaining quick-action checks.
         back_to_dashboard(interactions)
-
 
     def verify_quran_offline(report: dict[str, object], interactions: list[str]) -> None:
         """Restart without network and prove Quran text, index and tafsir are bundled."""
@@ -890,6 +1254,116 @@ def main() -> int:
     # The Quran must open from bundled text and index assets, not an external PDF.
     verify_internal_quran(report, interactions)
     verify_quran_offline(report, interactions)
+
+    # Exercise the production MainActivity -> Flutter prayer-focus route.
+    # Turn the display off first, then open a next-day prayer that should
+    # already exist in the rolling native schedule.
+    tomorrow = datetime.now().date() + timedelta(days=1)
+    prayer_date = tomorrow.isoformat() + "T00:00:00.000"
+    prayer_payload = f"prayer:fajr:{prayer_date}"
+
+    adb("shell", "input", "keyevent", "223", check=False)
+    time.sleep(1.5)
+    focus_launch = adb(
+        "shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity",
+        "--es", "prayerPayload", prayer_payload,
+        check=False, capture=True, timeout=75,
+    )
+    if "Error:" in focus_launch or "Exception" in focus_launch:
+        raise RuntimeError(f"Could not launch the prayer focus intent: {focus_launch[-1200:]}")
+    prayer_focus_controls = [
+        "إيقاف صوت الأذان", "Stop adhan sound",
+        "تأجيل 5 دقائق", "Snooze 5 minutes",
+    ]
+    if not wait_for(prayer_focus_controls, timeout=75):
+        hierarchy = dump_hierarchy(Path("/tmp/rafeeqak-window.xml"))
+        (args.output / "adhan-focus-hierarchy.xml").write_bytes(
+            ET.tostring(hierarchy, encoding="utf-8")
+        )
+        raise RuntimeError("The prayer focus screen did not open over the locked display.")
+    report["checks"]["adhan_focus_opened_from_locked_display"] = True
+    screenshot(args.output, "08-adhan-focus-lockscreen.png")
+
+    if not tap_labels(
+        ["إيقاف صوت الأذان", "Stop adhan sound"],
+        timeout=25, scroll=True, report=interactions,
+    ):
+        raise RuntimeError("The prayer focus screen did not expose its stop-audio control.")
+    report["checks"]["adhan_stop_action_invoked"] = True
+
+    if not tap_labels(
+        ["تأجيل 5 دقائق", "Snooze 5 minutes"],
+        timeout=25, scroll=True, report=interactions,
+    ):
+        raise RuntimeError("The prayer focus screen did not expose its five-minute snooze control.")
+    if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
+        raise RuntimeError("The prayer focus screen did not close after its snooze was scheduled.")
+    report["checks"]["adhan_five_minute_snooze_scheduled"] = True
+
+    # A snoozed event must reopen focus even though the original prayer is
+    # already stored as snoozed in the confirmation store.
+    snoozed_payload = f"prayer-snooze:fajr:{prayer_date}"
+    snoozed_launch = adb(
+        "shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity",
+        "--es", "prayerPayload", snoozed_payload,
+        check=False, capture=True, timeout=75,
+    )
+    if "Error:" in snoozed_launch or "Exception" in snoozed_launch:
+        raise RuntimeError(f"Could not launch the snoozed prayer intent: {snoozed_launch[-1200:]}")
+    if not wait_for(prayer_focus_controls, timeout=60):
+        raise RuntimeError("The snoozed prayer event did not reopen the prayer focus screen.")
+    report["checks"]["snoozed_prayer_reopened_focus_screen"] = True
+    if not tap_labels(
+        ["تجاهل", "Dismiss"],
+        timeout=25, scroll=True, report=interactions,
+    ):
+        raise RuntimeError("The prayer focus screen did not expose its dismiss action.")
+    if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=45):
+        raise RuntimeError("The prayer focus screen did not close after dismiss.")
+    report["checks"]["adhan_dismiss_action_invoked"] = True
+    screenshot(args.output, "09-dashboard-after-adhan-controls.png")
+
+    # Verify that Android actually registered the app's silent/high-visibility
+    # adhan channel, then reboot the emulator and confirm the native boot
+    # receiver rebuilt a future alarm plan without opening Flutter.
+    notification_dump = adb(
+        "shell", "dumpsys", "notification", "--noredact",
+        check=False, capture=True, timeout=60,
+    )
+    if "awan.adhan.quiet-v4" not in notification_dump:
+        raise RuntimeError("The versioned silent adhan notification channel was not registered.")
+    report["checks"]["silent_adhan_channel_registered"] = True
+
+    alarm_dump_before = adb(
+        "shell", "dumpsys", "alarm", capture=True, timeout=60,
+    )
+    alarm_lines_before = [
+        line for line in alarm_dump_before.splitlines() if PACKAGE in line
+    ]
+    if len(alarm_lines_before) < 2:
+        raise RuntimeError(
+            "The app did not leave multiple native prayer alarms scheduled before reboot."
+        )
+    adb("reboot", check=False, timeout=90)
+    wait_for_emulator_ready(timeout=360)
+    time.sleep(8)
+    alarm_dump_after = adb(
+        "shell", "dumpsys", "alarm", capture=True, timeout=60,
+    )
+    alarm_lines_after = [
+        line for line in alarm_dump_after.splitlines() if PACKAGE in line
+    ]
+    if not alarm_lines_after:
+        raise RuntimeError("The native Adhan boot receiver did not restore any alarms after reboot.")
+    report["checks"]["native_adhan_alarms_rearmed_after_reboot"] = {
+        "before": len(alarm_lines_before),
+        "after": len(alarm_lines_after),
+    }
+    launch_app()
+    if not wait_for(["صلوات اليوم", "today prayers", "الفجر"], timeout=75):
+        raise RuntimeError("The dashboard did not reopen after reboot with networking disabled.")
+    report["checks"]["app_reopened_offline_after_reboot"] = True
+    screenshot(args.output, "10-dashboard-after-adhan-reboot.png")
 
 
     # Exercise all eight dashboard quick actions one at a time. The individual

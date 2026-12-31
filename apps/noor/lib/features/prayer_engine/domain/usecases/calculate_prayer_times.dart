@@ -1,5 +1,7 @@
 import 'package:adhan_dart/adhan_dart.dart';
 
+import 'package:awan/core/utils/prayer_time_zone.dart';
+
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 
 /// Domain service: the offline prayer-time arithmetic.
@@ -33,20 +35,14 @@ class CalculatePrayerTimes {
     }
 
     // The calendar day our *entity* is keyed by (local midnight) …
+    // The calendar key is a wall-date only. Solar instants below carry the IANA zone.
     final DateTime day = DateTime(date.year, date.month, date.day);
 
-    // … but `adhan_dart` is handed the same calendar day as **UTC midnight**.
-    //
-    // The library returns UTC instants and only reads year/month/day from this
-    // argument — yet it does its own arithmetic on it (`date - 1 day`,
-    // `TimeComponents.utcDate(y, m, d)`). A *local* midnight belonging to a
-    // 25-hour DST day poisons that arithmetic: on 2026-10-29 (the day Egypt's DST
-    // ends) fajr and isha both came back as `09:38Z`, i.e. a "fajr" at 12:38
-    // local — 7 hours late, and identical to isha. With a UTC midnight there is no
-    // discontinuity and the same day yields `02:38Z` (05:38 local) / `16:28Z`
-    // (19:28 local). Regression-locked in `test/prayer_dst_test.dart`.
+    // Adhan returns UTC instants. Pass a TZDateTime in the selected civil
+    // zone so DST and neighbouring-day astronomy use that location's
+    // calendar, then convert each returned instant back to that same zone.
     final PrayerTimes result = PrayerTimes(
-      date: DateTime.utc(date.year, date.month, date.day),
+      date: PrayerTimeZone.date(date.year, date.month, date.day, spec.timeZoneId),
       coordinates: Coordinates(spec.latitude, spec.longitude),
       calculationParameters: parameters,
       precision: true,
@@ -57,15 +53,26 @@ class CalculatePrayerTimes {
       spec: spec,
       computedAt: DateTime.now(),
       times: <PrayerName, DateTime>{
-        PrayerName.fajr: result.fajr.toLocal(),
-        PrayerName.sunrise: result.sunrise.toLocal(),
-        PrayerName.dhuhr: result.dhuhr.toLocal(),
-        PrayerName.asr: result.asr.toLocal(),
-        PrayerName.maghrib: result.maghrib.toLocal(),
-        PrayerName.isha: result.isha.toLocal(),
+        PrayerName.fajr: PrayerTimeZone.fromInstant(result.fajr, spec.timeZoneId),
+        PrayerName.sunrise: PrayerTimeZone.fromInstant(result.sunrise, spec.timeZoneId),
+        PrayerName.dhuhr: PrayerTimeZone.fromInstant(result.dhuhr, spec.timeZoneId),
+        PrayerName.asr: PrayerTimeZone.fromInstant(result.asr, spec.timeZoneId),
+        PrayerName.maghrib: PrayerTimeZone.fromInstant(result.maghrib, spec.timeZoneId),
+        PrayerName.isha: PrayerTimeZone.fromInstant(result.isha, spec.timeZoneId),
       },
     );
   }
+
+  /// Wall-clock "now" in the selected prayer location.
+  DateTime nowFor(PrayerCalcSpec spec) => PrayerTimeZone.now(spec.timeZoneId);
+
+  /// Calendar date in the selected prayer location, not the handset timezone.
+  DateTime calendarDate(DateTime date, PrayerCalcSpec spec) =>
+      PrayerTimeZone.date(date.year, date.month, date.day, spec.timeZoneId);
+
+  /// Calendar arithmetic in the selected location, safe across DST changes.
+  DateTime calendarDateOffset(DateTime date, int days, PrayerCalcSpec spec) =>
+      PrayerTimeZone.date(date.year, date.month, date.day + days, spec.timeZoneId);
 
   /// A whole month, ~1ms per day; callers may still move it to an isolate.
   List<DayPrayerTimes> forMonth({
@@ -87,8 +94,9 @@ class CalculatePrayerTimes {
   /// Middle of the night and the last third (night-prayer windows).
   ({DateTime middle, DateTime lastThird}) nightTimes(DayPrayerTimes day) {
     final PrayerTimes raw = PrayerTimes(
-      // UTC midnight for the same DST reason as [forDate].
-      date: DateTime.utc(day.date.year, day.date.month, day.date.day),
+      date: PrayerTimeZone.date(
+        day.date.year, day.date.month, day.date.day, day.spec.timeZoneId,
+      ),
       coordinates: Coordinates(day.spec.latitude, day.spec.longitude),
       calculationParameters: day.spec.method.toParameters()
         ..madhab = day.spec.madhab.madhab
@@ -97,8 +105,8 @@ class CalculatePrayerTimes {
     );
     final SunnahTimes sunnah = SunnahTimes(raw, precision: true);
     return (
-      middle: sunnah.middleOfTheNight.toLocal(),
-      lastThird: sunnah.lastThirdOfTheNight.toLocal(),
+      middle: PrayerTimeZone.fromInstant(sunnah.middleOfTheNight, day.spec.timeZoneId),
+      lastThird: PrayerTimeZone.fromInstant(sunnah.lastThirdOfTheNight, day.spec.timeZoneId),
     );
   }
 }

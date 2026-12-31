@@ -5,6 +5,17 @@ allprojects {
     }
 }
 
+// Pin AndroidX Core to the API-36-compatible line. The hosted runner installs
+// Android API 36; Core 1.18.0 moved to compileSdk 36.1 and 1.19.0 requires API 37.
+subprojects {
+    configurations.configureEach {
+        resolutionStrategy.force(
+            "androidx.core:core:1.17.0",
+            "androidx.core:core-ktx:1.17.0"
+        )
+    }
+}
+
 rootProject.buildDir = "../build"
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
@@ -24,13 +35,12 @@ subprojects { project ->
     def applyNamespace = {
         def androidExtension = project.extensions.findByName("android")
         if (androidExtension != null) {
-            // `isar_flutter_libs` (and friends) compile against an SDK older than
-            // 31, so their own release resource verification fails with
-            // "resource android:attr/lStar not found" once the app is built with
-            // a newer compileSdk. Raising the plugins' compileSdk is the supported
-            // workaround and is safe: compileSdk is an upper bound, not a target.
+            // Align Android library plugins (including connectivity_plus) with
+            // the app's API 36 compileSdk. Dependencies such as AndroidX Core
+            // 1.17 declare minCompileSdk 36; leaving a plugin at 35 breaks
+            // checkReleaseAarMetadata. Raising compileSdk does not change targetSdk.
             try {
-                androidExtension.compileSdkVersion 35
+                androidExtension.compileSdkVersion 36
             } catch (Exception ignored) {
                 // Not every plugin exposes compileSdkVersion; skip those.
             }

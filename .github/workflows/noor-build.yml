@@ -1,4 +1,4 @@
-name: Rafeeqak Android release build
+name: Rafeeqak Android release build from checked-in source
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
       - 'NOOR_SETUP.md'
       - 'tools/**'
       - 'tools/muslim_refresh.py'
+      - 'apps/noor/**'
   workflow_dispatch:
 
 permissions:
@@ -23,237 +24,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - name: Checkout empty target repository
+      - name: Check out the complete application source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Install archive and image utilities
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip curl python3-pil
-
-      - name: Download and assemble pinned open-source repositories
+      - name: Verify complete checked-in Flutter source tree
         shell: bash
         run: |
           set -euo pipefail
-
-          download_repo() {
-            local repo="$1"
-            local commit="$2"
-            local destination="$3"
-            local name="${repo##*/}"
-            local archive="/tmp/${name}.zip"
-            local extraction="/tmp/${name}-extract"
-            mkdir -p "$extraction" "$destination"
-            curl -fL --retry 5 --retry-delay 2 \
-              "https://codeload.github.com/${repo}/zip/${commit}" -o "$archive"
-            unzip -q "$archive" -d "$extraction"
-            local root
-            root="$(find "$extraction" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-            test -n "$root"
-            cp -a "$root/." "$destination/"
-          }
-
-          # Main Flutter application: Qur'an, prayer times, azkar and core UI.
-          download_repo "omaryounesEG/awan" \
-            "71a553afbd54a2b2408ee61c070c7b191be280a4" "apps/noor"
-
-          # Full Quran Library source is included as third-party source, with its license.
-          download_repo "alheekmahlib/quran_library" \
-            "a292b6da4e74e6c1f7d8093b08b3c423a74d7c69" \
-            "apps/noor/third_party/quran_library"
-
-          # Ansari AI/RAG backend source is included for deployment and integration.
-          download_repo "iaser-ai/ansari" \
-            "6805cc45474fc3bcb28bddf0b7ccaf23557f17c9" \
-            "apps/noor/backend/ansari"
-
           test -f apps/noor/pubspec.yaml
-          test -d apps/noor/android
-          test -d apps/noor/ios
-
-      - name: Apply NOOR brand and Flutter SDK compatibility fix
-        working-directory: apps/noor
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          # Preserve package name 'awan' because upstream Dart imports use package:awan/.
-          sed -i 's/^  intl: \^0\.19\.0$/  intl: ^0.20.3/' pubspec.yaml
-          grep -q '^  intl: \^0\.20\.3$' pubspec.yaml
-
-          # Flutter 3.50 Material theme API and google_fonts FontWeight const fix.
-          python3 - <<'PY'
-          from pathlib import Path
-          pub = Path('pubspec.yaml')
-          pub_text = pub.read_text(encoding='utf-8')
-          if '  google_fonts:' not in pub_text:
-              raise SystemExit('google_fonts dependency is missing from pubspec.yaml')
-          if '  google_fonts: ^6.3.0' in pub_text:
-              pub_text = pub_text.replace('  google_fonts: ^6.3.0', '  google_fonts: ^6.3.3', 1)
-          elif '  google_fonts: ^6.3.3' in pub_text:
-              pass
-          # Newer pinned upstream releases are already compatible; preserve
-          # their declared constraint instead of rejecting the source tree.
-          pub.write_text(pub_text, encoding='utf-8')
-          theme = Path('lib/core/theme/app_theme.dart')
-          theme_text = theme.read_text(encoding='utf-8')
-          theme_text = theme_text.replace('CardTheme(', 'CardThemeData(')
-          theme_text = theme_text.replace('DialogTheme(', 'DialogThemeData(')
-          theme_text = theme_text.replace('TabBarTheme(', 'TabBarThemeData(')
-          theme.write_text(theme_text, encoding='utf-8')
-          assert 'CardTheme(' not in theme_text
-          assert 'DialogTheme(' not in theme_text
-          assert 'TabBarTheme(' not in theme_text
-          assert '  google_fonts:' in pub_text
-          PY
-
-          # The Flutter/Kotlin toolchain used by this runner needs AGP 8.5.2+.
-          # AGP 8.6.1 supports compileSdk 35 and requires Gradle 8.7.
-          sed -i 's/id "com.android.application" version "8.1.0"/id "com.android.application" version "9.1.1"/' android/settings.gradle
-          sed -i 's/id "org.jetbrains.kotlin.android" version "1.8.22"/id "org.jetbrains.kotlin.android" version "2.4.10"/' android/settings.gradle
-          sed -i 's/gradle-8.3-all.zip/gradle-9.3.1-all.zip/' android/gradle/wrapper/gradle-wrapper.properties
-          # Flutter 3.50 / AGP 9 compatibility: retain legacy KGP and Android DSL
-          # until the upstream Awan plugins are migrated.
-          grep -q '^android.builtInKotlin=false$' android/gradle.properties || echo 'android.builtInKotlin=false' >> android/gradle.properties
-          grep -q '^android.newDsl=false$' android/gradle.properties || echo 'android.newDsl=false' >> android/gradle.properties
-          grep -q 'com.android.application" version "9.1.1"' android/settings.gradle
-          grep -q 'org.jetbrains.kotlin.android" version "2.4.10"' android/settings.gradle
-          grep -q 'gradle-9.3.1-all.zip' android/gradle/wrapper/gradle-wrapper.properties
-
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          pubspec=Path("pubspec.yaml")
-          text=pubspec.read_text(encoding="utf-8")
-          text=text.replace("أَوَان | Awan", "NOOR | نور")
-          text=text.replace("Awan — مواقيت الصلاة والقرآن", "NOOR — القرآن الكريم والسنة")
-          pubspec.write_text(text,encoding="utf-8")
-
-          manifest=Path("android/app/src/main/AndroidManifest.xml")
-          if manifest.exists():
-              text=manifest.read_text(encoding="utf-8")
-              text=re.sub(r'android:label="[^"]+"', 'android:label="NOOR | نور"', text, count=1)
-              manifest.write_text(text,encoding="utf-8")
-
-          plist=Path("ios/Runner/Info.plist")
-          if plist.exists():
-              text=plist.read_text(encoding="utf-8")
-              text=re.sub(r'(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)',
-                          r'\1NOOR | نور\2', text, count=1)
-              plist.write_text(text,encoding="utf-8")
-          PY
-
-      - name: Generate NOOR app icon and splash art
-        working-directory: apps/noor
-        run: |
-          python3 - <<'PY'
-          from PIL import Image, ImageDraw
-          from pathlib import Path
-          S=1024
-          bg=(9,39,31,255); gold=(222,184,92,255); cream=(250,239,203,255)
-
-          def draw(path, adaptive=False):
-              im=Image.new("RGBA",(S,S),(0,0,0,0) if adaptive else bg)
-              d=ImageDraw.Draw(im)
-              if not adaptive:
-                  d.rounded_rectangle((24,24,1000,1000),radius=190,fill=bg)
-                  for r in range(380,490,26):
-                      d.arc((512-r,512-r,512+r,512+r),205,335,fill=(39,86,68,255),width=5)
-              d.arc((205,95,819,785),180,360,fill=gold,width=30)
-              d.line((205,440,205,785),fill=gold,width=30)
-              d.line((819,440,819,785),fill=gold,width=30)
-              d.ellipse((260,270,555,565),fill=gold)
-              d.ellipse((345,235,610,520),fill=bg if not adaptive else (0,0,0,0))
-              d.polygon([(270,590),(512,650),(512,825),(270,760)],fill=cream,outline=gold)
-              d.polygon([(512,650),(754,590),(754,760),(512,825)],fill=(239,220,170,255),outline=gold)
-              d.line((512,650,512,824),fill=gold,width=8)
-              for y in (675,705,735):
-                  d.line((310,y,474,y+39),fill=(142,111,52,255),width=5)
-                  d.line((550,y+39,714,y),fill=(142,111,52,255),width=5)
-              d.line((330,850,694,850),fill=gold,width=16)
-              d.line((512,825,512,906),fill=gold,width=12)
-              Path(path).parent.mkdir(parents=True,exist_ok=True)
-              im.save(path)
-
-          draw("img/icon_legacy.png")
-          draw("img/adaptive_foreground.png",True)
-          draw("img/logo_mark.png",True)
-          PY
-
-      - name: Apply Muslim product, prayer focus, Quran and notification changes
-        run: python3 tools/muslim_refresh.py apps/noor
-
-      - name: Apply Tasbih, legal documents and Android permission controls
-        run: python3 tools/muslim_extras.py apps/noor
-
-      - name: Apply full Muslim adhan, notification-only lock screen, icon and prayer offsets
-        run: python3 tools/muslim_audio_adjustments.py apps/noor
-      - name: Apply public release, adhan test and Quran reader improvements
-        run: python3 tools/muslim_public_release.py apps/noor
-
-      - name: Apply Rafeeqak branding and prayer-location fixes
-        run: python3 tools/rafeeqak_refresh.py apps/noor
-
-      - name: Apply additional Rafeeqak features
-        run: python3 tools/rafeeqak_features.py apps/noor
-
-      - name: Apply attached Quran icon and notification reliability fixes
-        run: python3 tools/rafeeqak_visual_notifications.py apps/noor
-
-      - name: Apply Quran reader and tasbih v2 polish
-        run: python3 tools/rafeeqak_v2_quran_tasbih.py apps/noor
-
-      - name: Apply first-run and recurring reminder fixes
-        run: python3 tools/rafeeqak_v2_reminders.py apps/noor
-
-      - name: Apply location authority prayer times and offline cache
-        run: python3 tools/rafeeqak_v2_iqamah.py apps/noor
-
-      - name: Apply final Warsh PDF integration and Android alarm templates
-        run: python3 tools/rafeeqak_warsh_pdf.py apps/noor
-
-      - name: Use the in-app Quran reader and build the full-length adhan
-        run: python3 tools/rafeeqak_native_quran.py apps/noor
-
-      - name: Apply reviewed handwritten Dart analyzer fixes
-        run: python3 tools/rafeeqak_analyzer_fixes.py apps/noor
-
-
-      - name: Commit the complete source tree to main
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apps/noor
-          if ! git diff --cached --quiet; then
-            git commit -m "Add complete NOOR Flutter app and bundled source projects"
-            # Documentation and release metadata can change while large source
-            # archives are downloading. Rebase and retry instead of failing on
-            # a concurrent fast-forward update.
-            pushed=false
-            for attempt in 1 2 3 4 5; do
-              git fetch origin main
-              git rebase origin/main
-              if git push origin "HEAD:main"; then
-                pushed=true
-                break
-              fi
-              echo "Concurrent main update detected (attempt $attempt); retrying."
-              git rebase --abort || true
-              sleep "$attempt"
-            done
-            if [ "$pushed" != true ]; then
-              echo "Could not publish assembled source after five retries."
-              exit 1
-            fi
-          fi
-
+          test -f apps/noor/lib/main.dart
+          test -f apps/noor/lib/core/utils/prayer_time_zone.dart
+          test -f apps/noor/android/app/src/main/AndroidManifest.xml
+          test -f apps/noor/android/app/src/main/kotlin/com/saip/awan/AdhanAlarm.kt
+          test -d apps/noor/third_party/quran_library
+          test -d apps/noor/backend/ansari
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -362,6 +150,21 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Install Android API 36 platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android-sdk}}/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)"
+          fi
+          test -n "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
+          "$SDKMANAGER" --install "platforms;android-36"
       - name: Resolve Flutter packages
         working-directory: apps/noor
         run: flutter pub get

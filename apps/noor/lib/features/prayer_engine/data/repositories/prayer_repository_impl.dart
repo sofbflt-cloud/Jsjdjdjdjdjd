@@ -8,6 +8,7 @@ import 'package:awan/core/services/audio_manager_service.dart';
 import 'package:awan/core/services/notification_service.dart';
 import 'package:awan/core/settings/app_settings.dart';
 import 'package:awan/core/utils/clock_shift.dart';
+import 'package:awan/core/utils/prayer_time_zone.dart';
 import 'package:awan/features/adhkar/data/adhkar_reminders.dart';
 import 'package:awan/features/prayer_engine/data/datasources/aladhan_remote_datasource.dart';
 import 'package:awan/features/prayer_engine/data/datasources/prayer_local_datasource.dart';
@@ -115,6 +116,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
       madhab: AsrMadhab.fromKey(s.madhab),
       highLatitude: HighLatitude.fromKey(s.highLatitudeRule),
       adjustments: s.adjustments,
+      timeZoneId: s.timeZoneId,
       sourceKey: s.prayerTimesSource == 'authority' ? 'iqamah-authority' : 'calculated',
     );
   }
@@ -125,7 +127,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
     final AppSettings settings = _settings();
     final IqamahPrayerTimesDatasource? source = _authorityTimes;
     if (settings.prayerTimesSource != 'authority' || source == null) return;
-    final String key = '${date.year}|${spec.latitude.toStringAsFixed(3)}|${spec.longitude.toStringAsFixed(3)}';
+    final String key = '${date.year}|${spec.latitude.toStringAsFixed(3)}|${spec.longitude.toStringAsFixed(3)}|${spec.timeZoneId ?? 'device'}';
     final DateTime now = DateTime.now();
     final String successKey = 'iqamah.authority.year.success.' + key;
     final String attemptKey = 'iqamah.authority.year.attempt.' + key;
@@ -156,7 +158,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
   @override
   Future<DayPrayerTimes> day(DateTime date, {bool forceRecompute = false}) async {
     final PrayerCalcSpec current = spec;
-    final DateTime day = DateTime(date.year, date.month, date.day);
+    final DateTime day = PrayerTimeZone.date(date.year, date.month, date.day, current.timeZoneId);
     await _ensureAuthorityYear(day);
 
     if (!forceRecompute) {
@@ -172,7 +174,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
   @override
   Future<List<DayPrayerTimes>> month(int year, int month) async {
     final PrayerCalcSpec current = spec;
-    await _ensureAuthorityYear(DateTime(year, month, 1));
+    await _ensureAuthorityYear(PrayerTimeZone.date(year, month, 1, current.timeZoneId));
     final Map<String, DayPrayerTimes> cached =
         await _local.cachedMonth(year, month, current);
 
@@ -180,7 +182,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
     final List<DayPrayerTimes> missing = <DayPrayerTimes>[];
     final int days = DateTime(year, month + 1, 0).day;
     for (int d = 1; d <= days; d++) {
-      final DateTime date = DateTime(year, month, d);
+      final DateTime date = PrayerTimeZone.date(year, month, d, current.timeZoneId);
       final DayPrayerTimes? hit =
           cached['${DayPrayerTimes.dayKey(date)}|${current.cacheKeyPart}'];
       if (hit != null) {
@@ -197,14 +199,15 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
 
   @override
   Future<NextPrayer?> next(DateTime now) async {
-    final DayPrayerTimes today = await day(now);
-    final NextPrayer? pending = today.next(now);
+    final DateTime prayerNow = PrayerTimeZone.now(spec.timeZoneId);
+    final DayPrayerTimes today = await day(prayerNow);
+    final NextPrayer? pending = today.next(prayerNow);
     if (pending != null) return pending;
 
     // Next calendar day, not "+24h": across a DST change that instant is 23:00 of
     // the same date and the "tomorrow" fajr would be today's.
     final DayPrayerTimes tomorrow =
-        await day(DateTime(now.year, now.month, now.day + 1));
+        await day(PrayerTimeZone.date(prayerNow.year, prayerNow.month, prayerNow.day + 1, spec.timeZoneId));
     return NextPrayer(
       name: PrayerName.fajr,
       at: tomorrow.timeOf(PrayerName.fajr),
@@ -236,6 +239,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
         madhab: AsrMadhab.fromKey(s.madhab),
         highLatitude: HighLatitude.fromKey(s.highLatitudeRule),
         adjustments: s.adjustments,
+        timeZoneId: s.timeZoneId,
       ),
     );
 
@@ -295,12 +299,12 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
   @override
   Future<void> refreshLockScreenCard() async {
     final AppSettings s = _settings();
-    final DateTime now = DateTime.now();
+    final DateTime now = PrayerTimeZone.now(spec.timeZoneId);
     // Today and tomorrow: enough to find "the next prayer" even after Isha, and
     // both come from the offline cache in the common case.
     final List<DayPrayerTimes> days = <DayPrayerTimes>[
       await day(now),
-      await day(DateTime(now.year, now.month, now.day + 1)),
+      await day(PrayerTimeZone.date(now.year, now.month, now.day + 1, spec.timeZoneId)),
     ];
     await _refreshLockScreenCard(days, s);
   }
@@ -330,9 +334,9 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
 
     final Map<String, DayPrayerTimes> dayOverrides = <String, DayPrayerTimes>{};
     if (s.prayerTimesSource == 'authority') {
-      final DateTime today = DateTime.now();
+      final DateTime today = PrayerTimeZone.now(spec.timeZoneId);
       for (int offset = 0; offset < days; offset++) {
-        final DateTime date = DateTime(today.year, today.month, today.day + offset);
+        final DateTime date = PrayerTimeZone.date(today.year, today.month, today.day + offset, spec.timeZoneId);
         await _ensureAuthorityYear(date);
         final DayPrayerTimes? official = await _local.cached(date, spec);
         if (official != null) dayOverrides[DayPrayerTimes.dayKey(date)] = official;
@@ -379,7 +383,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
       final int shift = resolveDstMinutes(s.dstMode);
       final ({PrayerName prayer, DateTime at})? next = nextPrayerAfter(
         days: computed,
-        now: DateTime.now(),
+        now: PrayerTimeZone.now(s.timeZoneId),
         enabled: (PrayerName prayer) => s.isPrayerEnabled(prayer.key),
         shiftMinutes: resolveDstMinutes(s.dstMode),
       );
@@ -394,7 +398,7 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
       // The twenty minutes after an adhan belong to the congregation, not to
       // the countdown: the card flips to «how long ago», so the reader can still
       // judge whether to run. After that it returns to the next prayer.
-      final DateTime now = DateTime.now();
+      final DateTime now = PrayerTimeZone.now(s.timeZoneId);
       final ({PrayerName prayer, DateTime at})? called =
           _lastAdhanBefore(computed, now, s, shift);
       final bool elapsed = called != null &&
@@ -471,14 +475,14 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
       return 0;
     }
 
-    final DateTime today = DateTime.now();
+    final DateTime today = PrayerTimeZone.now(spec.timeZoneId);
     final List<SilenceWindow> windows = <SilenceWindow>[];
 
     for (int offset = 0; offset < days; offset++) {
       // Calendar fields, not `+ Duration(days: …)`: a DST transition would make
       // one of these days 25 hours long and repeat a date (see
       // `ScheduleMonthlyPrayers` for the full note).
-      final DateTime date = DateTime(today.year, today.month, today.day + offset);
+      final DateTime date = PrayerTimeZone.date(today.year, today.month, today.day + offset, spec.timeZoneId);
       final DayPrayerTimes day = await this.day(date);
 
       for (final PrayerName prayer in PrayerName.obligatory) {
@@ -500,8 +504,8 @@ class PrayerRepositoryImpl implements PrayerRepository, AdhanSchedulerPort {
           final (int, int) start = _clock(s.fridayStart);
           final (int, int) end = _clock(s.fridayEnd);
           windows.add(SilenceWindow(
-            start: DateTime(date.year, date.month, date.day, start.$1, start.$2),
-            end: DateTime(date.year, date.month, date.day, end.$1, end.$2),
+            start: PrayerTimeZone.dateTime(date.year, date.month, date.day, start.$1, start.$2, spec.timeZoneId),
+            end: PrayerTimeZone.dateTime(date.year, date.month, date.day, end.$1, end.$2, spec.timeZoneId),
           ));
         }
         // The Jumu'ah hour itself, measured from the adhan rather than from a

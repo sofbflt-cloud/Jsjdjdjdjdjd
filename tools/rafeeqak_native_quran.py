@@ -52,44 +52,54 @@ index_methods = index_anchor + """
     return null;
   }
 """
-entities = replace_once(entities, index_anchor, index_methods, "Mushaf index navigation methods")
+if "firstRefOfJuz(int juz)" not in entities or "firstRefOfHizb(int hizb)" not in entities:
+    entities = replace_once(
+        entities,
+        index_anchor,
+        index_methods,
+        "Mushaf index navigation methods",
+    )
+elif "AyahRef? _firstRefWhere(" not in entities:
+    raise SystemExit("Existing Mushaf index methods are incomplete.")
 write(entities_path, entities)
 
 home_path = "lib/features/quran_tafseer/presentation/screens/quran_home_screen.dart"
 home = read(home_path)
-home = replace_once(
-    home,
-    "  Widget build(BuildContext context, WidgetRef ref) {\n"
-    "    final AppLocalizations l10n = context.l10n;\n",
-    "  Widget build(BuildContext context, WidgetRef ref) {\n"
-    "    final AppLocalizations l10n = context.l10n;\n"
-    "    final bool isArabic = Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';\n",
-    "Quran index language flag",
-)
-home = replace_once(
-    home,
-    """        actions: <Widget>[
-          IconButton(
-            tooltip: l10n.searchQuran,
-""",
-    """        actions: <Widget>[
-          IconButton(
-            tooltip: isArabic ? 'فهرس المصحف' : 'Mushaf index',
-            icon: const Icon(Icons.toc_rounded),
-            onPressed: () => _showMushafIndex(
-              context,
-              ref,
-              textAsync.valueOrNull,
-              index,
-              appearance,
-              isArabic,
-            ),
-          ),
-          IconButton(
-            tooltip: l10n.searchQuran,
-""",
-    "Quran home index action",
-)
+if "final bool isArabic =" not in home:
+    home = replace_once(
+        home,
+        "  Widget build(BuildContext context, WidgetRef ref) {\n"
+        "    final AppLocalizations l10n = context.l10n;\n",
+        "  Widget build(BuildContext context, WidgetRef ref) {\n"
+        "    final AppLocalizations l10n = context.l10n;\n"
+        "    final bool isArabic = Localizations.localeOf(context).languageCode.toLowerCase() == 'ar';\n",
+        "Quran index language flag",
+    )
+if "WarshMushafReaderScreen" not in home and "onPressed: () => _showMushafIndex(" not in home:
+    home = replace_once(
+        home,
+        """        actions: <Widget>[
+              IconButton(
+                tooltip: l10n.searchQuran,
+    """,
+        """        actions: <Widget>[
+              IconButton(
+                tooltip: isArabic ? 'فهرس المصحف' : 'Mushaf index',
+                icon: const Icon(Icons.toc_rounded),
+                onPressed: () => _showMushafIndex(
+                  context,
+                  ref,
+                  textAsync.valueOrNull,
+                  index,
+                  appearance,
+                  isArabic,
+                ),
+              ),
+              IconButton(
+                tooltip: l10n.searchQuran,
+    """,
+        "Quran home index action",
+    )
 open_anchor = """  void _open(BuildContext context, WidgetRef ref, AyahRef aref) {
     ref.read(quranActionsProvider).saveLastRead(aref);
     Navigator.of(context).push(
@@ -137,8 +147,14 @@ open_replacement = open_anchor + """
     );
   }
 """
-home = replace_once(home, open_anchor, open_replacement, "Quran home index sheet entry point")
-if "class _MushafIndexSheet" not in home:
+if "Future<void> _showMushafIndex(" not in home:
+    home = replace_once(
+        home,
+        open_anchor,
+        open_replacement,
+        "Quran home index sheet entry point",
+    )
+if "class _MushafIndexSheet" not in home and "WarshMushafReaderScreen" not in home:
     home += r'''
 
 enum _MushafIndexKind { juz, hizb, page }
@@ -338,7 +354,81 @@ shortcut = replace_once(shortcut,
     "Madinah Mushaf · Warsh narration · 576 pages",
     "Surah and Juz index · Tafsir",
     "Quran shortcut English description")
+shortcut = replace_once(shortcut,
+    "import 'package:awan/features/quran_tafseer/presentation/screens/quran_home_screen.dart';",
+    "import 'package:awan/features/quran_tafseer/presentation/screens/warsh_mushaf_reader_screen.dart';",
+    "Quran shortcut image reader import")
+shortcut = replace_once(shortcut,
+    "builder: (_) => const QuranHomeScreen(),",
+    "builder: (_) => const WarshMushafReaderScreen(),",
+    "Quran shortcut image reader route")
+shortcut = replace_once(shortcut,
+    "فهرس السور والأجزاء · التفسير",
+    "المصحف المصوّر · ورش عن نافع · 576 صفحة",
+    "Quran shortcut Arabic image description")
+shortcut = replace_once(shortcut,
+    "Surah and Juz index · Tafsir",
+    "Offline image Mushaf · Warsh narration · 576 pages",
+    "Quran shortcut English image description")
 write(shortcut_path, shortcut)
+
+settings_path = "lib/features/settings/presentation/screens/settings_screen.dart"
+settings = read(settings_path)
+settings = replace_once(settings,
+    "import 'package:awan/features/quran_tafseer/presentation/screens/quran_home_screen.dart';\n",
+    "import 'package:awan/features/quran_tafseer/presentation/screens/quran_home_screen.dart';\n"
+    "import 'package:awan/features/quran_tafseer/presentation/screens/warsh_mushaf_reader_screen.dart';\n",
+    "Quran image reader Settings import")
+old_quran_setting = """              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(l10n.quran),
+                subtitle: Text('${l10n.surahIndex} · ${l10n.tafsir}'),
+                trailing: Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Icons.chevron_left
+                      : Icons.chevron_right,
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const QuranHomeScreen()),
+                ),
+              ),"""
+new_quran_setting = """              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(ui.isArabic ? 'مصحف المدينة — ورش' : 'Madinah Mushaf — Warsh'),
+                subtitle: Text(ui.isArabic
+                    ? '576 صفحة مصوّرة · يعمل دون إنترنت'
+                    : '576 scanned pages · Works offline'),
+                trailing: Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Icons.chevron_left
+                      : Icons.chevron_right,
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const WarshMushafReaderScreen()),
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.text_snippet_outlined),
+                title: Text(ui.isArabic
+                    ? 'النص والبحث والتفسير (رواية حفص)'
+                    : 'Text, search and tafsir (Hafs)'),
+                subtitle: Text(ui.isArabic
+                    ? 'المحتوى النصي الحالي منفصل عن مصحف ورش المصوّر'
+                    : 'The existing text corpus is separate from the Warsh image Mushaf'),
+                trailing: Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Icons.chevron_left
+                      : Icons.chevron_right,
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const QuranHomeScreen()),
+                ),
+              ),"""
+settings = replace_once(settings, old_quran_setting, new_quran_setting, "Quran settings entry points")
+write(settings_path, settings)
 
 shell_path = "lib/features/shell/presentation/app_shell.dart"
 shell = read(shell_path)
@@ -550,7 +640,8 @@ for relative in (
         raise SystemExit(f"The user-facing Quran route still points to a PDF reader: {relative}")
 if "firstRefOfJuz" not in read(entities_path) or "firstRefOfHizb" not in read(entities_path):
     raise SystemExit("The bundled Mushaf juz/hizb index navigation methods were not applied.")
-if "class _MushafIndexSheet" not in read(home_path):
-    raise SystemExit("The surah/juz/hizb/page navigation sheet was not applied.")
+home_check = read(home_path)
+if "WarshMushafReaderScreen" not in home_check or "printedPageForSurah" not in home_check:
+    raise SystemExit("The scanned Warsh reader and its printed surah index were not applied.")
 
-print("Internal Quran reader enabled: surah/juz/hizb/page index, one-tap bundled tafsir, uniform borderless pages; PDF prompt and dashboard PDF route removed.")
+print("Scanned Warsh image reader enabled from Quran home; existing verse search, bookmarks and tafsir reader remain available; obsolete PDF viewer route removed.")

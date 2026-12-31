@@ -9,6 +9,7 @@ import 'package:awan/features/asma_ul_husna/presentation/screens/names_of_allah_
 import 'package:awan/features/dua/presentation/screens/dua_screen.dart';
 import 'package:awan/features/midad/presentation/screens/midad_screen.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/qibla_screen.dart';
+import 'package:awan/features/quran_tafseer/presentation/screens/tafsir_library_screen.dart';
 import 'package:awan/features/tasbih/presentation/screens/tasbih_screen.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
@@ -51,6 +52,11 @@ class QuickActions extends StatelessWidget {
         icon: Icons.graphic_eq_rounded,
         label: l10n.recitationTitle,
         builder: () => const RecitationScreen(),
+      ),
+      _Action(
+        icon: Icons.auto_stories_rounded,
+        label: l10n.tafsir,
+        builder: () => const TafsirLibraryScreen(),
       ),
       _Action(
         icon: Icons.wb_twilight_rounded,

@@ -64,12 +64,14 @@ class SettingsController extends StateNotifier<AppSettings> {
     required String cityAr,
     required String cityEn,
     required String mode,
+    String? timeZoneId,
   }) =>
       _commit(state.copyWith(
         latitude: latitude,
         longitude: longitude,
         cityAr: cityAr,
         cityEn: cityEn,
+        timeZoneId: timeZoneId,
         locationMode: mode,
       ));
 

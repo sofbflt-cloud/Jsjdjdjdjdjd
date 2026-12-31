@@ -69,31 +69,83 @@ class AdhanPlaybackService : Service() {
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var stopping = false
+    private var pausedForFocus = false
+
+    private fun isPhoneCallActive(): Boolean {
+        val manager = audioManager
+            ?: (getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+        return manager.mode == AudioManager.MODE_IN_CALL ||
+            manager.mode == AudioManager.MODE_IN_COMMUNICATION ||
+            manager.mode == AudioManager.MODE_RINGTONE
+    }
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        if (change == AudioManager.AUDIOFOCUS_LOSS ||
-            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-            stopPlayback()
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                if (isPhoneCallActive()) {
+                    stopPlayback()
+                } else {
+                    // A music/navigation app must not cancel a scheduled prayer call.
+                    Log.w(TAG, "Permanent audio-focus loss outside a call; keeping adhan audible.")
+                    mediaPlayer?.let { player ->
+                        runCatching { player.setVolume(1.0f, 1.0f) }
+                    }
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                if (isPhoneCallActive()) {
+                    mediaPlayer?.let { player ->
+                        runCatching { player.pause() }
+                        pausedForFocus = true
+                    }
+                } else {
+                    // Duck for short prompts, but do not pause or discard the adhan.
+                    mediaPlayer?.let { player ->
+                        runCatching { player.setVolume(0.35f, 0.35f) }
+                    }
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                mediaPlayer?.let { player ->
+                    runCatching { player.setVolume(0.25f, 0.25f) }
+                }
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                mediaPlayer?.let { player ->
+                    runCatching {
+                        player.setVolume(1.0f, 1.0f)
+                        if (pausedForFocus) player.start()
+                    }
+                    pausedForFocus = false
+                }
+            }
         }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP -> stopPlayback()
+        return when (intent?.action) {
+            ACTION_STOP -> {
+                stopPlayback()
+                START_NOT_STICKY
+            }
             ACTION_START -> {
                 stopping = false
+                pausedForFocus = false
                 val title = intent.getStringExtra("title") ?: "حان وقت الصلاة"
                 val body = intent.getStringExtra("body") ?: ""
                 val channel = intent.getStringExtra("soundChannel") ?: ""
                 val countdown = intent.getLongExtra("countdown", 0L)
                 val payload = intent.getStringExtra("payload") ?: ""
                 startPlayback(title, body, channel, countdown, payload)
+                START_REDELIVER_INTENT
             }
-            else -> stopSelf()
+            else -> {
+                stopSelf()
+                START_NOT_STICKY
+            }
         }
-        return START_NOT_STICKY
     }
 
     private fun startPlayback(
@@ -104,6 +156,7 @@ class AdhanPlaybackService : Service() {
         payload: String,
     ) {
         releasePlayerAndFocus()
+        releaseWakeLock()
         try {
             val channelId = ensurePlaybackChannel()
             val notification = buildPlaybackNotification(title, body, channelId, countdownTo, payload)
@@ -130,14 +183,32 @@ class AdhanPlaybackService : Service() {
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
-            if (!requestAudioFocus(attributes)) {
-                throw IllegalStateException("Audio focus was not granted for the adhan.")
+            val manager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            // USAGE_ALARM isolates this path from media/ringtone volume. Android
+            // still owns alarm volume and DND policy: an app cannot force audio
+            // through a muted alarm stream or a strict Do Not Disturb rule.
+            val alarmVolume = manager.getStreamVolume(AudioManager.STREAM_ALARM)
+            val maxAlarmVolume = manager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            if (alarmVolume <= 0) {
+                Log.e(TAG, "Alarm stream volume is zero; ask the user to raise alarm volume.")
+            }
+
+            val focusGranted = requestAudioFocus(attributes)
+            val phoneCallActive = isPhoneCallActive()
+            if (!focusGranted && phoneCallActive) {
+                throw IllegalStateException("Deferring adhan audio while a phone/voice call is active.")
+            }
+            if (!focusGranted) {
+                // Focus is advisory for scheduled alarm audio. Do not silently
+                // drop the prayer call because another app briefly holds focus.
+                Log.w(TAG, "Audio focus denied outside a call; continuing alarm playback.")
             }
 
             val rawId = if (soundChannel.contains("s-adhan2")) R.raw.adhan_2 else R.raw.adhan_1
             val soundUri = Uri.parse("android.resource://$packageName/$rawId")
             val player = MediaPlayer()
             player.setAudioAttributes(attributes)
+            player.setVolume(1.0f, 1.0f)
             player.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             player.setOnCompletionListener { stopPlayback() }
             player.setOnErrorListener { _, what, extra ->
@@ -239,7 +310,11 @@ class AdhanPlaybackService : Service() {
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(openPendingIntent)
-            .setFullScreenIntent(openPendingIntent, payload.startsWith("prayer:") && fullScreenAllowed)
+            .setFullScreenIntent(
+                openPendingIntent,
+                (payload.startsWith("prayer:") || payload.startsWith("prayer-snooze:")) &&
+                    fullScreenAllowed,
+            )
             .addAction(
                 Notification.Action.Builder(
                     android.R.drawable.ic_media_pause,
@@ -264,8 +339,7 @@ class AdhanPlaybackService : Service() {
         if (stopping) return
         stopping = true
         releasePlayerAndFocus()
-        wakeLock?.let { lock -> if (lock.isHeld) runCatching { lock.release() } }
-        wakeLock = null
+        releaseWakeLock()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
@@ -275,6 +349,11 @@ class AdhanPlaybackService : Service() {
         stopSelf()
     }
 
+    private fun releaseWakeLock() {
+        wakeLock?.let { lock -> if (lock.isHeld) runCatching { lock.release() } }
+        wakeLock = null
+    }
+
     private fun releasePlayerAndFocus() {
         mediaPlayer?.let { player ->
             runCatching { player.setOnCompletionListener(null) }
@@ -282,6 +361,7 @@ class AdhanPlaybackService : Service() {
             runCatching { player.release() }
         }
         mediaPlayer = null
+        pausedForFocus = false
         val manager = audioManager
         if (manager != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -297,8 +377,7 @@ class AdhanPlaybackService : Service() {
 
     override fun onDestroy() {
         releasePlayerAndFocus()
-        wakeLock?.let { lock -> if (lock.isHeld) runCatching { lock.release() } }
-        wakeLock = null
+        releaseWakeLock()
         super.onDestroy()
     }
 }

@@ -10,6 +10,8 @@ import 'package:awan/features/quran_tafseer/presentation/quran_appearance.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/quran_bookmarks_screen.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/quran_reader_screen.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/quran_search_screen.dart';
+import 'package:awan/features/quran_tafseer/presentation/screens/tafsir_library_screen.dart';
+import 'package:awan/features/quran_tafseer/presentation/screens/warsh_mushaf_reader_screen.dart';
 
 /// The Quran tab: resume, the stop marker, and the index of the 114 surahs.
 ///
@@ -27,9 +29,10 @@ class QuranHomeScreen extends ConsumerWidget {
     final QuranPalette palette = appearance.palette;
 
     final AsyncValue<QuranText> textAsync = ref.watch(quranTextProvider);
-    final MushafIndex index = ref.watch(mushafIndexProvider).valueOrNull ?? MushafIndex.empty;
     final AyahRef? lastRead = ref.watch(quranLastReadProvider).valueOrNull;
     final AyahRef? marker = ref.watch(quranStopMarkProvider).valueOrNull;
+    final MushafIndex index =
+        ref.watch(mushafIndexProvider).valueOrNull ?? MushafIndex.empty;
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -43,16 +46,9 @@ class QuranHomeScreen extends ConsumerWidget {
         ),
         actions: <Widget>[
           IconButton(
-            tooltip: isArabic ? 'فهرس المصحف' : 'Mushaf index',
-            icon: const Icon(Icons.toc_rounded),
-            onPressed: () => _showMushafIndex(
-              context,
-              ref,
-              textAsync.valueOrNull,
-              index,
-              appearance,
-              isArabic,
-            ),
+            tooltip: isArabic ? 'فهرس مصحف ورش المصوّر' : 'Warsh Mushaf image index',
+            icon: const Icon(Icons.auto_stories_rounded),
+            onPressed: () => _showMushafIndex(context),
           ),
           IconButton(
             tooltip: l10n.searchQuran,
@@ -78,6 +74,84 @@ class QuranHomeScreen extends ConsumerWidget {
         data: (QuranText text) => ListView(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 26),
           children: <Widget>[
+            Card(
+              elevation: 0,
+              color: palette.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: palette.accent.withOpacity(0.55)),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                leading: Icon(
+                  Icons.auto_stories_rounded,
+                  color: palette.accent,
+                  size: 30,
+                ),
+                title: Text(
+                  isArabic ? 'مصحف المدينة — رواية ورش' : 'Madinah Mushaf — Warsh',
+                  style: TextStyle(
+                    color: palette.text,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  isArabic
+                      ? '559 صفحة قرآنية مصوّرة · يعمل دون إنترنت'
+                      : '559 scanned Quran pages · Works offline',
+                  style: TextStyle(color: palette.dim),
+                ),
+                trailing: Icon(Icons.chevron_left, color: palette.accent),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const WarshMushafReaderScreen(),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Card(
+              elevation: 0,
+              color: palette.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: palette.accent.withOpacity(0.30)),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 7,
+                ),
+                leading: Icon(
+                  Icons.auto_stories_rounded,
+                  color: palette.accent,
+                  size: 30,
+                ),
+                title: Text(
+                  isArabic ? 'التفسير' : 'Tafsir',
+                  style: TextStyle(
+                    color: palette.text,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  isArabic
+                      ? 'اختر سورة وآية أو اقرأ تفسير السورة كاملة'
+                      : 'Choose a surah and ayah, or read the complete surah',
+                  style: TextStyle(color: palette.dim),
+                ),
+                trailing: Icon(Icons.chevron_left, color: palette.accent),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TafsirLibraryScreen(),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
             _ResumeCard(
               appearance: appearance,
               text: text,
@@ -110,10 +184,17 @@ class QuranHomeScreen extends ConsumerWidget {
               _SurahTile(
                 appearance: appearance,
                 surah: surah,
-                page: index.positionOf(surah.id, 1)?.page,
+                page: WarshMushafReaderScreen.printedPageForSurah(surah.id),
                 placeLabel: surah.isMeccan ? l10n.makki : l10n.madani,
                 ayahLabel: l10n.ayahWord,
-                onTap: () => _open(context, ref, AyahRef(surah.id, 1)),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => WarshMushafReaderScreen(
+                      initialPdfPage:
+                          WarshMushafReaderScreen.pdfPageForSurah(surah.id),
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
@@ -130,39 +211,10 @@ class QuranHomeScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _showMushafIndex(
-    BuildContext context,
-    WidgetRef ref,
-    QuranText? text,
-    MushafIndex index,
-    QuranAppearance appearance,
-    bool isArabic,
-  ) async {
-    if (text == null || index.bySurah.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(isArabic
-              ? 'فهرس المصحف قيد التحميل، حاول مرة أخرى.'
-              : 'The Mushaf index is still loading. Please try again.'),
-        ),
-      );
-      return;
-    }
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: appearance.palette.surface,
-      builder: (BuildContext sheetContext) => _MushafIndexSheet(
-        text: text,
-        index: index,
-        appearance: appearance,
-        isArabic: isArabic,
-        onSelect: (AyahRef target) {
-          Navigator.of(sheetContext).pop();
-          _open(context, ref, target);
-        },
+  Future<void> _showMushafIndex(BuildContext context) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const WarshMushafReaderScreen(),
       ),
     );
   }
@@ -404,179 +456,3 @@ class _SurahTile extends StatelessWidget {
 }
 
 
-enum _MushafIndexKind { juz, hizb, page }
-
-class _MushafIndexSheet extends StatelessWidget {
-  const _MushafIndexSheet({
-    required this.text,
-    required this.index,
-    required this.appearance,
-    required this.isArabic,
-    required this.onSelect,
-  });
-
-  final QuranText text;
-  final MushafIndex index;
-  final QuranAppearance appearance;
-  final bool isArabic;
-  final ValueChanged<AyahRef> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final QuranPalette palette = appearance.palette;
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.78,
-      child: DefaultTabController(
-        length: 3,
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 15, 18, 8),
-              child: Row(
-                children: <Widget>[
-                  Icon(Icons.menu_book_rounded, color: palette.accent),
-                  const SizedBox(width: 9),
-                  Text(
-                    isArabic ? 'فهرس المصحف' : 'Mushaf index',
-                    style: TextStyle(
-                      color: palette.text,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: isArabic ? 'إغلاق' : 'Close',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close, color: palette.dim),
-                  ),
-                ],
-              ),
-            ),
-            TabBar(
-              labelColor: palette.accent,
-              unselectedLabelColor: palette.dim,
-              indicatorColor: palette.accent,
-              tabs: <Widget>[
-                Tab(text: isArabic ? 'الأجزاء' : 'Juz'),
-                Tab(text: isArabic ? 'الأحزاب' : 'Hizb'),
-                Tab(text: isArabic ? 'الصفحات' : 'Pages'),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                children: <Widget>[
-                  _MushafIndexList(
-                    kind: _MushafIndexKind.juz,
-                    text: text,
-                    index: index,
-                    appearance: appearance,
-                    isArabic: isArabic,
-                    onSelect: onSelect,
-                  ),
-                  _MushafIndexList(
-                    kind: _MushafIndexKind.hizb,
-                    text: text,
-                    index: index,
-                    appearance: appearance,
-                    isArabic: isArabic,
-                    onSelect: onSelect,
-                  ),
-                  _MushafIndexList(
-                    kind: _MushafIndexKind.page,
-                    text: text,
-                    index: index,
-                    appearance: appearance,
-                    isArabic: isArabic,
-                    onSelect: onSelect,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MushafIndexList extends StatelessWidget {
-  const _MushafIndexList({
-    required this.kind,
-    required this.text,
-    required this.index,
-    required this.appearance,
-    required this.isArabic,
-    required this.onSelect,
-  });
-
-  final _MushafIndexKind kind;
-  final QuranText text;
-  final MushafIndex index;
-  final QuranAppearance appearance;
-  final bool isArabic;
-  final ValueChanged<AyahRef> onSelect;
-
-  int get _count => switch (kind) {
-        _MushafIndexKind.juz => 30,
-        _MushafIndexKind.hizb => 60,
-        _MushafIndexKind.page => index.pageCount,
-      };
-
-  AyahRef? _target(int number) => switch (kind) {
-        _MushafIndexKind.juz => index.firstRefOfJuz(number),
-        _MushafIndexKind.hizb => index.firstRefOfHizb(number),
-        _MushafIndexKind.page => index.firstRefOfPage(number),
-      };
-
-  String _title(int number) {
-    final String digit = arabicDigits(number);
-    return switch (kind) {
-      _MushafIndexKind.juz =>
-        isArabic ? 'الجزء $digit' : 'Juz $number',
-      _MushafIndexKind.hizb =>
-        isArabic ? 'الحزب $digit' : 'Hizb $number',
-      _MushafIndexKind.page =>
-        isArabic ? 'الصفحة $digit' : 'Page $number',
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final QuranPalette palette = appearance.palette;
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
-      itemCount: _count,
-      separatorBuilder: (_, __) => Divider(
-        height: 1,
-        color: palette.divider.withOpacity(0.65),
-      ),
-      itemBuilder: (BuildContext context, int position) {
-        final int number = position + 1;
-        final AyahRef? target = _target(number);
-        final String subtitle = target == null
-            ? (isArabic ? 'غير متاح في الفهرس' : 'Not available in index')
-            : text.surah(target.surah).nameAr +
-                (isArabic ? ' · الآية ' : ' · Ayah ') +
-                arabicDigits(target.ayah);
-        return ListTile(
-          dense: true,
-          enabled: target != null,
-          title: Text(
-            _title(number),
-            style: TextStyle(
-              color: palette.text,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          subtitle: Text(
-            subtitle,
-            style: TextStyle(color: palette.dim, fontSize: 12),
-          ),
-          trailing: Icon(Icons.chevron_left, color: palette.accent),
-          onTap: target == null ? null : () => onSelect(target),
-        );
-      },
-    );
-  }
-}

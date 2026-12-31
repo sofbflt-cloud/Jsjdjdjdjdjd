@@ -122,6 +122,7 @@ class AboutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 28),
           Card(
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: <Widget>[
                 ListTile(
@@ -131,7 +132,24 @@ class AboutScreen extends StatelessWidget {
                         ? 'الدعم والتواصل'
                         : 'Support and contact',
                   ),
-                  subtitle: const Text('@mouhamed_ma', textDirection: TextDirection.ltr),
+                  subtitle: const Text('Telegram: @mouhamed_ma',
+                      textDirection: TextDirection.ltr),
+                  trailing: const Icon(Icons.open_in_new),
+                  onTap: () => launchUrl(
+                    Uri.parse('https://t.me/mouhamed_ma'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.code_rounded),
+                  title: Text(
+                    Localizations.localeOf(context).languageCode == 'ar'
+                        ? 'المطوّر الرئيسي للتطبيق'
+                        : 'Lead application developer',
+                  ),
+                  subtitle: const Text('MOUHAMED MA · @mouhamed_ma',
+                      textDirection: TextDirection.ltr),
                   trailing: const Icon(Icons.open_in_new),
                   onTap: () => launchUrl(
                     Uri.parse('https://t.me/mouhamed_ma'),

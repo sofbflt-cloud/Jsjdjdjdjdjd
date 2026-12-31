@@ -40,8 +40,8 @@ class AdhkarReminders {
       requestSoundPermission: false,
     );
     await _plugin.initialize(
-      const InitializationSettings(android: android, iOS: darwin),
-    );
+settings: const InitializationSettings(android: android, iOS: darwin)
+);
     if (Platform.isAndroid) {
       final AndroidFlutterLocalNotificationsPlugin? androidPlugin =
           _plugin.resolvePlatformSpecificImplementation<
@@ -111,6 +111,22 @@ class AdhkarReminders {
         eveningBody: 'حان وقت أذكار المساء — أربعة وعشرون ذكرًا.',
       );
 
+  /// Enables both reminders on a fresh installation. Preserves explicit
+  /// opt-out and any previously chosen reminder times.
+  Future<void> enableDefaultsForFirstRun() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final bool? configured = prefs.getBool(_keyEnabled);
+    if (configured == false) return;
+    if (configured == null) await prefs.setBool(_keyEnabled, true);
+    if (prefs.getInt(_keyMorning) == null) {
+      await prefs.setInt(_keyMorning, defaultMorningMinutes);
+    }
+    if (prefs.getInt(_keyEvening) == null) {
+      await prefs.setInt(_keyEvening, defaultEveningMinutes);
+    }
+    await rearmDefaults();
+  }
+
   /// Called after the prayer scheduler's `cancelAll()` so the nudges are not
   /// silently lost every time the month is replanned.
   Future<void> rearm({
@@ -132,8 +148,12 @@ class AdhkarReminders {
 
   Future<void> cancel() async {
     await _ensure();
-    await _plugin.cancel(morningId);
-    await _plugin.cancel(eveningId);
+    await _plugin.cancel(
+id: morningId
+);
+    await _plugin.cancel(
+id: eveningId
+);
   }
 
   Future<void> _schedule({
@@ -145,8 +165,12 @@ class AdhkarReminders {
     required String eveningBody,
   }) async {
     await _ensure();
-    await _plugin.cancel(morningId);
-    await _plugin.cancel(eveningId);
+    await _plugin.cancel(
+id: morningId
+);
+    await _plugin.cancel(
+id: eveningId
+);
     await _one(morningId, morning, morningTitle, morningBody, 'adhkar:morning');
     await _one(eveningId, evening, eveningTitle, eveningBody, 'adhkar:evening');
   }
@@ -169,11 +193,11 @@ class AdhkarReminders {
     );
     if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
     await _plugin.zonedSchedule(
-      id,
-      title,
-      body,
-      at,
-      const NotificationDetails(
+id: id,
+title: title,
+body: body,
+scheduledDate: at,
+notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           channelId,
           'أذكار الصباح والمساء',
@@ -184,11 +208,9 @@ class AdhkarReminders {
         ),
         iOS: DarwinNotificationDetails(),
       ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: DateTimeComponents.time,
-      payload: payload,
-    );
+androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+matchDateTimeComponents: DateTimeComponents.time,
+payload: payload
+);
   }
 }

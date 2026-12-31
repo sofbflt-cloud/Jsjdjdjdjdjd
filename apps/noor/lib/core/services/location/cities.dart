@@ -12,6 +12,7 @@ class CityPreset {
     required this.latitude,
     required this.longitude,
     required this.method,
+    this.timeZoneId = 'UTC',
   });
 
   final String nameAr;
@@ -23,12 +24,14 @@ class CityPreset {
 
   /// Sensible default calculation method for this city/authority.
   final String method;
+  final String timeZoneId;
 
   AppLocation toLocation() => AppLocation(
         latitude: latitude,
         longitude: longitude,
         cityAr: nameAr,
         cityEn: nameEn,
+        timeZoneId: timeZoneId,
       );
 }
 
@@ -36,6 +39,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'القاهرة',
       nameEn: 'Cairo',
+      timeZoneId: 'Africa/Cairo',
       countryAr: 'مصر',
       countryEn: 'Egypt',
       latitude: 30.0444,
@@ -44,6 +48,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'الإسكندرية',
       nameEn: 'Alexandria',
+      timeZoneId: 'Africa/Cairo',
       countryAr: 'مصر',
       countryEn: 'Egypt',
       latitude: 31.2001,
@@ -52,6 +57,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'أسوان',
       nameEn: 'Aswan',
+      timeZoneId: 'Africa/Cairo',
       countryAr: 'مصر',
       countryEn: 'Egypt',
       latitude: 24.0889,
@@ -60,6 +66,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'المنصورة',
       nameEn: 'Mansoura',
+      timeZoneId: 'Africa/Cairo',
       countryAr: 'مصر',
       countryEn: 'Egypt',
       latitude: 31.0409,
@@ -68,6 +75,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'مكة المكرمة',
       nameEn: 'Makkah',
+      timeZoneId: 'Asia/Riyadh',
       countryAr: 'السعودية',
       countryEn: 'Saudi Arabia',
       latitude: 21.3891,
@@ -76,6 +84,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'المدينة المنورة',
       nameEn: 'Madinah',
+      timeZoneId: 'Asia/Riyadh',
       countryAr: 'السعودية',
       countryEn: 'Saudi Arabia',
       latitude: 24.5247,
@@ -84,6 +93,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'الرياض',
       nameEn: 'Riyadh',
+      timeZoneId: 'Asia/Riyadh',
       countryAr: 'السعودية',
       countryEn: 'Saudi Arabia',
       latitude: 24.7136,
@@ -92,6 +102,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'جدة',
       nameEn: 'Jeddah',
+      timeZoneId: 'Asia/Riyadh',
       countryAr: 'السعودية',
       countryEn: 'Saudi Arabia',
       latitude: 21.4858,
@@ -100,6 +111,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'دبي',
       nameEn: 'Dubai',
+      timeZoneId: 'Asia/Dubai',
       countryAr: 'الإمارات',
       countryEn: 'UAE',
       latitude: 25.2048,
@@ -108,6 +120,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'أبو ظبي',
       nameEn: 'Abu Dhabi',
+      timeZoneId: 'Asia/Dubai',
       countryAr: 'الإمارات',
       countryEn: 'UAE',
       latitude: 24.4539,
@@ -116,6 +129,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'الدوحة',
       nameEn: 'Doha',
+      timeZoneId: 'Asia/Qatar',
       countryAr: 'قطر',
       countryEn: 'Qatar',
       latitude: 25.2854,
@@ -124,6 +138,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'مدينة الكويت',
       nameEn: 'Kuwait City',
+      timeZoneId: 'Asia/Kuwait',
       countryAr: 'الكويت',
       countryEn: 'Kuwait',
       latitude: 29.3759,
@@ -132,6 +147,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'مسقط',
       nameEn: 'Muscat',
+      timeZoneId: 'Asia/Muscat',
       countryAr: 'عمان',
       countryEn: 'Oman',
       latitude: 23.5880,
@@ -140,6 +156,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'المنامة',
       nameEn: 'Manama',
+      timeZoneId: 'Asia/Bahrain',
       countryAr: 'البحرين',
       countryEn: 'Bahrain',
       latitude: 26.2285,
@@ -148,6 +165,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'صنعاء',
       nameEn: 'Sanaa',
+      timeZoneId: 'Asia/Aden',
       countryAr: 'اليمن',
       countryEn: 'Yemen',
       latitude: 15.3694,
@@ -156,6 +174,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'عمّان',
       nameEn: 'Amman',
+      timeZoneId: 'Asia/Amman',
       countryAr: 'الأردن',
       countryEn: 'Jordan',
       latitude: 31.9539,
@@ -164,6 +183,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'دمشق',
       nameEn: 'Damascus',
+      timeZoneId: 'Asia/Damascus',
       countryAr: 'سوريا',
       countryEn: 'Syria',
       latitude: 33.5138,
@@ -172,6 +192,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'بيروت',
       nameEn: 'Beirut',
+      timeZoneId: 'Asia/Beirut',
       countryAr: 'لبنان',
       countryEn: 'Lebanon',
       latitude: 33.8938,
@@ -180,6 +201,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'بغداد',
       nameEn: 'Baghdad',
+      timeZoneId: 'Asia/Baghdad',
       countryAr: 'العراق',
       countryEn: 'Iraq',
       latitude: 33.3152,
@@ -188,6 +210,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'القدس',
       nameEn: 'Jerusalem',
+      timeZoneId: 'Asia/Jerusalem',
       countryAr: 'فلسطين',
       countryEn: 'Palestine',
       latitude: 31.7683,
@@ -196,6 +219,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'الخرطوم',
       nameEn: 'Khartoum',
+      timeZoneId: 'Africa/Khartoum',
       countryAr: 'السودان',
       countryEn: 'Sudan',
       latitude: 15.5007,
@@ -204,6 +228,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'طرابلس',
       nameEn: 'Tripoli',
+      timeZoneId: 'Africa/Tripoli',
       countryAr: 'ليبيا',
       countryEn: 'Libya',
       latitude: 32.8872,
@@ -212,6 +237,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'تونس',
       nameEn: 'Tunis',
+      timeZoneId: 'Africa/Tunis',
       countryAr: 'تونس',
       countryEn: 'Tunisia',
       latitude: 36.8065,
@@ -220,6 +246,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'الجزائر',
       nameEn: 'Algiers',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 36.7538,
@@ -228,6 +255,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'الرباط',
       nameEn: 'Rabat',
+      timeZoneId: 'Africa/Casablanca',
       countryAr: 'المغرب',
       countryEn: 'Morocco',
       latitude: 34.0209,
@@ -236,6 +264,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'الدار البيضاء',
       nameEn: 'Casablanca',
+      timeZoneId: 'Africa/Casablanca',
       countryAr: 'المغرب',
       countryEn: 'Morocco',
       latitude: 33.5731,
@@ -244,6 +273,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'نواكشوط',
       nameEn: 'Nouakchott',
+      timeZoneId: 'Africa/Nouakchott',
       countryAr: 'موريتانيا',
       countryEn: 'Mauritania',
       latitude: 18.0735,
@@ -252,6 +282,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'مقديشو',
       nameEn: 'Mogadishu',
+      timeZoneId: 'Africa/Mogadishu',
       countryAr: 'الصومال',
       countryEn: 'Somalia',
       latitude: 2.0469,
@@ -260,6 +291,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'إستانبول',
       nameEn: 'Istanbul',
+      timeZoneId: 'Europe/Istanbul',
       countryAr: 'تركيا',
       countryEn: 'Türkiye',
       latitude: 41.0082,
@@ -268,6 +300,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'أنقرة',
       nameEn: 'Ankara',
+      timeZoneId: 'Europe/Istanbul',
       countryAr: 'تركيا',
       countryEn: 'Türkiye',
       latitude: 39.9334,
@@ -276,6 +309,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'طهران',
       nameEn: 'Tehran',
+      timeZoneId: 'Asia/Tehran',
       countryAr: 'إيران',
       countryEn: 'Iran',
       latitude: 35.6892,
@@ -284,6 +318,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'كراتشي',
       nameEn: 'Karachi',
+      timeZoneId: 'Asia/Karachi',
       countryAr: 'باكستان',
       countryEn: 'Pakistan',
       latitude: 24.8607,
@@ -292,6 +327,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'لاهور',
       nameEn: 'Lahore',
+      timeZoneId: 'Asia/Karachi',
       countryAr: 'باكستان',
       countryEn: 'Pakistan',
       latitude: 31.5204,
@@ -300,6 +336,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'دلهي',
       nameEn: 'Delhi',
+      timeZoneId: 'Asia/Kolkata',
       countryAr: 'الهند',
       countryEn: 'India',
       latitude: 28.6139,
@@ -308,6 +345,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'دكا',
       nameEn: 'Dhaka',
+      timeZoneId: 'Asia/Dhaka',
       countryAr: 'بنغلاديش',
       countryEn: 'Bangladesh',
       latitude: 23.8103,
@@ -316,6 +354,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'كابول',
       nameEn: 'Kabul',
+      timeZoneId: 'Asia/Kabul',
       countryAr: 'أفغانستان',
       countryEn: 'Afghanistan',
       latitude: 34.5553,
@@ -324,6 +363,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'كوالالمبور',
       nameEn: 'Kuala Lumpur',
+      timeZoneId: 'Asia/Kuala_Lumpur',
       countryAr: 'ماليزيا',
       countryEn: 'Malaysia',
       latitude: 3.1390,
@@ -332,6 +372,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'جاكرتا',
       nameEn: 'Jakarta',
+      timeZoneId: 'Asia/Jakarta',
       countryAr: 'إندونيسيا',
       countryEn: 'Indonesia',
       latitude: -6.2088,
@@ -340,6 +381,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'لاغوس',
       nameEn: 'Lagos',
+      timeZoneId: 'Africa/Lagos',
       countryAr: 'نيجيريا',
       countryEn: 'Nigeria',
       latitude: 6.5244,
@@ -348,6 +390,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'نيروبي',
       nameEn: 'Nairobi',
+      timeZoneId: 'Africa/Nairobi',
       countryAr: 'كينيا',
       countryEn: 'Kenya',
       latitude: -1.2921,
@@ -356,6 +399,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'لندن',
       nameEn: 'London',
+      timeZoneId: 'Europe/London',
       countryAr: 'بريطانيا',
       countryEn: 'United Kingdom',
       latitude: 51.5072,
@@ -364,6 +408,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'باريس',
       nameEn: 'Paris',
+      timeZoneId: 'Europe/Paris',
       countryAr: 'فرنسا',
       countryEn: 'France',
       latitude: 48.8566,
@@ -372,6 +417,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'برلين',
       nameEn: 'Berlin',
+      timeZoneId: 'Europe/Berlin',
       countryAr: 'ألمانيا',
       countryEn: 'Germany',
       latitude: 52.5200,
@@ -380,6 +426,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'نيويورك',
       nameEn: 'New York',
+      timeZoneId: 'America/New_York',
       countryAr: 'أمريكا',
       countryEn: 'United States',
       latitude: 40.7128,
@@ -388,6 +435,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'تورونتو',
       nameEn: 'Toronto',
+      timeZoneId: 'America/Toronto',
       countryAr: 'كندا',
       countryEn: 'Canada',
       latitude: 43.6532,
@@ -396,6 +444,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'سيدني',
       nameEn: 'Sydney',
+      timeZoneId: 'Australia/Sydney',
       countryAr: 'أستراليا',
       countryEn: 'Australia',
       latitude: -33.8688,
@@ -407,6 +456,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'قسنطينة',
       nameEn: 'Constantine',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 36.3650,
@@ -415,6 +465,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'وهران',
       nameEn: 'Oran',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 35.6969,
@@ -423,6 +474,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'عنابة',
       nameEn: 'Annaba',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 36.9000,
@@ -431,6 +483,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'باتنة',
       nameEn: 'Batna',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 35.5550,
@@ -439,6 +492,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'سطيف',
       nameEn: 'Setif',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 36.1900,
@@ -447,6 +501,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'بجاية',
       nameEn: 'Bejaia',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 36.7509,
@@ -455,6 +510,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'تيزي وزو',
       nameEn: 'Tizi Ouzou',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 36.7167,
@@ -463,6 +519,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'سكيكدة',
       nameEn: 'Skikda',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 36.8667,
@@ -471,6 +528,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'بسكرة',
       nameEn: 'Biskra',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 34.8500,
@@ -479,6 +537,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'غرداية',
       nameEn: 'Ghardaia',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 32.4900,
@@ -487,6 +546,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'ورقلة',
       nameEn: 'Ouargla',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 31.9500,
@@ -495,6 +555,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'أدرار',
       nameEn: 'Adrar',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 27.8740,
@@ -503,6 +564,7 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'تمنراست',
       nameEn: 'Tamanrasset',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 22.7850,
@@ -511,9 +573,37 @@ const List<CityPreset> kCityPresets = <CityPreset>[
   CityPreset(
       nameAr: 'تلمسان',
       nameEn: 'Tlemcen',
+      timeZoneId: 'Africa/Algiers',
       countryAr: 'الجزائر',
       countryEn: 'Algeria',
       latitude: 34.8828,
       longitude: -1.3167,
       method: 'algerian'),
+  CityPreset(
+      nameAr: 'أوسلو',
+      nameEn: 'Oslo',
+      timeZoneId: 'Europe/Oslo',
+      countryAr: 'النرويج',
+      countryEn: 'Norway',
+      latitude: 59.9139,
+      longitude: 10.7522,
+      method: 'muslimWorldLeague'),
+  CityPreset(
+      nameAr: 'ساو باولو',
+      nameEn: 'Sao Paulo',
+      timeZoneId: 'America/Sao_Paulo',
+      countryAr: 'البرازيل',
+      countryEn: 'Brazil',
+      latitude: -23.5505,
+      longitude: -46.6333,
+      method: 'muslimWorldLeague'),
+  CityPreset(
+      nameAr: 'جوهانسبرغ',
+      nameEn: 'Johannesburg',
+      timeZoneId: 'Africa/Johannesburg',
+      countryAr: 'جنوب أفريقيا',
+      countryEn: 'South Africa',
+      latitude: -26.2041,
+      longitude: 28.0473,
+      method: 'muslimWorldLeague'),
 ];

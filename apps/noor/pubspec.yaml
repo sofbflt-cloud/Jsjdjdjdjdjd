@@ -2,9 +2,9 @@ name: awan
 description: "رفيقك — مواقيت الصلاة والقرآن والأذكار"
 publish_to: 'none'
 
-version: 1.2.2+197
+version: 1.2.3+4200
 environment:
-  sdk: ^3.5.3
+  sdk: ^3.10.0
 
 dependencies:
   flutter:
@@ -13,6 +13,11 @@ dependencies:
     sdk: flutter
 
   cupertino_icons: ^1.0.8
+
+  # Quran audio: background media session and streaming playback.
+  audio_service: ^0.18.19
+  just_audio: ^0.10.6
+  audio_session: ^0.2.4
 
   # state management (Clean Architecture presentation layer)
   flutter_riverpod: ^2.6.1
@@ -28,9 +33,9 @@ dependencies:
   connectivity_plus: 6.0.5
 
   # prayer engine
-  adhan_dart: ^2.0.1
-  timezone: 0.9.4
-  flutter_local_notifications: 17.2.4
+  adhan_dart: ^2.0.2
+  timezone: ^0.11.2
+  flutter_local_notifications: ^22.3.3
   workmanager: ^0.7.0
   permission_handler: 11.3.1
 
@@ -41,7 +46,6 @@ dependencies:
 
   # content / parsing
   archive: ^4.4.0
-  pdfx: ^2.11.1
   xml: ^6.5.0
 
 
@@ -97,6 +101,8 @@ flutter:
     # One recorded ayah, 6 s, 16 kHz mono: the demo button and the on-device
     # verification of the recitation pipeline.
     - assets/recitation/
+    # Build-generated verified Warsh Mushaf JPEG pages (576 pages).
+    - assets/warsh_mushaf/
 
   fonts:
     - family: IBMPlexSansArabic

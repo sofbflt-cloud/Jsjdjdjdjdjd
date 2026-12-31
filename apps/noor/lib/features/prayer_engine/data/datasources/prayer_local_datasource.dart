@@ -1,6 +1,7 @@
 import 'package:isar/isar.dart';
 
 import 'package:awan/core/services/isar_service.dart';
+import 'package:awan/core/utils/prayer_time_zone.dart';
 import 'package:awan/features/prayer_engine/data/models/cached_prayer_day.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 import 'package:awan/features/prayer_engine/domain/usecases/calculate_prayer_times.dart';
@@ -100,10 +101,10 @@ class PrayerLocalDatasource {
   DayPrayerTimes _toEntity(CachedPrayerDay row, PrayerCalcSpec spec) {
     final Map<PrayerName, DateTime> times = <PrayerName, DateTime>{};
     for (int i = 0; i < _order.length && i < row.times.length; i++) {
-      times[_order[i]] = DateTime.fromMillisecondsSinceEpoch(row.times[i]);
+      times[_order[i]] = PrayerTimeZone.fromEpochMilliseconds(row.times[i], spec.timeZoneId);
     }
     return DayPrayerTimes(
-      date: row.date,
+      date: DateTime(row.date.year, row.date.month, row.date.day),
       times: times,
       spec: spec,
       computedAt: row.computedAt,

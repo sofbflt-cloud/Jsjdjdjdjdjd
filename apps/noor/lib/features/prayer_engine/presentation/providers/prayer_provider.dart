@@ -49,6 +49,7 @@ class PrayerController extends _$PrayerController {
         madhab: AsrMadhab.fromKey(settings.madhab),
         highLatitude: HighLatitude.fromKey(settings.highLatitudeRule),
         adjustments: settings.adjustments,
+        timeZoneId: settings.timeZoneId,
       ),
     );
 

@@ -41,6 +41,7 @@ Future<int?> verifyPrayerAnglesNow() async {
       madhab: AsrMadhab.fromKey(settings.madhab),
       highLatitude: HighLatitude.fromKey(settings.highLatitudeRule),
       adjustments: settings.adjustments,
+      timeZoneId: settings.timeZoneId,
     );
 
     final DayPrayerTimes day =

@@ -9,6 +9,7 @@ import 'package:awan/core/error/failures.dart';
 import 'package:awan/core/l10n/l10n.dart';
 import 'package:awan/core/network/network_info.dart';
 import 'package:awan/core/providers/core_providers.dart';
+import 'package:awan/core/utils/prayer_time_zone.dart';
 import 'package:awan/core/settings/app_settings.dart';
 import 'package:awan/features/prayer_engine/domain/entities/scheduled_adhan.dart';
 import 'package:awan/features/prayer_engine/presentation/l10n/reminder_wording.dart';
@@ -156,6 +157,7 @@ final Provider<PrayerCalcSpec> prayerSpecProvider = Provider<PrayerCalcSpec>(
       madhab: AsrMadhab.fromKey(s.madhab),
       highLatitude: HighLatitude.fromKey(s.highLatitudeRule),
       adjustments: s.adjustments,
+      timeZoneId: s.timeZoneId,
     );
   },
 );
@@ -203,8 +205,9 @@ final FutureProvider<int> pendingAdhanCountProvider = FutureProvider<int>(
 /// rebuild, so the provider would be recreated (and stay `loading`) forever —
 /// which is exactly what the one-second countdown ticker would trigger.
 final Provider<DateTime> todayProvider = Provider<DateTime>((Ref ref) {
-  final DateTime now = DateTime.now();
-  return DateTime(now.year, now.month, now.day);
+  final String? zone = ref.watch(settingsProvider).timeZoneId;
+  final DateTime now = PrayerTimeZone.now(zone);
+  return PrayerTimeZone.date(now.year, now.month, now.day, zone);
 });
 
 /// The user's manual summer/winter-time correction, in minutes.

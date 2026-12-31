@@ -18,6 +18,11 @@ import 'package:awan/features/prayer_engine/domain/repositories/prayer_repositor
 import 'package:awan/features/prayer_engine/presentation/providers/prayer_providers.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
+// Taps made while an earlier re-arm is running are coalesced into one final
+// pass. This avoids cancelling and recreating a month of alarms concurrently.
+Future<void>? _adhanRearmInFlight;
+bool _adhanRearmRequested = false;
+
 /// «التنبيهات» — one adhan at a time.
 ///
 /// Five prayers are not one setting: Fajr at 4am and Asr at 4pm are different
@@ -332,13 +337,55 @@ class AdhanAlertsScreen extends ConsumerWidget {
   }
 
   Future<void> _rearm(WidgetRef ref) async {
-    final PrayerRepository repository = ref.read(prayerRepositoryProvider);
-    await repository.scheduleNotifications(
-      days: AppConstants.notificationDaysAhead,
-    );
-    await repository.scheduleSilence(
-      days: AppConstants.notificationDaysAhead,
-    );
+    final Future<void>? current = _adhanRearmInFlight;
+    if (current != null) {
+      _adhanRearmRequested = true;
+      try {
+        await current;
+      } catch (_) {
+        // The active pass logs its own error; this caller only requested that
+        // the newest settings be picked up by the serialized pass.
+      }
+      return;
+    }
+
+    final Future<void> operation = () async {
+      do {
+        _adhanRearmRequested = false;
+        final AppSettings settings = ref.read(settingsProvider);
+        final PrayerRepository repository = ref.read(prayerRepositoryProvider);
+
+        // A per-prayer sound preference only needs a new adhan plan when the
+        // master adhan switch is enabled.
+        if (settings.isAdhanEnabled) {
+          await repository.scheduleNotifications(
+            days: AppConstants.notificationDaysAhead,
+          );
+        }
+
+        // Do not cancel or recreate hundreds of mute/unmute alarms while the
+        // auto-silent feature is disabled.
+        final AppSettings latest = ref.read(settingsProvider);
+        if (latest.isAutoSilentEnabled) {
+          await repository.scheduleSilence(
+            days: AppConstants.notificationDaysAhead,
+          );
+        }
+      } while (_adhanRearmRequested);
+    }();
+
+    _adhanRearmInFlight = operation;
+    try {
+      await operation;
+    } catch (error, stackTrace) {
+      debugPrint('Adhan settings re-arm failed safely: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      if (identical(_adhanRearmInFlight, operation)) {
+        _adhanRearmInFlight = null;
+        _adhanRearmRequested = false;
+      }
+    }
   }
 }
 
@@ -413,6 +460,28 @@ class _PrayerAlertCard extends StatelessWidget {
                 showSelectedIcon: false,
                 onSelectionChanged: (Set<AdhanAlertMode> value) =>
                     onMode(value.first),
+              ),
+            ),
+            SizedBox(height: 6.h),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4.w),
+              child: Text(
+                mode == AdhanAlertMode.tone
+                    ? (Localizations.localeOf(context).languageCode == 'ar'
+                        ? 'سيعمل صوت الأذان الكامل لهذا الوقت. تأكد من رفع مستوى صوت المنبّه.'
+                        : 'The full adhan will play for this prayer. Keep alarm volume above zero.')
+                    : (Localizations.localeOf(context).languageCode == 'ar'
+                        ? (mode == AdhanAlertMode.vibrate
+                            ? 'الوضع الحالي: اهتزاز فقط، بدون تشغيل صوت الأذان.'
+                            : 'الوضع الحالي: تنبيه هادئ بدون صوت الأذان.')
+                        : (mode == AdhanAlertMode.vibrate
+                            ? 'Current mode: vibration only; the adhan audio will not play.'
+                            : 'Current mode: quiet; the adhan audio will not play.')),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: mode == AdhanAlertMode.tone
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline,
+                ),
               ),
             ),
             SizedBox(height: 6.h),

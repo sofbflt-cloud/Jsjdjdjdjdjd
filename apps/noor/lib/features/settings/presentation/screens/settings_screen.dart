@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,12 +10,14 @@ import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/core/services/audio_manager_service.dart';
 import 'package:awan/core/services/location/app_location.dart';
 import 'package:awan/core/services/location/cities.dart';
+import 'package:awan/core/services/location/location_service.dart';
 import 'package:awan/core/settings/app_settings.dart';
 import 'package:awan/core/settings/settings_controller.dart';
 import 'package:awan/core/theme/app_settings_provider.dart';
 import 'package:awan/core/utils/clock_shift.dart';
 import 'package:awan/core/utils/date_x.dart';
 import 'package:awan/features/prayer_engine/domain/repositories/prayer_repository.dart';
+import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/monthly_timetable_screen.dart';
 import 'package:awan/features/mosque_radar/presentation/screens/radar_screen.dart';
 import 'package:awan/features/quran_tafseer/presentation/screens/quran_home_screen.dart';
@@ -227,8 +230,8 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: Text(
                   settings.prayerTimesSource == 'authority'
                       ? (ui.isArabic
-                          ? 'مواقيت حسب موقعك وطريقة البلد، مع حفظ آخر جدول للعمل دون إنترنت'
-                          : 'Country/authority timetable for your location, cached for offline use')
+                          ? 'جدول Iqamah: جدول الجهة الوطنية عند توفره، وإلا طريقة الحساب المعتادة للبلد؛ ويُحفظ للعمل دون إنترنت'
+                          : 'Iqamah data: national timetable when published, otherwise the country\'s usual calculation method; cached for offline use')
                       : (ui.isArabic
                           ? 'حساب محلي يعمل دون إنترنت'
                           : 'On-device calculation, works offline'),
@@ -269,7 +272,7 @@ class SettingsScreen extends ConsumerWidget {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       onPressed: () => launchUrl(
-                        Uri.parse('https://iqamah.org'),
+                        Uri.parse('https://iqamah.org/guide/'),
                         mode: LaunchMode.externalApplication,
                       ),
                       child: Text(
@@ -279,6 +282,30 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.calculate_outlined),
+                title: Text(ui.isArabic ? 'طريقة حساب المواقيت' : 'Prayer calculation method'),
+                subtitle: Text(_prayerMethodLabel(PrayerMethod.fromKey(settings.calcMethod), ui.isArabic)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _pickPrayerMethod(context, ref),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.balance_outlined),
+                title: Text(ui.isArabic ? 'مذهب حساب العصر' : 'Asr juristic school'),
+                subtitle: Text(_asrMadhabLabel(AsrMadhab.fromKey(settings.madhab), ui.isArabic)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _pickAsrMadhab(context, ref),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.public_outlined),
+                title: Text(ui.isArabic ? 'قاعدة العروض العليا' : 'High-latitude rule'),
+                subtitle: Text(_highLatitudeLabel(HighLatitude.fromKey(settings.highLatitudeRule), ui.isArabic)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _pickHighLatitudeRule(context, ref),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.schedule_outlined),
@@ -583,21 +610,49 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _pickCity(BuildContext context, WidgetRef ref) async {
     final AppLocalizations l10n = context.l10n;
-    final CityPreset? preset = await showModalBottomSheet<CityPreset>(
+    final LocationService locationService = ref.read(locationServiceProvider);
+    final Object? selected = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
-      builder: (BuildContext sheetContext) => _CityPicker(l10n: l10n),
+      builder: (BuildContext sheetContext) => _CityPicker(
+        l10n: l10n,
+        locationService: locationService,
+      ),
     );
-    if (preset == null) return;
-    await ref.read(locationActionProvider.notifier).chooseCity(
-          AppLocation(
-            latitude: preset.latitude,
-            longitude: preset.longitude,
-            cityAr: preset.nameAr,
-            cityEn: preset.nameEn,
-          ),
-          method: preset.method,
-        );
+    if (selected == null) return;
+
+    if (selected is CityPreset) {
+      await ref.read(locationActionProvider.notifier).chooseCity(
+            AppLocation(
+              latitude: selected.latitude,
+              longitude: selected.longitude,
+              cityAr: selected.nameAr,
+              cityEn: selected.nameEn,
+              timeZoneId: selected.timeZoneId,
+            ),
+            method: selected.method,
+          );
+    } else if (selected is AppLocation) {
+      // A searched city must carry the timezone of its own coordinates. Never
+      // substitute the phone's timezone for a remote city (it shifts every alarm).
+      final String? zone = selected.timeZoneId ??
+          await locationService.timeZoneForCoordinates(
+            selected.latitude,
+            selected.longitude,
+          );
+      if (zone == null || zone.isEmpty) {
+        if (context.mounted) {
+          _toast(context, l10n.locationUnavailable);
+        }
+        return;
+      }
+      await ref.read(locationActionProvider.notifier).chooseCity(
+            selected.copyWith(timeZoneId: zone),
+          );
+    } else {
+      return;
+    }
+    if (!context.mounted) return;
     await _reschedule(context, ref);
   }
 
@@ -685,6 +740,140 @@ String _dstDeviceLine(AppLocalizations l10n) {
       ' · $offset';
 }
 
+String _prayerMethodLabel(PrayerMethod method, bool arabic) {
+  final String name = switch (method) {
+    PrayerMethod.muslimWorldLeague => 'Muslim World League',
+    PrayerMethod.egyptian => 'Egyptian General Authority of Survey',
+    PrayerMethod.ummAlQura => 'Umm Al-Qura',
+    PrayerMethod.karachi => 'University of Islamic Sciences, Karachi',
+    PrayerMethod.northAmerica => 'ISNA / North America',
+    PrayerMethod.kuwait => 'Kuwait',
+    PrayerMethod.qatar => 'Qatar',
+    PrayerMethod.dubai => 'Dubai',
+    PrayerMethod.turkiye => 'Türkiye Diyanet',
+    PrayerMethod.singapore => 'Singapore',
+    PrayerMethod.tehran => 'Tehran',
+    PrayerMethod.jordan => 'Jordan',
+    PrayerMethod.tunisia => 'Tunisia',
+    PrayerMethod.algerian => 'Algerian method',
+    PrayerMethod.morocco => 'Morocco method',
+    PrayerMethod.france => 'France method',
+    PrayerMethod.indonesian => 'Indonesia Kemenag method',
+    PrayerMethod.moonsightingCommittee => 'Moonsighting Committee',
+    PrayerMethod.gulfRegion => 'Gulf Region',
+    PrayerMethod.other => 'Other',
+  };
+  if (!arabic) return name;
+  return switch (method) {
+    PrayerMethod.muslimWorldLeague => 'رابطة العالم الإسلامي',
+    PrayerMethod.egyptian => 'الهيئة المصرية العامة للمساحة',
+    PrayerMethod.ummAlQura => 'أم القرى',
+    PrayerMethod.karachi => 'جامعة العلوم الإسلامية – كراتشي',
+    PrayerMethod.northAmerica => 'ISNA – أمريكا الشمالية',
+    PrayerMethod.kuwait => 'الكويت',
+    PrayerMethod.qatar => 'قطر',
+    PrayerMethod.dubai => 'دبي',
+    PrayerMethod.turkiye => 'ديانت – تركيا',
+    PrayerMethod.singapore => 'سنغافورة',
+    PrayerMethod.tehran => 'طهران',
+    PrayerMethod.jordan => 'الأردن',
+    PrayerMethod.tunisia => 'تونس',
+    PrayerMethod.algerian => 'الطريقة الجزائرية',
+    PrayerMethod.morocco => 'الطريقة المغربية',
+    PrayerMethod.france => 'طريقة فرنسا',
+    PrayerMethod.indonesian => 'طريقة وزارة الشؤون الدينية – إندونيسيا',
+    PrayerMethod.moonsightingCommittee => 'لجنة تحري الهلال',
+    PrayerMethod.gulfRegion => 'منطقة الخليج',
+    PrayerMethod.other => 'أخرى',
+  };
+}
+
+String _asrMadhabLabel(AsrMadhab madhab, bool arabic) =>
+    madhab == AsrMadhab.hanafi
+        ? (arabic ? 'حنفي' : 'Hanafi')
+        : (arabic ? 'شافعي / مالكي / حنبلي' : 'Shafi‘i / Maliki / Hanbali');
+
+String _highLatitudeLabel(HighLatitude rule, bool arabic) => switch (rule) {
+      HighLatitude.middleOfTheNight => arabic ? 'منتصف الليل' : 'Middle of the night',
+      HighLatitude.seventhOfTheNight => arabic ? 'سبع الليل' : 'Seventh of the night',
+      HighLatitude.twilightAngle => arabic ? 'زاوية الشفق' : 'Twilight angle',
+    };
+
+Future<T?> _choosePrayerSetting<T>({
+  required BuildContext context,
+  required String title,
+  required T current,
+  required List<T> values,
+  required String Function(T value) label,
+}) => showModalBottomSheet<T>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (BuildContext sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+              child: Text(title, style: Theme.of(sheetContext).textTheme.titleLarge),
+            ),
+            for (final T value in values)
+              RadioListTile<T>(
+                value: value,
+                groupValue: current,
+                title: Text(label(value)),
+                onChanged: (T? selected) => Navigator.of(sheetContext).pop(selected),
+              ),
+          ],
+        ),
+      ),
+    );
+
+Future<void> _pickPrayerMethod(BuildContext context, WidgetRef ref) async {
+  final bool arabic = ref.read(settingsProvider).isArabic;
+  final PrayerMethod current = PrayerMethod.fromKey(ref.read(settingsProvider).calcMethod);
+  final PrayerMethod? picked = await _choosePrayerSetting<PrayerMethod>(
+    context: context,
+    title: arabic ? 'طريقة حساب أوقات الصلاة' : 'Prayer calculation method',
+    current: current,
+    values: PrayerMethod.values,
+    label: (PrayerMethod value) => _prayerMethodLabel(value, arabic),
+  );
+  if (picked == null || picked == current) return;
+  await ref.read(settingsControllerProvider.notifier).setCalculationMethod(picked.key);
+  if (context.mounted) await _reschedule(context, ref);
+}
+
+Future<void> _pickAsrMadhab(BuildContext context, WidgetRef ref) async {
+  final bool arabic = ref.read(settingsProvider).isArabic;
+  final AsrMadhab current = AsrMadhab.fromKey(ref.read(settingsProvider).madhab);
+  final AsrMadhab? picked = await _choosePrayerSetting<AsrMadhab>(
+    context: context,
+    title: arabic ? 'مذهب حساب العصر' : 'Asr juristic school',
+    current: current,
+    values: AsrMadhab.values,
+    label: (AsrMadhab value) => _asrMadhabLabel(value, arabic),
+  );
+  if (picked == null || picked == current) return;
+  await ref.read(settingsControllerProvider.notifier).setMadhab(picked.key);
+  if (context.mounted) await _reschedule(context, ref);
+}
+
+Future<void> _pickHighLatitudeRule(BuildContext context, WidgetRef ref) async {
+  final bool arabic = ref.read(settingsProvider).isArabic;
+  final HighLatitude current = HighLatitude.fromKey(ref.read(settingsProvider).highLatitudeRule);
+  final HighLatitude? picked = await _choosePrayerSetting<HighLatitude>(
+    context: context,
+    title: arabic ? 'قاعدة العروض العليا' : 'High-latitude rule',
+    current: current,
+    values: HighLatitude.values,
+    label: (HighLatitude value) => _highLatitudeLabel(value, arabic),
+  );
+  if (picked == null || picked == current) return;
+  await ref.read(settingsControllerProvider.notifier).setHighLatitudeRule(picked.key);
+  if (context.mounted) await _reschedule(context, ref);
+}
 class _Section extends StatelessWidget {
   const _Section({required this.title, required this.children});
 
@@ -832,9 +1021,13 @@ void _toast(BuildContext context, String message) {
 }
 
 class _CityPicker extends StatefulWidget {
-  const _CityPicker({required this.l10n});
+  const _CityPicker({
+    required this.l10n,
+    required this.locationService,
+  });
 
   final AppLocalizations l10n;
+  final LocationService locationService;
 
   @override
   State<_CityPicker> createState() => _CityPickerState();
@@ -842,6 +1035,64 @@ class _CityPicker extends StatefulWidget {
 
 class _CityPickerState extends State<_CityPicker> {
   String _query = '';
+  Timer? _debounce;
+  bool _searching = false;
+  int _searchSerial = 0;
+  String? _searchError;
+  List<AppLocation> _worldResults = const <AppLocation>[];
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    _searchSerial++;
+    setState(() {
+      _query = value;
+      _searchError = null;
+    });
+    final String query = value.trim();
+    if (query.length < 3) {
+      setState(() {
+        _worldResults = const <AppLocation>[];
+        _searching = false;
+      });
+      return;
+    }
+
+    // Nominatim's public service is rate-limited. Debounce to at most one
+    // request per pause in typing; local presets remain available offline.
+    final int serial = _searchSerial;
+    _debounce = Timer(const Duration(milliseconds: 1100), () async {
+      if (!mounted || serial != _searchSerial) return;
+      setState(() => _searching = true);
+      try {
+        final List<AppLocation> results =
+            await widget.locationService.searchCities(
+          query,
+          languageCode: Localizations.localeOf(context).languageCode,
+        );
+        if (!mounted || serial != _searchSerial) return;
+        setState(() {
+          _worldResults = results;
+          _searchError = results.isEmpty ? widget.l10n.noResults : null;
+        });
+      } catch (_) {
+        if (!mounted || serial != _searchSerial) return;
+        setState(() {
+          _worldResults = const <AppLocation>[];
+          _searchError = widget.l10n.locationUnavailable;
+        });
+      } finally {
+        if (mounted && serial == _searchSerial) {
+          setState(() => _searching = false);
+        }
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -864,29 +1115,70 @@ class _CityPickerState extends State<_CityPicker> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: TextField(
               autofocus: true,
-              onChanged: (String value) => setState(() => _query = value),
+              onChanged: _onQueryChanged,
               decoration: InputDecoration(
                 hintText: widget.l10n.searchHint,
                 prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searching
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 6),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                '© OpenStreetMap contributors',
+                style: TextStyle(fontSize: 11),
               ),
             ),
           ),
           const Divider(height: 1),
           Expanded(
-            child: matches.isEmpty
-                ? Center(child: Text(widget.l10n.noResults))
-                : ListView.builder(
-                    itemCount: matches.length,
-                    itemBuilder: (BuildContext context, int index) {
-                      final CityPreset city = matches[index];
-                      return ListTile(
-                        leading: const Icon(Icons.location_city_outlined),
-                        title: Text(city.nameAr),
-                        subtitle: Text('${city.nameEn} · ${city.countryAr}'),
-                        onTap: () => Navigator.of(context).pop(city),
-                      );
-                    },
+            child: ListView(
+              children: <Widget>[
+                for (final CityPreset city in matches)
+                  ListTile(
+                    leading: const Icon(Icons.location_city_outlined),
+                    title: Text(city.nameAr),
+                    subtitle: Text('${city.nameEn} · ${city.countryAr}'),
+                    onTap: () => Navigator.of(context).pop(city),
                   ),
+                if (_worldResults.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(16, 12, 16, 4),
+                    child: Text('Other cities and places'),
+                  ),
+                for (final AppLocation location in _worldResults)
+                  ListTile(
+                    leading: const Icon(Icons.public_outlined),
+                    title: Text(location.cityAr ?? location.cityEn ?? ''),
+                    subtitle: Text(
+                      '${location.countryCode?.toUpperCase() ?? ''} · '
+                      '${location.latitude.toStringAsFixed(4)}, '
+                      '${location.longitude.toStringAsFixed(4)}',
+                    ),
+                    onTap: () => Navigator.of(context).pop(location),
+                  ),
+                if (_searchError != null && matches.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      _searchError!,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),

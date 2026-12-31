@@ -1,0 +1,1 @@
+This folder is populated during the verified Android build by tools/prepare_warsh_mushaf_images.py. The build script validates the supplied Warsh Mushaf PDF size, SHA-256, 576-page count, original JPEG scan dimensions, page order and all 576 output files. It does not OCR, extract Quran text or re-typeset any ayah.

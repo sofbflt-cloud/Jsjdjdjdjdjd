@@ -65,6 +65,39 @@ class LocationService {
   Future<bool> isServiceEnabled() async =>
       await _channel.invokeMethod<bool>('isServiceEnabled') ?? false;
 
+  /// Resolve the civil IANA timezone at a coordinate. The result is saved
+  /// with the selected location, so subsequent calculations work offline.
+  Future<String?> timeZoneForCoordinates(double latitude, double longitude) async {
+    try {
+      final Response<dynamic> response = await _dio.get<dynamic>(
+        'https://www.timeapi.io/api/Time/current/coordinate',
+        queryParameters: <String, dynamic>{
+          'latitude': latitude,
+          'longitude': longitude,
+        },
+      ).timeout(const Duration(seconds: 8));
+      final Object? data = response.data;
+      if (data is Map && data['timeZone'] is String) {
+        final String zone = (data['timeZone'] as String).trim();
+        if (zone.isNotEmpty && (zone == 'UTC' || zone.contains('/'))) {
+          return zone;
+        }
+      }
+    } catch (_) {
+      // Offline or timezone provider unavailable; caller may use device zone.
+    }
+    return null;
+  }
+  Future<String?> currentTimeZoneId() async {
+    try {
+      return await _channel.invokeMethod<String>('timeZoneId');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   Future<void> openLocationSettings() async {
     try {
       await _channel.invokeMethod<void>('openLocationSettings');
@@ -160,6 +193,111 @@ class LocationService {
     return location;
   }
 
+  /// Search any city or place name globally through OpenStreetMap Nominatim.
+  ///
+  /// The UI debounces user input and the app identifies itself with a User-Agent.
+  /// The returned coordinates are verified and bounded before they can be saved.
+  Future<List<AppLocation>> searchCities(
+    String query, {
+    String languageCode = 'ar',
+  }) async {
+    final String value = query.trim();
+    if (value.length < 2) return const <AppLocation>[];
+    final String language = languageCode.toLowerCase() == 'ar' ? 'ar,en' : 'en';
+    try {
+      final Response<dynamic> response = await _dio.get<dynamic>(
+        'https://nominatim.openstreetmap.org/search',
+        queryParameters: <String, dynamic>{
+          'format': 'jsonv2',
+          'q': value,
+          'addressdetails': 1,
+          'limit': 8,
+          'accept-language': language,
+        },
+      ).timeout(const Duration(seconds: 15));
+      return parseCitySearchResults(response.data);
+    } catch (_) {
+      // Searching is optional. The offline city preset list remains usable.
+      return const <AppLocation>[];
+    }
+  }
+
+  /// Parse Nominatim's search payload without assuming any particular country.
+  /// Kept pure so malformed/partial geocoder responses are covered by tests.
+  static List<AppLocation> parseCitySearchResults(Object? payload) {
+    if (payload is! List) return const <AppLocation>[];
+    final List<AppLocation> results = <AppLocation>[];
+    for (final Object? item in payload) {
+      if (item is! Map) continue;
+      final Object? rawLat = item['lat'];
+      final Object? rawLon = item['lon'];
+      final double? latitude = rawLat is num
+          ? rawLat.toDouble()
+          : double.tryParse(rawLat?.toString() ?? '');
+      final double? longitude = rawLon is num
+          ? rawLon.toDouble()
+          : double.tryParse(rawLon?.toString() ?? '');
+      if (latitude == null ||
+          longitude == null ||
+          !latitude.isFinite ||
+          !longitude.isFinite ||
+          latitude < -90 ||
+          latitude > 90 ||
+          longitude < -180 ||
+          longitude > 180) {
+        continue;
+      }
+
+      final Object? rawAddress = item['address'];
+      final Map? address = rawAddress is Map ? rawAddress : null;
+      String? firstAddressValue(List<String> keys) {
+        for (final String key in keys) {
+          final Object? value = address?[key];
+          if (value is String && value.trim().isNotEmpty) {
+            return value.trim();
+          }
+        }
+        return null;
+      }
+
+      final String? placeName = item['name'] is String
+          ? (item['name'] as String).trim()
+          : null;
+      final String city = firstAddressValue(<String>[
+            'city',
+            'town',
+            'municipality',
+            'village',
+            'hamlet',
+            'suburb',
+            'county',
+            'state',
+          ]) ??
+          placeName ??
+          '';
+      if (city.isEmpty) continue;
+
+      final Object? rawCountryCode = address?['country_code'];
+      final String? countryCode =
+          rawCountryCode is String && rawCountryCode.trim().isNotEmpty
+              ? rawCountryCode.trim().toLowerCase()
+              : null;
+      final String? englishName = placeName == null || placeName.isEmpty
+          ? city
+          : placeName;
+      results.add(
+        AppLocation(
+          latitude: latitude,
+          longitude: longitude,
+          cityAr: city,
+          cityEn: englishName,
+          countryCode: countryCode,
+        ),
+      );
+    }
+    return results;
+  }
+
   /// Request → fix → best-effort city naming. Never throws.
   Future<LocationOutcome> resolve() async {
     if (!await isServiceEnabled()) {
@@ -178,6 +316,8 @@ class LocationService {
       latitude: fix.latitude,
       longitude: fix.longitude,
       accuracyMeters: fix.accuracyMeters,
+      timeZoneId: await timeZoneForCoordinates(fix.latitude, fix.longitude) ??
+          await currentTimeZoneId(),
       fromDevice: true,
     );
     return LocationOutcome(location: await withCityName(located));

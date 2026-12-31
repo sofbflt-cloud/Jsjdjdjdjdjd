@@ -30,6 +30,9 @@ import 'package:awan/features/prayer_engine/domain/entities/scheduled_adhan.dart
 ///   the *alarm* audio usage, so it sounds like an alarm rather than a message,
 ///   even when the app is closed.
 class NotificationService {
+  static const MethodChannel _prayerFocusChannel =
+      MethodChannel('muslim/prayer_focus');
+
   NotificationService({FlutterLocalNotificationsPlugin? plugin})
       : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
@@ -40,14 +43,28 @@ class NotificationService {
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
+  Future<void>? _initializing;
   String? _lastError;
 
   /// Non-null when the last platform call failed — surfaced in settings so a
   /// silent failure ("no adhan today") can never go unnoticed.
   String? get lastError => _lastError;
 
-  Future<void> init({void Function(String payload)? onTap}) async {
-    if (_initialized) return;
+  Future<void> init({void Function(String payload)? onTap}) {
+    if (_initialized) return Future<void>.value();
+    final Future<void>? current = _initializing;
+    if (current != null) return current;
+
+    final Future<void> initialization = _initialize(onTap: onTap);
+    _initializing = initialization;
+    return initialization.whenComplete(() {
+      if (identical(_initializing, initialization)) {
+        _initializing = null;
+      }
+    });
+  }
+
+  Future<void> _initialize({void Function(String payload)? onTap}) async {
     try {
       await _initTimeZone();
 
@@ -60,16 +77,122 @@ class NotificationService {
       );
 
       await _plugin.initialize(
-        const InitializationSettings(android: android, iOS: darwin),
+        settings: const InitializationSettings(android: android, iOS: darwin),
         onDidReceiveNotificationResponse: (NotificationResponse response) {
           final String? payload = response.payload;
           if (payload != null) onTap?.call(payload);
         },
       );
       _initialized = true;
+      _lastError = null;
+    } catch (error, stackTrace) {
+      _lastError = 'notification_initialization:$error';
+      debugPrint('NotificationService.init failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  /// Reads Android notification and alarm access from the OS itself.
+  Future<Map<String, bool>> readAndroidPermissionStatus() async {
+    if (!Platform.isAndroid) {
+      return const <String, bool>{
+        'notifications': true,
+        'exactAlarm': true,
+        'fullScreen': true,
+        'batteryExempt': true,
+      };
+    }
+    try {
+      final Map<String, bool>? status =
+          await _prayerFocusChannel.invokeMapMethod<String, bool>(
+        'permissionStatus',
+      );
+      return <String, bool>{
+        'notifications': status?['notifications'] ?? false,
+        'exactAlarm': status?['exactAlarm'] ?? false,
+        'fullScreen': status?['fullScreen'] ?? false,
+        'batteryExempt': status?['batteryExempt'] ?? false,
+      };
     } catch (error) {
-      _lastError = '$error';
-      if (kDebugMode) debugPrint('NotificationService.init failed: $error');
+      _lastError = 'permission_status:$error';
+      if (kDebugMode) {
+        debugPrint('Could not read Android permission state: $error');
+      }
+      return const <String, bool>{
+        'notifications': false,
+        'exactAlarm': false,
+        'fullScreen': false,
+        'batteryExempt': false,
+      };
+    }
+  }
+
+  /// Reports the independent alarm-stream volume and the device's current
+  /// Do Not Disturb policy. A silent ringer is not the alarm stream.
+  Future<Map<String, Object?>> readAdhanAudioStatus() async {
+    if (!Platform.isAndroid) {
+      return <String, Object?>{
+        'alarmVolume': 1,
+        'alarmMaxVolume': 1,
+        'ringerMode': 0,
+        'dndActive': false,
+        'dndAllowsAlarms': true,
+      };
+    }
+    try {
+      final Map<String, Object?>? status =
+          await _prayerFocusChannel.invokeMapMethod<String, Object?>(
+        'adhanAudioStatus',
+      );
+      return <String, Object?>{
+        'alarmVolume': (status?['alarmVolume'] as num?)?.toInt() ?? 0,
+        'alarmMaxVolume': (status?['alarmMaxVolume'] as num?)?.toInt() ?? 0,
+        'ringerMode': (status?['ringerMode'] as num?)?.toInt() ?? -1,
+        'dndFilter': (status?['dndFilter'] as num?)?.toInt() ?? -1,
+        'dndActive': status?['dndActive'] == true,
+        'dndAllowsAlarms': status?['dndAllowsAlarms'] == true,
+      };
+    } on PlatformException catch (error) {
+      _lastError = 'adhan_audio_status:${error.code}';
+    } on MissingPluginException {
+      _lastError = 'adhan_audio_status:missing_plugin';
+    } catch (error) {
+      _lastError = 'adhan_audio_status:$error';
+    }
+    return <String, Object?>{
+      'alarmVolume': 0,
+      'alarmMaxVolume': 0,
+      'ringerMode': -1,
+      'dndFilter': -1,
+      'dndActive': true,
+      'dndAllowsAlarms': false,
+    };
+  }
+
+  Future<bool> openAdhanSoundSettings() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _prayerFocusChannel.invokeMethod<bool>(
+            'openAdhanSoundSettings',
+          ) ??
+          false;
+    } catch (error) {
+      _lastError = 'open_adhan_sound_settings:$error';
+      return false;
+    }
+  }
+
+  Future<bool> openAdhanDndSettings() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _prayerFocusChannel.invokeMethod<bool>(
+            'openAdhanDndSettings',
+          ) ??
+          false;
+    } catch (error) {
+      _lastError = 'open_adhan_dnd_settings:$error';
+      return false;
     }
   }
 
@@ -156,11 +279,11 @@ class NotificationService {
       final tz.TZDateTime at = now.add(Duration(hours: 24 * index));
       try {
         await _plugin.zonedSchedule(
-          fatherReminderNotificationId + index - 1,
-          'دعاء لوالد مطوّر رفيقك',
-          'اللهم اغفر لوالد مطوّر رفيقك وارحمه، وعافه واعف عنه، وأكرم نزله ووسّع مدخله.',
-          at,
-          const NotificationDetails(
+id: fatherReminderNotificationId + index - 1,
+title: 'دعاء لوالد مطوّر رفيقك',
+body: 'اللهم اغفر لوالد مطوّر رفيقك وارحمه، وعافه واعف عنه، وأكرم نزله ووسّع مدخله.',
+scheduledDate: at,
+notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(
               fatherReminderChannelId,
               'دعاء لوالد مطوّر رفيقك',
@@ -179,11 +302,9 @@ class NotificationService {
               interruptionLevel: InterruptionLevel.passive,
             ),
           ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          uiLocalNotificationDateInterpretation:
-              UILocalNotificationDateInterpretation.absoluteTime,
-          payload: 'father:mercy',
-        );
+androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+payload: 'father:mercy'
+);
         scheduled++;
       } catch (error) {
         _lastError = '$error';
@@ -195,11 +316,11 @@ class NotificationService {
       final tz.TZDateTime at = now.add(Duration(hours: 12 * index));
       try {
         await _plugin.zonedSchedule(
-          _salawatReminderBaseId + index,
-          'الصلاة على النبي ﷺ',
-          'اللهم صلِّ وسلم وبارك على نبينا محمد ﷺ.',
-          at,
-          const NotificationDetails(
+id: _salawatReminderBaseId + index,
+title: 'الصلاة على النبي ﷺ',
+body: 'اللهم صلِّ وسلم وبارك على نبينا محمد ﷺ.',
+scheduledDate: at,
+notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(
               _salawatChannelId,
               'الصلاة على النبي ﷺ',
@@ -217,11 +338,9 @@ class NotificationService {
               interruptionLevel: InterruptionLevel.passive,
             ),
           ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          uiLocalNotificationDateInterpretation:
-              UILocalNotificationDateInterpretation.absoluteTime,
-          payload: 'salawat:12h',
-        );
+androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+payload: 'salawat:12h'
+);
         scheduled++;
       } catch (error) {
         _lastError = '$error';
@@ -239,7 +358,9 @@ class NotificationService {
           request.id < fatherReminderNotificationId + _fatherReminderSlots;
       final bool salawat = request.id > _salawatReminderBaseId &&
           request.id <= _salawatReminderBaseId + _salawatReminderSlots;
-      if (father || salawat) await _plugin.cancel(request.id);
+      if (father || salawat) await _plugin.cancel(
+id: request.id
+);
     }
   }
 
@@ -266,7 +387,9 @@ class NotificationService {
     for (final PendingNotificationRequest request in pending) {
       if (request.id > _salawatReminderBaseId &&
           request.id <= _salawatReminderBaseId + _salawatReminderSlots) {
-        await _plugin.cancel(request.id);
+        await _plugin.cancel(
+id: request.id
+);
       }
     }
   }
@@ -310,8 +433,11 @@ class NotificationService {
         }
         // Older Android releases do not expose the runtime notification
         // permission; a null result there means no prompt is required.
+        final bool? runtimePermission =
+            await android.requestNotificationsPermission();
+        final Map<String, bool> osStatus = await readAndroidPermissionStatus();
         final bool granted =
-            await android.requestNotificationsPermission() ?? true;
+            (runtimePermission ?? true) && (osStatus['notifications'] ?? false);
         if (!granted) {
           _lastError = 'notifications_permission_denied';
           return false;
@@ -508,10 +634,10 @@ class NotificationService {
         kAdhanQuietChannelId,
         adhanName,
         description: adhanDescription,
-        importance: Importance.defaultImportance,
+        importance: Importance.high,
         playSound: false,
         enableVibration: false,
-        audioAttributesUsage: AudioAttributesUsage.notification,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
       ),
     );
     await android.createNotificationChannel(
@@ -596,7 +722,9 @@ class NotificationService {
           request.id >= fatherReminderNotificationId &&
           request.id < fatherReminderNotificationId + _fatherReminderSlots;
       if (!isSalawat && !isFatherReminder) {
-        await _plugin.cancel(request.id);
+        await _plugin.cancel(
+id: request.id
+);
       }
     }
     int armed = 0;
@@ -648,6 +776,7 @@ class NotificationService {
           'body': item.body,
           'channel': channel,
           'countdown': item.countdownTo?.millisecondsSinceEpoch ?? 0,
+          'timeZoneId': item.timeZoneId ?? '',
           'payload': item.payload ?? '',
         });
         armed++;
@@ -656,11 +785,11 @@ class NotificationService {
 
       try {
         await _plugin.zonedSchedule(
-          item.id,
-          item.title,
-          item.body,
-          tz.TZDateTime.from(item.at, tz.local),
-          NotificationDetails(
+id: item.id,
+title: item.title,
+body: item.body,
+scheduledDate: tz.TZDateTime.from(item.at, tz.local),
+notificationDetails: NotificationDetails(
             android: AndroidNotificationDetails(
               channel,
               channelName ?? 'Adhan',
@@ -720,16 +849,14 @@ class NotificationService {
                   : InterruptionLevel.timeSensitive,
             ),
           ),
-          // Reminders must remain deliverable when Android exact-alarm
+// Reminders must remain deliverable when Android exact-alarm
           // access is denied. Native prayer alarms keep their own fallback.
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          // Required on 17.x (iOS < 15 wall-clock semantics); harmless on newer
+// Required on 17.x (iOS < 15 wall-clock semantics); harmless on newer
           // releases because it is interpreted as the absolute instant, which is
           // exactly what a prayer time is.
-          uiLocalNotificationDateInterpretation:
-              UILocalNotificationDateInterpretation.absoluteTime,
-          payload: item.payload,
-        );
+          payload: item.payload
+);
         armed++;
       } catch (error) {
         _lastError = '$error';
@@ -795,7 +922,9 @@ class NotificationService {
     for (final PendingNotificationRequest request in pending) {
       // Silence windows belong to the audio manager, not to the adhan set.
       if (NotificationIds.isAdhanId(request.id)) {
-        await _plugin.cancel(request.id);
+        await _plugin.cancel(
+id: request.id
+);
       }
     }
     if (Platform.isAndroid) {
@@ -861,17 +990,17 @@ class NotificationService {
     }
     try {
       await _plugin.show(
-        NotificationIds.lockScreenCard,
-        title,
-        body,
-        const NotificationDetails(
+id: NotificationIds.lockScreenCard,
+title: title,
+body: body,
+notificationDetails: const NotificationDetails(
           iOS: DarwinNotificationDetails(
             presentAlert: false,
             presentSound: false,
           ),
         ),
-        payload: 'lockscreen:next',
-      );
+payload: 'lockscreen:next'
+);
       return true;
     } catch (error) {
       _lastError = '$error';
@@ -886,7 +1015,9 @@ class NotificationService {
       if (Platform.isAndroid) {
         await _cardChannel.invokeMethod<void>('cancelCard');
       } else {
-        await _plugin.cancel(NotificationIds.lockScreenCard);
+        await _plugin.cancel(
+id: NotificationIds.lockScreenCard
+);
       }
     } catch (error) {
       _lastError = '$error';

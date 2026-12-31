@@ -7,6 +7,7 @@ class AppLocation {
     this.cityAr,
     this.cityEn,
     this.countryCode,
+    this.timeZoneId,
     this.fromDevice = false,
   });
 
@@ -18,6 +19,9 @@ class AppLocation {
 
   /// ISO 3166-1 alpha-2 code returned by reverse geocoding, when available.
   final String? countryCode;
+
+  /// IANA timezone selected for the coordinates, when known.
+  final String? timeZoneId;
 
   /// True when it came from the device sensor rather than manual selection.
   final bool fromDevice;
@@ -35,6 +39,7 @@ class AppLocation {
     String? cityAr,
     String? cityEn,
     String? countryCode,
+    String? timeZoneId,
     double? accuracyMeters,
     bool? fromDevice,
   }) =>
@@ -45,6 +50,7 @@ class AppLocation {
         cityAr: cityAr ?? this.cityAr,
         cityEn: cityEn ?? this.cityEn,
         countryCode: countryCode ?? this.countryCode,
+        timeZoneId: timeZoneId ?? this.timeZoneId,
         fromDevice: fromDevice ?? this.fromDevice,
       );
 }

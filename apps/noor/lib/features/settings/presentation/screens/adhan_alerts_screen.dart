@@ -18,6 +18,11 @@ import 'package:awan/features/prayer_engine/domain/repositories/prayer_repositor
 import 'package:awan/features/prayer_engine/presentation/providers/prayer_providers.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
+// Taps made while an earlier re-arm is running are coalesced into one final
+// pass. This avoids cancelling and recreating a month of alarms concurrently.
+Future<void>? _adhanRearmInFlight;
+bool _adhanRearmRequested = false;
+
 /// «التنبيهات» — one adhan at a time.
 ///
 /// Five prayers are not one setting: Fajr at 4am and Asr at 4pm are different
@@ -84,11 +89,309 @@ class AdhanAlertsScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    SizedBox(height: 8.h),
+                    Text(
+                      settings.isArabic
+                          ? 'بعض الهواتف تقيّد التنبيهات في الخلفية. يمكنك مراجعة قائمة استثناءات توفير البطارية يدوياً.'
+                          : 'Some phones restrict background alerts. You can review the battery-optimization allow-list manually.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    SizedBox(height: 6.h),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final NotificationService service =
+                              ref.read(notificationServiceProvider);
+                          final bool exempt =
+                              await service.batteryOptimizationExempt();
+                          if (!context.mounted) return;
+                          if (exempt) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(settings.isArabic
+                                    ? 'التطبيق مستثنى بالفعل من تحسين البطارية.'
+                                    : 'The app is already exempt from battery optimization.'),
+                              ),
+                            );
+                            return;
+                          }
+                          final bool opened =
+                              await service.openBatteryOptimizationSettings();
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(opened
+                                  ? (settings.isArabic
+                                      ? 'اختر رفيقك من قائمة التطبيقات واسمح بالتشغيل دون قيود.'
+                                      : 'Select Rafeeqak in the list and allow unrestricted background activity.')
+                                  : (settings.isArabic
+                                      ? 'تعذر فتح إعدادات توفير البطارية على هذا الجهاز.'
+                                      : 'Could not open battery optimization settings on this device.')),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.battery_saver_outlined),
+                        label: Text(settings.isArabic
+                            ? 'إعدادات توفير البطارية'
+                            : 'Battery optimization settings'),
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
           ],
+          FutureBuilder<Map<String, Object?>>(
+            future: ref
+                .read(notificationServiceProvider)
+                .readAdhanAudioStatus(),
+            builder: (BuildContext context,
+                AsyncSnapshot<Map<String, Object?>> snapshot) {
+              final Map<String, Object?>? status = snapshot.data;
+              final int volume =
+                  (status?['alarmVolume'] as num?)?.toInt() ?? 0;
+              final int maxVolume =
+                  (status?['alarmMaxVolume'] as num?)?.toInt() ?? 0;
+              final int ringerMode =
+                  (status?['ringerMode'] as num?)?.toInt() ?? -1;
+              final bool dndActive = status?['dndActive'] == true;
+              final bool dndAllowsAlarms =
+                  status?['dndAllowsAlarms'] == true;
+              final bool volumeReady = maxVolume > 0 && volume > 0;
+              final bool dndReady = !dndActive || dndAllowsAlarms;
+
+              return Card(
+                child: Padding(
+                  padding: EdgeInsets.all(14.w),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Icon(
+                            volumeReady
+                                ? Icons.volume_up_rounded
+                                : Icons.volume_off_rounded,
+                            color: volumeReady
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).colorScheme.error,
+                          ),
+                          SizedBox(width: 8.w),
+                          Expanded(
+                            child: Text(
+                              settings.isArabic
+                                  ? 'فحص صوت الأذان'
+                                  : 'Adhan audio check',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                        ],
+                      ),
+                      SizedBox(height: 8.h),
+                      Text(
+                        snapshot.hasError || status == null
+                            ? (settings.isArabic
+                                ? 'تعذّر قراءة إعدادات صوت الجهاز.'
+                                : 'Could not read device audio settings.')
+                            : (settings.isArabic
+                                ? 'مستوى صوت المنبّه: $volume من $maxVolume'
+                                : 'Alarm volume: $volume of $maxVolume'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: volumeReady
+                                  ? null
+                                  : Theme.of(context).colorScheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                      if (ringerMode == 0)
+                        Padding(
+                          padding: EdgeInsets.only(top: 5.h),
+                          child: Text(
+                            settings.isArabic
+                                ? 'الهاتف على الصامت. الأذان يستخدم قناة صوت المنبّه المنفصلة، ولا يعتمد على صوت الرنين.'
+                                : 'The ringer is silent. Adhan uses the separate alarm audio stream, not the ringtone stream.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      if (dndActive)
+                        Padding(
+                          padding: EdgeInsets.only(top: 6.h),
+                          child: Text(
+                            dndAllowsAlarms
+                                ? (settings.isArabic
+                                    ? 'عدم الإزعاج مفعّل، وإعدادات الجهاز تسمح بصوت المنبّهات.'
+                                    : 'Do Not Disturb is active and allows alarm sounds.')
+                                : (settings.isArabic
+                                    ? 'تنبيه: عدم الإزعاج يمنع صوت المنبّهات. اسمح بالمنبّهات في إعدادات عدم الإزعاج.'
+                                    : 'Warning: Do Not Disturb blocks alarms. Allow alarms in Do Not Disturb settings.'),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: dndReady
+                                      ? null
+                                      : Theme.of(context).colorScheme.error,
+                                ),
+                          ),
+                        ),
+                      SizedBox(height: 10.h),
+                      Wrap(
+                        spacing: 8.w,
+                        runSpacing: 8.h,
+                        children: <Widget>[
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final bool opened = await ref
+                                  .read(notificationServiceProvider)
+                                  .openAdhanSoundSettings();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(settings.isArabic
+                                      ? (opened
+                                          ? 'ارفع مستوى صوت المنبّه، وليس صوت الرنين فقط.'
+                                          : 'تعذّر فتح إعدادات الصوت.')
+                                      : (opened
+                                          ? 'Raise alarm volume, not only ringtone volume.'
+                                          : 'Could not open sound settings.')),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.tune_rounded),
+                            label: Text(settings.isArabic
+                                ? 'صوت المنبّه'
+                                : 'Alarm volume'),
+                          ),
+                          if (dndActive && !dndAllowsAlarms)
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final bool opened = await ref
+                                    .read(notificationServiceProvider)
+                                    .openAdhanDndSettings();
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(settings.isArabic
+                                        ? (opened
+                                            ? 'فعّل السماح بالمنبّهات داخل وضع عدم الإزعاج.'
+                                            : 'تعذّر فتح إعدادات عدم الإزعاج.')
+                                        : (opened
+                                            ? 'Allow alarms while Do Not Disturb is active.'
+                                            : 'Could not open Do Not Disturb settings.')),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.do_not_disturb_on_outlined),
+                              label: Text(settings.isArabic
+                                  ? 'عدم الإزعاج'
+                                  : 'Do Not Disturb'),
+                            ),
+                        ],
+                      ),
+                      SizedBox(height: 4.h),
+                      Text(
+                        settings.isArabic
+                            ? 'لن يرفع التطبيق مستوى صوت الجهاز دون إذنك؛ يجب أن يكون صوت المنبّه أعلى من الصفر.'
+                            : 'The app will not change your device volume without permission; alarm volume must be above zero.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          FutureBuilder<Map<String, Object?>>(
+            future: ref.watch(adhanScheduleDiagnosticsProvider.future),
+            builder: (BuildContext context,
+                AsyncSnapshot<Map<String, Object?>> snapshot) {
+              final Map<String, Object?>? data = snapshot.data;
+              final bool exactAllowed = data?['exactAllowed'] == true;
+              final int pending = (data?['pending'] as num?)?.toInt() ?? 0;
+              final int exactArmed =
+                  (data?['exactArmed'] as num?)?.toInt() ?? 0;
+              final int fallbackArmed =
+                  (data?['fallbackArmed'] as num?)?.toInt() ?? 0;
+              final Color statusColor = exactAllowed
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.error;
+              return Card(
+                child: Padding(
+                  padding: EdgeInsets.all(14.w),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Icon(Icons.schedule_rounded, color: statusColor),
+                          SizedBox(width: 8.w),
+                          Expanded(
+                            child: Text(
+                              settings.isArabic
+                                  ? 'حالة جدولة الأذان في النظام'
+                                  : 'System adhan schedule status',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                        ],
+                      ),
+                      SizedBox(height: 8.h),
+                      Text(
+                        snapshot.hasError || data == null
+                            ? (settings.isArabic
+                                ? 'تعذّر قراءة حالة المنبّهات من Android.'
+                                : 'Could not read the Android alarm schedule.')
+                            : (settings.isArabic
+                                ? (exactAllowed
+                                    ? 'إذن المنبّهات الدقيقة مفعّل.'
+                                    : 'إذن المنبّهات الدقيقة غير مفعّل؛ قد تتأخر التنبيهات.')
+                                : (exactAllowed
+                                    ? 'Exact-alarm access is enabled.'
+                                    : 'Exact-alarm access is disabled; delivery may be delayed.')),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: statusColor,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      if (data != null) ...<Widget>[
+                        SizedBox(height: 5.h),
+                        Text(
+                          settings.isArabic
+                              ? 'المواعيد المعلّقة: $pending · الدقيقة: $exactArmed · الاحتياطية: $fallbackArmed'
+                              : 'Pending: $pending · Exact: $exactArmed · Fallback: $fallbackArmed',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if (fallbackArmed > 0)
+                          Padding(
+                            padding: EdgeInsets.only(top: 5.h),
+                            child: Text(
+                              settings.isArabic
+                                  ? 'بعض المواعيد تعمل بجدولة احتياطية غير دقيقة. فعّل الإذن ثم أعد الجدولة.'
+                                  : 'Some alarms use an inexact fallback. Grant exact-alarm access and re-arm the schedule.',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
           SizedBox(height: 10.h),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -212,6 +515,7 @@ class AdhanAlertsScreen extends ConsumerWidget {
     // Recreate the OS-owned alarms after the special-access screens return.
     // This upgrades any previous inexact alarms to exact alarms immediately.
     await _rearm(ref);
+    ref.invalidate(adhanScheduleDiagnosticsProvider);
     if (!context.mounted) return;
 
     final bool complete = access.exactAlarm && access.fullScreen;
@@ -332,13 +636,55 @@ class AdhanAlertsScreen extends ConsumerWidget {
   }
 
   Future<void> _rearm(WidgetRef ref) async {
-    final PrayerRepository repository = ref.read(prayerRepositoryProvider);
-    await repository.scheduleNotifications(
-      days: AppConstants.notificationDaysAhead,
-    );
-    await repository.scheduleSilence(
-      days: AppConstants.notificationDaysAhead,
-    );
+    final Future<void>? current = _adhanRearmInFlight;
+    if (current != null) {
+      _adhanRearmRequested = true;
+      try {
+        await current;
+      } catch (_) {
+        // The active pass logs its own error; this caller only requested that
+        // the newest settings be picked up by the serialized pass.
+      }
+      return;
+    }
+
+    final Future<void> operation = () async {
+      do {
+        _adhanRearmRequested = false;
+        final AppSettings settings = ref.read(settingsProvider);
+        final PrayerRepository repository = ref.read(prayerRepositoryProvider);
+
+        // A per-prayer sound preference only needs a new adhan plan when the
+        // master adhan switch is enabled.
+        if (settings.isAdhanEnabled) {
+          await repository.scheduleNotifications(
+            days: AppConstants.notificationDaysAhead,
+          );
+        }
+
+        // Do not cancel or recreate hundreds of mute/unmute alarms while the
+        // auto-silent feature is disabled.
+        final AppSettings latest = ref.read(settingsProvider);
+        if (latest.isAutoSilentEnabled) {
+          await repository.scheduleSilence(
+            days: AppConstants.notificationDaysAhead,
+          );
+        }
+      } while (_adhanRearmRequested);
+    }();
+
+    _adhanRearmInFlight = operation;
+    try {
+      await operation;
+    } catch (error, stackTrace) {
+      debugPrint('Adhan settings re-arm failed safely: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      if (identical(_adhanRearmInFlight, operation)) {
+        _adhanRearmInFlight = null;
+        _adhanRearmRequested = false;
+      }
+    }
   }
 }
 
@@ -413,6 +759,28 @@ class _PrayerAlertCard extends StatelessWidget {
                 showSelectedIcon: false,
                 onSelectionChanged: (Set<AdhanAlertMode> value) =>
                     onMode(value.first),
+              ),
+            ),
+            SizedBox(height: 6.h),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4.w),
+              child: Text(
+                mode == AdhanAlertMode.tone
+                    ? (Localizations.localeOf(context).languageCode == 'ar'
+                        ? 'سيعمل صوت الأذان الكامل لهذا الوقت. تأكد من رفع مستوى صوت المنبّه.'
+                        : 'The full adhan will play for this prayer. Keep alarm volume above zero.')
+                    : (Localizations.localeOf(context).languageCode == 'ar'
+                        ? (mode == AdhanAlertMode.vibrate
+                            ? 'الوضع الحالي: اهتزاز فقط، بدون تشغيل صوت الأذان.'
+                            : 'الوضع الحالي: تنبيه هادئ بدون صوت الأذان.')
+                        : (mode == AdhanAlertMode.vibrate
+                            ? 'Current mode: vibration only; the adhan audio will not play.'
+                            : 'Current mode: quiet; the adhan audio will not play.')),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: mode == AdhanAlertMode.tone
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline,
+                ),
               ),
             ),
             SizedBox(height: 6.h),

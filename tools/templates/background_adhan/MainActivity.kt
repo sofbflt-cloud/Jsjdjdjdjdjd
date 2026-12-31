@@ -1,5 +1,7 @@
 package com.saip.awan
 
+import com.ryanheise.audioservice.AudioServiceActivity
+
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
@@ -29,13 +31,14 @@ import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
 import android.os.Bundle
-import io.flutter.embedding.android.FlutterActivity
+import androidx.core.app.NotificationManagerCompat
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.TimeZone
+import java.util.concurrent.Executors
 
 /**
  * The only native code the app owns.
@@ -50,12 +53,14 @@ import java.util.TimeZone
  *
  * Nothing here runs periodically and nothing holds a wakelock.
  */
-class MainActivity : FlutterActivity() {
+class MainActivity : AudioServiceActivity() {
 
     /** Kept so `cleanUpFlutterEngine` can close the ONNX session with the engine. */
     private var semanticEncoder: SemanticEncoder? = null
     private var prayerFocusChannel: MethodChannel? = null
     private var pendingPrayerPayload: String? = null
+    // All bulk AlarmManager edits are serialized off Android's UI thread.
+    private val alarmExecutor = Executors.newSingleThreadExecutor()
 
     companion object {
         private const val LOCATION_CHANNEL = "awan/location"
@@ -132,20 +137,29 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun applyPrayerAlarmWindowFlags(source: Intent?) {
-        val payload = source?.getStringExtra("prayerPayload") ?: return
-        if (!payload.startsWith("prayer:")) return
-        // Manifest attributes cover API 27+, while these window flags keep
-        // full-screen adhan launches compatible with Android 6 and 7.
-        window.addFlags(
+        val payload = source?.getStringExtra("prayerPayload")
+        if (payload?.startsWith("prayer:") == true || payload?.startsWith("prayer-snooze:") == true) {
+            // Wake the display only for a genuine prayer alarm.
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            )
+        } else {
+            clearPrayerAlarmWindowFlags()
+        }
+    }
+
+    private fun clearPrayerAlarmWindowFlags() {
+        window.clearFlags(
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                 WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
         )
     }
 
     private fun capturePrayerPayload(source: Intent?) {
+        applyPrayerAlarmWindowFlags(source)
         val payload = source?.getStringExtra("prayerPayload") ?: return
         if (payload.isBlank()) return
-        applyPrayerAlarmWindowFlags(source)
         pendingPrayerPayload = payload
         prayerFocusChannel?.invokeMethod("openPrayerFocus", payload)
     }
@@ -176,13 +190,36 @@ class MainActivity : FlutterActivity() {
                     "complete" -> {
                         val prayerPayload = call.argument<String>("payload") ?: ""
                         if (prayerPayload.startsWith("prayer:")) {
-                            AdhanAlarm.cancelFollowUpForPrayer(applicationContext, prayerPayload)
+                            AdhanAlarm.completePrayer(applicationContext, prayerPayload)
                         }
+                        stopService(Intent(applicationContext, AdhanPlaybackService::class.java))
+                        try {
+                            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                                .cancel(AdhanNotification.ID)
+                        } catch (_: Exception) {}
+                        clearPrayerAlarmWindowFlags()
+                        result.success(null)
+                    }
+                    "stopPlayback" -> {
+                        stopService(Intent(applicationContext, AdhanPlaybackService::class.java))
                         try {
                             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                                 .cancel(AdhanNotification.ID)
                         } catch (_: Exception) {}
                         result.success(null)
+                    }
+                    "snooze" -> {
+                        val prayerPayload = call.argument<String>("payload") ?: ""
+                        val scheduled = AdhanAlarm.snooze(applicationContext, prayerPayload)
+                        if (scheduled) {
+                            stopService(Intent(applicationContext, AdhanPlaybackService::class.java))
+                            try {
+                                (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                                    .cancel(AdhanNotification.ID)
+                            } catch (_: Exception) {}
+                            clearPrayerAlarmWindowFlags()
+                        }
+                        result.success(scheduled)
                     }
                     "overlayAllowed" -> {
                         result.success(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity.applicationContext))
@@ -195,6 +232,103 @@ class MainActivity : FlutterActivity() {
                                     android.net.Uri.parse("package:$packageName")
                                 )
                             )
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "permissionStatus" -> {
+                        val notificationsEnabled =
+                            NotificationManagerCompat.from(applicationContext)
+                                .areNotificationsEnabled()
+                        val alarmManager =
+                            getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                        val exactAlarmAllowed =
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                                alarmManager.canScheduleExactAlarms()
+                        val notificationManager =
+                            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        val fullScreenAllowed =
+                            Build.VERSION.SDK_INT < 34 ||
+                                notificationManager.canUseFullScreenIntent()
+                        val powerManager =
+                            getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                        val batteryExempt =
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                                powerManager.isIgnoringBatteryOptimizations(packageName)
+                        result.success(
+                            mapOf(
+                                "notifications" to notificationsEnabled,
+                                "exactAlarm" to exactAlarmAllowed,
+                                "fullScreen" to fullScreenAllowed,
+                                "batteryExempt" to batteryExempt
+                            )
+                        )
+                    }
+                    "adhanAudioStatus" -> {
+                        val audioManager =
+                            getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                        val notificationManager =
+                            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        val filter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            notificationManager.currentInterruptionFilter
+                        } else NotificationManager.INTERRUPTION_FILTER_ALL
+                        val dndAllowsAlarms = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                            true
+                        } else {
+                            when (filter) {
+                                NotificationManager.INTERRUPTION_FILTER_ALL,
+                                NotificationManager.INTERRUPTION_FILTER_ALARMS -> true
+                                NotificationManager.INTERRUPTION_FILTER_PRIORITY -> {
+                                    try {
+                                        val policy = notificationManager.notificationPolicy
+                                        (policy.priorityCategories and
+                                            NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS) != 0
+                                    } catch (_: SecurityException) {
+                                        false
+                                    }
+                                }
+                                NotificationManager.INTERRUPTION_FILTER_NONE -> false
+                                else -> true
+                            }
+                        }
+                        result.success(
+                            mapOf(
+                                "alarmVolume" to audioManager.getStreamVolume(AudioManager.STREAM_ALARM),
+                                "alarmMaxVolume" to audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM),
+                                "ringerMode" to audioManager.ringerMode,
+                                "dndFilter" to filter,
+                                "dndActive" to (filter != NotificationManager.INTERRUPTION_FILTER_ALL),
+                                "dndAllowsAlarms" to dndAllowsAlarms
+                            )
+                        )
+                    }
+                    "openAdhanSoundSettings" -> {
+                        try {
+                            startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "openAdhanDndSettings" -> {
+                        val notificationManager =
+                            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        try {
+                            // Reading the priority-category allow-list requires
+                            // Notification Policy access. Grant that first; on
+                            // the next visit take the user straight to alarm priority.
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                                !notificationManager.isNotificationPolicyAccessGranted
+                            ) {
+                                startActivity(
+                                    Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                                )
+                            } else {
+                                startActivity(
+                                    Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)
+                                )
+                            }
                             result.success(true)
                         } catch (_: Exception) {
                             result.success(false)
@@ -325,10 +459,34 @@ class MainActivity : FlutterActivity() {
                         setRingerMode(call.argument<Boolean>("silent") == true)
                     )
                     "currentMode" -> result.success(currentRingerMode())
-                    "scheduleWindows" -> result.success(scheduleWindows(call.arguments))
+                    "scheduleWindows" -> {
+                        val arguments = call.arguments
+                        val appContext = applicationContext
+                        alarmExecutor.execute {
+                            try {
+                                val scheduled = scheduleWindows(appContext, arguments)
+                                runOnUiThread { result.success(scheduled) }
+                            } catch (error: Exception) {
+                                Log.e("AwanRinger", "background silence scheduling failed", error)
+                                runOnUiThread {
+                                    result.error("silence_schedule_failed", error.message, null)
+                                }
+                            }
+                        }
+                    }
                     "cancelWindows" -> {
-                        cancelWindows()
-                        result.success(null)
+                        val appContext = applicationContext
+                        alarmExecutor.execute {
+                            try {
+                                cancelWindows(appContext)
+                                runOnUiThread { result.success(null) }
+                            } catch (error: Exception) {
+                                Log.e("AwanRinger", "background silence cancellation failed", error)
+                                runOnUiThread {
+                                    result.error("silence_cancel_failed", error.message, null)
+                                }
+                            }
+                        }
                     }
                     // Called when auto-silent is switched off: the phone must not
                     // be left silent by an alarm that no longer exists.
@@ -348,11 +506,32 @@ class MainActivity : FlutterActivity() {
                     "schedule" -> {
                         val items = call.argument<List<Map<String, Any?>>>("items")
                             ?: emptyList()
-                        result.success(AdhanAlarm.schedule(this, items))
+                        val appContext = applicationContext
+                        alarmExecutor.execute {
+                            try {
+                                val scheduled = AdhanAlarm.schedule(appContext, items)
+                                runOnUiThread { result.success(scheduled) }
+                            } catch (error: Exception) {
+                                Log.e("AwanAdhanAlarm", "background adhan scheduling failed", error)
+                                runOnUiThread {
+                                    result.error("adhan_schedule_failed", error.message, null)
+                                }
+                            }
+                        }
                     }
                     "cancelAll" -> {
-                        AdhanAlarm.cancelAll(this)
-                        result.success(null)
+                        val appContext = applicationContext
+                        alarmExecutor.execute {
+                            try {
+                                AdhanAlarm.cancelAll(appContext)
+                                runOnUiThread { result.success(null) }
+                            } catch (error: Exception) {
+                                Log.e("AwanAdhanAlarm", "background adhan cancellation failed", error)
+                                runOnUiThread {
+                                    result.error("adhan_cancel_failed", error.message, null)
+                                }
+                            }
+                        }
                     }
                     "count" -> result.success(AdhanAlarm.pending(this))
                     else -> result.notImplemented()
@@ -811,6 +990,7 @@ class MainActivity : FlutterActivity() {
         // activity must not leave a voice playing in an empty room.
         adhkarAudio?.stop()
         adhkarAudio = null
+        alarmExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -826,10 +1006,10 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun scheduleWindows(arguments: Any?): Int {
+    private fun scheduleWindows(context: Context, arguments: Any?): Int {
         val windows = (arguments as? Map<*, *>)?.get("windows") as? List<*> ?: return 0
-        cancelWindows()
-        val manager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        cancelWindows(context)
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val now = System.currentTimeMillis()
         var armed = 0
         windows.forEachIndexed { index, raw ->
@@ -838,8 +1018,8 @@ class MainActivity : FlutterActivity() {
                 val start = (entry["start"] as? Number)?.toLong()
                 val end = (entry["end"] as? Number)?.toLong()
                 if (start != null && end != null) {
-                    armed += armMoment(manager, index * 2, start, MODE_SILENT, now)
-                    armed += armMoment(manager, index * 2 + 1, end, MODE_NORMAL, now)
+                    armed += armMoment(context, manager, index * 2, start, MODE_SILENT, now)
+                    armed += armMoment(context, manager, index * 2 + 1, end, MODE_NORMAL, now)
                 }
             }
         }
@@ -851,12 +1031,13 @@ class MainActivity : FlutterActivity() {
             val end = (entry?.get("end") as? Number)?.toLong()
             if (start != null && end != null) "$start,$end" else null
         }.joinToString(";")
-        getSharedPreferences(PREFS_WINDOWS, Context.MODE_PRIVATE)
+        context.getSharedPreferences(PREFS_WINDOWS, Context.MODE_PRIVATE)
             .edit().putString(RingerBootReceiver.KEY_WINDOWS, flat).apply()
         return armed
     }
 
     private fun armMoment(
+        context: Context,
         manager: AlarmManager,
         slot: Int,
         at: Long,
@@ -865,12 +1046,12 @@ class MainActivity : FlutterActivity() {
     ): Int {
         if (at <= now || slot >= (SILENCE_ID_MAX - SILENCE_ID_BASE)) return 0
         val id = SILENCE_ID_BASE + slot
-        val intent = Intent(this, RingerAlarmReceiver::class.java).apply {
+        val intent = Intent(context, RingerAlarmReceiver::class.java).apply {
             putExtra(EXTRA_MODE, mode)
             putExtra("awan.ringer.id", id)
         }
         val pending = PendingIntent.getBroadcast(
-            this,
+            context,
             id,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -923,12 +1104,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun cancelWindows() {
-        val manager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(this, RingerAlarmReceiver::class.java)
+    private fun cancelWindows(context: Context) {
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, RingerAlarmReceiver::class.java)
         for (id in SILENCE_ID_BASE until SILENCE_ID_MAX) {
             val pending = PendingIntent.getBroadcast(
-                this,
+                context,
                 id,
                 intent,
                 PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE

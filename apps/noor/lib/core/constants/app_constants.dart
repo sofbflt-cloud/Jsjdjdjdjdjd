@@ -11,7 +11,7 @@ class AppConstants {
 
   /// The version the app reports, in one place: `pubspec.yaml`'s version line.
   /// `test/about_version_test.dart` keeps the two from drifting apart.
-  static const String appVersion = '1.2.2';
+  static const String appVersion = '1.2.3';
 
   /// `owner/repo` of the project the manual update button asks for a release.
   ///

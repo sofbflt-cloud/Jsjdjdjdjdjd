@@ -82,7 +82,7 @@ enum PrayerMethod {
 
   static PrayerMethod fromKey(String key) => PrayerMethod.values.firstWhere(
         (PrayerMethod m) => m.key == key,
-        orElse: () => PrayerMethod.egyptian,
+        orElse: () => PrayerMethod.muslimWorldLeague,
       );
 
   CalculationParameters toParameters() => switch (this) {
@@ -150,6 +150,7 @@ class PrayerCalcSpec extends Equatable {
     required this.highLatitude,
     this.adjustments = const <String, int>{},
     this.sourceKey = 'calculated',
+    this.timeZoneId,
   });
 
   final double latitude;
@@ -162,6 +163,9 @@ class PrayerCalcSpec extends Equatable {
   /// Distinguishes an official timetable from the local calculation cache.
   final String sourceKey;
 
+  /// IANA timezone for the selected coordinates; null preserves device-local behaviour.
+  final String? timeZoneId;
+
   static PrayerCalcSpec fallback({
     required double latitude,
     required double longitude,
@@ -169,7 +173,7 @@ class PrayerCalcSpec extends Equatable {
       PrayerCalcSpec(
         latitude: latitude,
         longitude: longitude,
-        method: PrayerMethod.egyptian,
+        method: PrayerMethod.muslimWorldLeague,
         madhab: AsrMadhab.shafi,
         highLatitude: HighLatitude.middleOfTheNight,
       );
@@ -177,7 +181,7 @@ class PrayerCalcSpec extends Equatable {
   String get cacheKeyPart =>
       '${latitude.toStringAsFixed(4)}|${longitude.toStringAsFixed(4)}'
       '|${method.key}|${madhab.key}|${highLatitude.key}'
-      '|$sourceKey'
+      '|$sourceKey|${timeZoneId ?? 'device'}'
       '|${adjustments.entries.map((MapEntry<String, int> e) => '${e.key}:${e.value}').join(',')}';
 
   @override
@@ -188,6 +192,7 @@ class PrayerCalcSpec extends Equatable {
         madhab,
         highLatitude,
         sourceKey,
+        timeZoneId,
         adjustments.entries.map((MapEntry<String, int> e) => '${e.key}=${e.value}').join(','),
       ];
 }
