@@ -46,6 +46,7 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
       }
     });
     unawaited(_configureAudioSession());
+    unawaited(_restoreSleepTimer());
   }
 
   final AudioPlayer _player = AudioPlayer();
@@ -64,6 +65,9 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
   List<ReligiousAudioTrack> _religiousQueue = const <ReligiousAudioTrack>[];
   int _religiousIndex = -1;
   int _lastResumeBucket = -1;
+  Timer? _sleepTimer;
+  final ValueNotifier<DateTime?> _sleepTimerEnd = ValueNotifier<DateTime?>(null);
+  static const String _sleepTimerPrefsKey = 'quran_audio_sleep_timer_end_ms_v1';
   static const String _resumePrefix = 'religious_audio_resume_v1_';
   static const String _listenedPrefix = 'religious_audio_listened_v1_';
 
@@ -77,6 +81,69 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
   ValueListenable<String?> get errorListenable => _lastError;
   MediaItem? get latestMediaItem => _latestMediaItem;
   PlaybackState get latestPlaybackState => _latestPlaybackState;
+  DateTime? get sleepTimerEnd => _sleepTimerEnd.value;
+  ValueListenable<DateTime?> get sleepTimerEndListenable => _sleepTimerEnd;
+
+  Future<void> _restoreSleepTimer() async {
+    try {
+      final SharedPreferences preferences = await SharedPreferences.getInstance();
+      final int? storedEnd = preferences.getInt(_sleepTimerPrefsKey);
+      if (storedEnd == null || _sleepTimerEnd.value != null) return;
+      final DateTime end = DateTime.fromMillisecondsSinceEpoch(storedEnd);
+      final Duration remaining = end.difference(DateTime.now());
+      if (remaining <= Duration.zero) {
+        await preferences.remove(_sleepTimerPrefsKey);
+        return;
+      }
+      _sleepTimerEnd.value = end;
+      _armSleepTimer(remaining);
+    } catch (error) {
+      debugPrint('Could not restore audio sleep timer: ' + error.toString());
+    }
+  }
+
+  void _armSleepTimer(Duration remaining) {
+    _sleepTimer?.cancel();
+    if (remaining <= Duration.zero) {
+      unawaited(_finishSleepTimer());
+      return;
+    }
+    _sleepTimer = Timer(remaining, () => unawaited(_finishSleepTimer()));
+  }
+
+  Future<void> _finishSleepTimer() async {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    try {
+      await pause();
+    } catch (error) {
+      debugPrint('Sleep timer pause failed: ' + error.toString());
+    }
+    _sleepTimerEnd.value = null;
+    try {
+      final SharedPreferences preferences = await SharedPreferences.getInstance();
+      await preferences.remove(_sleepTimerPrefsKey);
+    } catch (_) {
+      // The timer has already stopped playback; persisting its removal is best effort.
+    }
+  }
+
+  /// Schedules the sleep timer inside the shared audio handler, not the UI
+  /// route, so it continues running after the listener leaves the player page.
+  Future<void> setSleepTimer(Duration? duration) async {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    if (duration == null || duration <= Duration.zero) {
+      _sleepTimerEnd.value = null;
+      await preferences.remove(_sleepTimerPrefsKey);
+      return;
+    }
+    final DateTime end = DateTime.now().add(duration);
+    _sleepTimerEnd.value = end;
+    await preferences.setInt(_sleepTimerPrefsKey, end.millisecondsSinceEpoch);
+    _armSleepTimer(duration);
+  }
 
   Future<void> _configureAudioSession() async {
     try {
@@ -607,7 +674,10 @@ class QuranAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
     await _saveReligiousResume();
     await _interruptionSubscription?.cancel();
     await _noisySubscription?.cancel();
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
     await _player.dispose();
     _lastError.dispose();
+    _sleepTimerEnd.dispose();
   }
 }
