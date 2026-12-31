@@ -520,6 +520,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
             apps/noor/pubspec.yaml
             apps/noor/update_policy.json
