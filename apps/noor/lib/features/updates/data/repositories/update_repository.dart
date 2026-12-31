@@ -55,7 +55,7 @@ class UpdateRepository {
         );
       }
 
-      if (manifest.versionCode <= installed.versionCode) {
+      if (!manifest.isNewerThan(installed.versionCode)) {
         return UpdateCheck(
           status: UpdateStatus.upToDate,
           currentVersion: installed.versionName,
@@ -63,8 +63,7 @@ class UpdateRepository {
         );
       }
 
-      final bool forced = manifest.forceUpdate ||
-          installed.versionCode < manifest.minSupportedVersionCode;
+      final bool forced = manifest.requiresForcedUpdate(installed.versionCode);
       final AppRelease release = AppRelease(
         version: manifest.versionName,
         tag: 'v${manifest.versionName}',
