@@ -48,6 +48,7 @@ class ApkInstallResultActivity : Activity() {
                         "تعذر فتح تأكيد تثبيت التحديث.",
                         Toast.LENGTH_LONG
                     ).show()
+                    cleanupStagedApk(result)
                     finish()
                     return
                 }
