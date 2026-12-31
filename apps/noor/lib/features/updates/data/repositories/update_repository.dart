@@ -13,18 +13,12 @@ import 'package:awan/features/updates/domain/entities/update_entities.dart';
 import 'package:awan/features/updates/domain/entities/update_manifest.dart';
 import 'package:awan/features/updates/domain/usecases/compare_versions.dart';
 
-/// The whole update story: ask GitHub, decide, download, verify, hand over.
+/// The update pipeline: read a static manifest, decide, download, verify,
+/// validate the package identity/signature, then submit it to Android.
 ///
-/// Three decisions worth stating out loud:
-///
-/// * **Nothing is checked automatically.** No timer, no boot receiver, no
-///   background isolate — the user pressed a button, or nothing happened.
-/// * **A checksum decides trust.** If the release publishes a SHA-256, the
-///   downloaded bytes must match it or the file is deleted and the update is
-///   refused. If no checksum was published, the UI says "not verified" in
-///   plain words instead of showing a green tick it did not earn.
-/// * **The app never installs silently.** It hands the APK to Android's own
-///   installer; the user's confirmation is the last step and cannot be skipped.
+/// Runtime updates require an exact APK byte count and SHA-256. Missing or
+/// mismatched integrity metadata is rejected rather than treated as optional.
+/// The installer is never asked to install a package that failed validation.
 class UpdateRepository {
   UpdateRepository({
     GithubReleases? releases,
@@ -308,12 +302,18 @@ class UpdateRepository {
     throw const ChecksumMismatch();
   }
 
-  Future<void> validateApk(File file, AppRelease release) =>
-      _installer.validateApk(
+  Future<void> validateApk(File file, AppRelease release) async {
+    try {
+      await _installer.validateApk(
         file.path,
         expectedPackageId: release.appId,
         expectedVersionCode: release.versionCode,
       );
+    } catch (_) {
+      if (await file.exists()) await file.delete();
+      throw const DownloadValidationException('apk_validation_failed');
+    }
+  }
 
   /// Path of the APK this process runs from — the input of every delta.
   Future<String?> installedApkPath() => _installer.installedApkPath();
