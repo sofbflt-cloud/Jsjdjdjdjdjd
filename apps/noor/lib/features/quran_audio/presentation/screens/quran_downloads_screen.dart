@@ -77,7 +77,7 @@ class _QuranDownloadsScreenState extends ConsumerState<QuranDownloadsScreen> {
                       style: Theme.of(context).textTheme.bodySmall),
                   const SizedBox(height: 12),
                   FutureBuilder<int>(
-                    future: manager.storageFootprintBytes(),
+                    future: manager.storageFootprintBytes(domain: 'quran'),
                     builder: (BuildContext context, AsyncSnapshot<int> snapshot) {
                       return Text(
                         (arabic ? 'المساحة المستخدمة: ' : 'Storage used: ') +
@@ -170,9 +170,13 @@ class _QuranDownloadsScreenState extends ConsumerState<QuranDownloadsScreen> {
                     LinearProgressIndicator(
                       value: task.status == QuranDownloadStatus.completed
                           ? 1
-                          : task.status == QuranDownloadStatus.downloading
-                              ? (task.totalBytes > 0 ? task.progress : null)
-                              : 0,
+                          : task.totalBytes > 0
+                              ? task.progress
+                              : task.status == QuranDownloadStatus.queued ||
+                                      task.status ==
+                                          QuranDownloadStatus.downloading
+                                  ? null
+                                  : 0,
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -190,18 +194,7 @@ class _QuranDownloadsScreenState extends ConsumerState<QuranDownloadsScreen> {
                           )),
                   ],
                 ),
-                trailing: task.status == QuranDownloadStatus.failed
-                    ? IconButton(
-                        tooltip: arabic ? 'إعادة المحاولة' : 'Retry',
-                        onPressed: () => manager.retry(task.storageKey),
-                        icon: const Icon(Icons.refresh_rounded),
-                      )
-                    : IconButton(
-                        tooltip: arabic ? 'حذف التنزيل' : 'Delete download',
-                        onPressed: () =>
-                            unawaited(manager.deleteDownload(task.storageKey)),
-                        icon: const Icon(Icons.delete_outline_rounded),
-                      ),
+                trailing: _taskAction(task, manager, arabic),
               ),
             ),
           FutureBuilder<List<Map<String, dynamic>>>(
@@ -239,6 +232,48 @@ class _QuranDownloadsScreenState extends ConsumerState<QuranDownloadsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _taskAction(
+    QuranDownloadTask task,
+    QuranAudioDownloadManager manager,
+    bool arabic,
+  ) {
+    if (task.status == QuranDownloadStatus.failed) {
+      return IconButton(
+        tooltip: arabic ? 'إعادة المحاولة' : 'Retry',
+        onPressed: () => manager.retry(task.storageKey),
+        icon: const Icon(Icons.refresh_rounded),
+      );
+    }
+    if (task.status == QuranDownloadStatus.downloading ||
+        task.status == QuranDownloadStatus.queued) {
+      return IconButton(
+        tooltip: arabic ? 'إيقاف السورة مؤقتاً' : 'Pause surah',
+        onPressed: () => manager.pauseDownload(task.storageKey),
+        icon: const Icon(Icons.pause_circle_outline_rounded),
+      );
+    }
+    if (task.status == QuranDownloadStatus.paused) {
+      final int surahId = task.surahId ?? 0;
+      return IconButton(
+        tooltip: arabic ? 'استئناف تنزيل السورة' : 'Resume surah',
+        onPressed: surahId < 1
+            ? null
+            : () => unawaited(manager.enqueueSurah(
+                  widget.reciter,
+                  surahId,
+                  priorityHigh: true,
+                )),
+        icon: const Icon(Icons.play_circle_outline_rounded),
+      );
+    }
+    return IconButton(
+      tooltip: arabic ? 'حذف التنزيل' : 'Delete download',
+      onPressed: () =>
+          unawaited(manager.deleteDownload(task.storageKey)),
+      icon: const Icon(Icons.delete_outline_rounded),
     );
   }
 
