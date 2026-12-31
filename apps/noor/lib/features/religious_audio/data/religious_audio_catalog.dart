@@ -485,10 +485,11 @@ class ReligiousAudioCatalog {
         ? Map<String, dynamic>.from(decoded)
         : <String, dynamic>{'items': decoded};
     final dynamic response = outer['response'];
-    final bool spreakerApi = response is Map;
-    final Map<String, dynamic> root = spreakerApi
-        ? Map<String, dynamic>.from(response as Map)
-        : outer;
+    final Map<String, dynamic>? responseRoot = response is Map
+        ? Map<String, dynamic>.from(response)
+        : null;
+    final bool spreakerApi = responseRoot != null;
+    final Map<String, dynamic> root = responseRoot ?? outer;
     final dynamic rawItems =
         root['items'] ?? root['episodes'] ?? root['results'] ?? root['data'];
     if (rawItems is! List) return <ReligiousAudioTrack>[];
