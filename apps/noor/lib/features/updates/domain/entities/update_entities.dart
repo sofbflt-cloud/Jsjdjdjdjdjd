@@ -113,6 +113,9 @@ enum UpdateStatus {
   /// This build was compiled without a repository to ask.
   notConfigured,
 
+  /// The manifest is reachable, but no update manifest has been published yet.
+  notPublished,
+
   /// Asked, and the published release is this one or older.
   upToDate,
 
