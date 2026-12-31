@@ -443,8 +443,19 @@ class ReligiousAudioCatalog {
         _childText(entry, 'updated'),
         _childText(entry, 'date'),
       ]);
+      final List<XmlElement> authorElements = entry.childElements
+          .where((XmlElement child) => child.name.local == 'author')
+          .toList(growable: false);
+      final String nestedAuthor = authorElements.isEmpty
+          ? ''
+          : authorElements.first.descendants
+              .whereType<XmlElement>()
+              .where((XmlElement child) => child.name.local == 'name')
+              .map((XmlElement child) => child.innerText.trim())
+              .firstWhere((String value) => value.isNotEmpty, orElse: () => '');
       final String creator = _firstNonEmpty(<String>[
         _childText(entry, 'author'),
+        nestedAuthor,
         _childText(entry, 'creator'),
         _childText(entry, 'name'),
         publisher,
