@@ -1239,7 +1239,9 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     String? domain,
     String? collectionId,
   }) {
+    final bool recoveringFromStorage = _storageBlocked;
     _storageBlocked = false;
+    if (recoveringFromStorage) _paused = false;
     _globalError = null;
     for (final QuranDownloadTask task in _tasks.values) {
       if (task.status == QuranDownloadStatus.failed &&
