@@ -38,7 +38,16 @@ class UpdateRepository {
     try {
       final UpdateManifest manifest =
           UpdateManifest.fromJson(await _releases.latestManifest());
-      final InstalledAppInfo installed = await _installer.installedAppInfo() ??
+      final InstalledAppInfo? nativeInstalled = await _installer.installedAppInfo();
+      if (nativeInstalled == null && Platform.isAndroid) {
+        return UpdateCheck(
+          status: UpdateStatus.failed,
+          currentVersion: currentVersion,
+          currentVersionCode: AppConstants.currentVersionCode,
+          message: 'package_info_unavailable',
+        );
+      }
+      final InstalledAppInfo installed = nativeInstalled ??
           const InstalledAppInfo(
             applicationId: AppConstants.packageId,
             versionCode: AppConstants.currentVersionCode,
