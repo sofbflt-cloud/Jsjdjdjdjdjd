@@ -139,13 +139,27 @@ class _UpdateDialog extends ConsumerWidget {
     String path,
   ) async {
     final UpdateController controller = ref.read(updateControllerProvider.notifier);
-    final bool allowed = await controller.canInstall();
-    if (!context.mounted) return;
-    if (!allowed) {
-      await controller.openInstallSettings();
-      return;
+    try {
+      final bool allowed = await controller.canInstall();
+      if (!context.mounted) return;
+      if (!allowed) {
+        await controller.openInstallSettings();
+        return;
+      }
+      await controller.install(path);
+    } catch (_) {
+      if (!context.mounted) return;
+      final bool ar = Localizations.localeOf(context).languageCode == 'ar';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ar
+                ? 'تعذر بدء التثبيت. تحقق من أذونات تثبيت التطبيقات ثم أعد المحاولة.'
+                : 'Could not start installation. Check app-install permission and try again.',
+          ),
+        ),
+      );
     }
-    await controller.install(path);
   }
 
   @override
