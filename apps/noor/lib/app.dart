@@ -148,11 +148,7 @@ class _BootstrapperState extends ConsumerState<_Bootstrapper> {
 
       if (!result.hasUpdate || result.release == null || !mounted) return;
       final bool forced = result.isForced;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: !forced,
-        builder: (_) => const _StartupUpdatePrompt(),
-      );
+      await showUpdateDialog(context, forced: forced);
     } catch (_) {
       // Update availability is non-critical: offline or malformed metadata
       // must never prevent the normal application from opening.
@@ -163,89 +159,3 @@ class _BootstrapperState extends ConsumerState<_Bootstrapper> {
   Widget build(BuildContext context) => widget.child;
 }
 
-class _StartupUpdatePrompt extends ConsumerWidget {
-  const _StartupUpdatePrompt();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final UpdateCheck? result = ref.watch(updateControllerProvider).check;
-    final bool forced = result?.isForced ?? false;
-    return PopScope(
-      canPop: !forced,
-      child: AlertDialog(
-        title: Text(
-          Localizations.localeOf(context).languageCode == 'ar'
-              ? (forced ? 'تحديث مطلوب' : 'يتوفر تحديث جديد')
-              : (forced ? 'Update required' : 'A new update is available'),
-        ),
-        content: Text(
-          Localizations.localeOf(context).languageCode == 'ar'
-              ? 'يتوفر إصدار جديد من التطبيق مع تحسينات وإصلاحات. يمكنك عرض التفاصيل والمتابعة الآن.'
-              : 'A new app version is available with improvements and fixes. View the details to continue.',
-        ),
-        actions: <Widget>[
-          if (!forced)
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                Localizations.localeOf(context).languageCode == 'ar'
-                    ? 'لاحقاً'
-                    : 'Later',
-              ),
-            ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              showDialog<void>(
-                context: context,
-                barrierDismissible: !forced,
-                builder: (_) => const _UpdatePromptDetails(),
-              );
-            },
-            child: Text(
-              Localizations.localeOf(context).languageCode == 'ar'
-                  ? 'عرض التحديث'
-                  : 'View update',
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _UpdatePromptDetails extends ConsumerWidget {
-  const _UpdatePromptDetails();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Reuse the same update details, download, verification and installation UI
-    // as the About screen. This widget stays deliberately small.
-    return const _UpdateDetailsDialogBridge();
-  }
-}
-
-class _UpdateDetailsDialogBridge extends ConsumerWidget {
-  const _UpdateDetailsDialogBridge();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return AlertDialog(
-      content: Text(
-        Localizations.localeOf(context).languageCode == 'ar'
-            ? 'افتح قسم «حول التطبيق» ثم «تحديث التطبيق» لإدارة تنزيل الإصدار والتحقق منه وتثبيته.'
-            : 'Open About → App updates to download, verify and install the new version.',
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            Localizations.localeOf(context).languageCode == 'ar'
-                ? 'حسناً'
-                : 'OK',
-          ),
-        ),
-      ],
-    );
-  }
-}
