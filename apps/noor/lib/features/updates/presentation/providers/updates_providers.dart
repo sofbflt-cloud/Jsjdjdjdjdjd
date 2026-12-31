@@ -169,7 +169,10 @@ class UpdateController extends StateNotifier<UpdateState> {
       if (!mounted) return;
       debugPrint('UPDATE_VALIDATION ${error.reason}');
       state = state.copyWith(
-        download: const DownloadState(phase: DownloadPhase.failed, error: 'validation'),
+        download: DownloadState(
+          phase: DownloadPhase.failed,
+          error: error.reason == 'insufficient_storage' ? 'storage' : 'validation',
+        ),
       );
     } catch (error) {
       if (!mounted) return;
