@@ -26,6 +26,12 @@ class UpdateManifest {
   final List<String> releaseNotes;
   final DateTime publishedAt;
 
+  bool isNewerThan(int installedVersionCode) =>
+      versionCode > installedVersionCode;
+
+  bool requiresForcedUpdate(int installedVersionCode) =>
+      forceUpdate || installedVersionCode < minSupportedVersionCode;
+
   factory UpdateManifest.fromJson(Map<String, dynamic> json) {
     int readInt(String key) {
       final Object? value = json[key];
