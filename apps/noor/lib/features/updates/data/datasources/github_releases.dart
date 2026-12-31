@@ -4,12 +4,9 @@ import 'package:dio/dio.dart';
 
 import 'package:awan/core/constants/app_constants.dart';
 
-/// GitHub Releases, read directly.
-///
-/// One unauthenticated `GET` when the user taps "check", and nothing else ever
-/// leaves the device. No Firebase, no store SDK, no analytics: the release is
-/// the update channel. The endpoint is rate-limited per IP (60/hour) which is
-/// far more than a manual button can spend.
+/// Fetches the static update manifest over HTTPS. The historical release
+/// parser remains for compatibility tests; active application checks use only
+/// `latestManifest()` and never open a web page.
 class GithubReleases {
   GithubReleases({
     Dio? dio,
