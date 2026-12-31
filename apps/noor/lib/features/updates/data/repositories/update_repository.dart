@@ -41,24 +41,28 @@ class UpdateRepository {
   String get currentVersion => AppConstants.appVersion;
 
   Future<UpdateCheck> check() async {
+    // Read the installed package first. Even when the manifest has not been
+    // published yet, the UI can still report the actual installed version.
+    InstalledAppInfo installed = const InstalledAppInfo(
+      applicationId: AppConstants.packageId,
+      versionCode: AppConstants.currentVersionCode,
+      versionName: AppConstants.appVersion,
+    );
+
     try {
-      final UpdateManifest manifest =
-          UpdateManifest.fromJson(await _releases.latestManifest());
       final InstalledAppInfo? nativeInstalled = await _installer.installedAppInfo();
       if (nativeInstalled == null && Platform.isAndroid) {
         return UpdateCheck(
           status: UpdateStatus.failed,
-          currentVersion: currentVersion,
-          currentVersionCode: AppConstants.currentVersionCode,
+          currentVersion: installed.versionName,
+          currentVersionCode: installed.versionCode,
           message: 'package_info_unavailable',
         );
       }
-      final InstalledAppInfo installed = nativeInstalled ??
-          const InstalledAppInfo(
-            applicationId: AppConstants.packageId,
-            versionCode: AppConstants.currentVersionCode,
-            versionName: AppConstants.appVersion,
-          );
+      if (nativeInstalled != null) installed = nativeInstalled;
+
+      final UpdateManifest manifest =
+          UpdateManifest.fromJson(await _releases.latestManifest());
 
       if (installed.applicationId != AppConstants.packageId ||
           manifest.appId != installed.applicationId) {
@@ -102,10 +106,18 @@ class UpdateRepository {
       );
     } on ReleasesUnavailable catch (error) {
       debugPrint('UPDATE_CHECK ${error.code}');
+      if (error.code == 'manifest_not_found') {
+        return UpdateCheck(
+          status: UpdateStatus.notPublished,
+          currentVersion: installed.versionName,
+          currentVersionCode: installed.versionCode,
+          message: 'manifest_not_published',
+        );
+      }
       return UpdateCheck(
         status: UpdateStatus.failed,
-        currentVersion: currentVersion,
-        currentVersionCode: AppConstants.currentVersionCode,
+        currentVersion: installed.versionName,
+        currentVersionCode: installed.versionCode,
         message: error.code,
       );
     } catch (error, stackTrace) {
@@ -113,8 +125,8 @@ class UpdateRepository {
       debugPrintStack(stackTrace: stackTrace);
       return UpdateCheck(
         status: UpdateStatus.failed,
-        currentVersion: currentVersion,
-        currentVersionCode: AppConstants.currentVersionCode,
+        currentVersion: installed.versionName,
+        currentVersionCode: installed.versionCode,
         message: 'network',
       );
     }
