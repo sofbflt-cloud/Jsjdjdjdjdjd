@@ -11,7 +11,7 @@ class AppConstants {
 
   /// The version the app reports, in one place: `pubspec.yaml`'s version line.
   /// `test/about_version_test.dart` keeps the two from drifting apart.
-  static const String appVersion = '1.2.3';
+  static const String appVersion = '1.2.4';
 
   /// `owner/repo` of the project the manual update button asks for a release.
   ///
@@ -31,7 +31,7 @@ class AppConstants {
 
   /// Fallback only for desktop/tests where Android PackageManager is absent.
   /// On Android, versionCode/versionName/applicationId are read natively.
-  static const int currentVersionCode = 4200;
+  static const int currentVersionCode = 4201;
 
   /// Kept for legacy release parsing tests; runtime checks use update.json.
   static const String updateApiBase = 'https://api.github.com';
