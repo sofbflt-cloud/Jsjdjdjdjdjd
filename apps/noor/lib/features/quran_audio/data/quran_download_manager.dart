@@ -726,14 +726,18 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     final List<String> urls = _urlsForTask(task);
 
     for (int attempt = task.retryCount; attempt < maxRetries; attempt++) {
-      if (_paused || _storageBlocked) {
+      if (_paused ||
+          _storageBlocked ||
+          _userPausedKeys.contains(task.storageKey)) {
         task.status = QuranDownloadStatus.paused;
         await _persistTask(task);
         return;
       }
       if (attempt > 0) {
         await Future<void>.delayed(Duration(seconds: 1 << (attempt - 1)));
-        if (_paused || _storageBlocked) {
+        if (_paused ||
+            _storageBlocked ||
+            _userPausedKeys.contains(task.storageKey)) {
           task.status = QuranDownloadStatus.paused;
           await _persistTask(task);
           return;
@@ -741,6 +745,13 @@ class QuranAudioDownloadManager extends ChangeNotifier {
       }
 
       for (int sourceIndex = 0; sourceIndex < urls.length; sourceIndex++) {
+        if (_paused ||
+            _storageBlocked ||
+            _userPausedKeys.contains(task.storageKey)) {
+          task.status = QuranDownloadStatus.paused;
+          await _persistTask(task);
+          return;
+        }
         try {
           await _transfer(task, urls[sourceIndex], partial);
           if (!identical(_tasks[task.storageKey], task)) {
@@ -1010,7 +1021,10 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     );
     try {
       await for (final List<int> chunk in response.data!.stream) {
-        if (cancelToken.isCancelled || _paused || _storageBlocked) {
+        if (cancelToken.isCancelled ||
+            _paused ||
+            _storageBlocked ||
+            _userPausedKeys.contains(key)) {
           throw DioException(
             requestOptions: response.requestOptions,
             type: DioExceptionType.cancel,
