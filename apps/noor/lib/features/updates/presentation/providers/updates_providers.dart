@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -41,6 +43,7 @@ class UpdateController extends StateNotifier<UpdateState> {
   UpdateController(this._repo) : super(const UpdateState());
 
   final UpdateRepository _repo;
+  CancelToken? _downloadCancelToken;
 
   Future<void> checkNow() async {
     if (state.checking) return;
@@ -84,6 +87,7 @@ class UpdateController extends StateNotifier<UpdateState> {
             );
           },
         );
+        await _repo.validateApk(rebuilt, release);
         if (!mounted) return;
         state = state.copyWith(
           download: DownloadState(
@@ -105,12 +109,22 @@ class UpdateController extends StateNotifier<UpdateState> {
       }
     }
 
+    if (expectedSha == null || expectedSha.toLowerCase() != (release.sha256 ?? '').toLowerCase()) {
+      state = state.copyWith(
+        download: const DownloadState(phase: DownloadPhase.failed, error: 'checksum'),
+      );
+      return;
+    }
+
+    final CancelToken cancelToken = CancelToken();
+    _downloadCancelToken = cancelToken;
     state = state.copyWith(
       download: DownloadState(phase: DownloadPhase.downloading, total: release.apkBytes),
     );
     try {
       final File file = await _repo.download(
         release,
+        cancelToken: cancelToken,
         onProgress: (int received, int total) {
           if (!mounted) return;
           state = state.copyWith(
@@ -124,6 +138,10 @@ class UpdateController extends StateNotifier<UpdateState> {
       if (!mounted) return;
       state = state.copyWith(download: state.download.copyWith(phase: DownloadPhase.verifying));
       final bool verified = await _repo.verify(file, release);
+      if (!verified) {
+        throw const DownloadValidationException('checksum_not_verified');
+      }
+      await _repo.validateApk(file, release);
       if (!mounted) return;
       state = state.copyWith(
         download: state.download.copyWith(
@@ -132,16 +150,41 @@ class UpdateController extends StateNotifier<UpdateState> {
           verified: verified,
         ),
       );
+    } on DioException catch (error) {
+      if (!mounted) return;
+      if (CancelToken.isCancel(error)) {
+        state = state.copyWith(download: const DownloadState());
+      } else {
+        debugPrint('UPDATE_DOWNLOAD ${error.type}: ${error.message}');
+        state = state.copyWith(
+          download: const DownloadState(phase: DownloadPhase.failed, error: 'download'),
+        );
+      }
     } on ChecksumMismatch {
       if (!mounted) return;
       state = state.copyWith(
         download: const DownloadState(phase: DownloadPhase.failed, error: 'checksum'),
       );
-    } catch (e) {
+    } on DownloadValidationException catch (error) {
       if (!mounted) return;
+      debugPrint('UPDATE_VALIDATION ${error.reason}');
       state = state.copyWith(
-        download: DownloadState(phase: DownloadPhase.failed, error: '$e'),
+        download: const DownloadState(phase: DownloadPhase.failed, error: 'validation'),
       );
+    } catch (error) {
+      if (!mounted) return;
+      debugPrint('UPDATE_FAILURE $error');
+      state = state.copyWith(
+        download: const DownloadState(phase: DownloadPhase.failed, error: 'download'),
+      );
+    } finally {
+      _downloadCancelToken = null;
+    }
+  }
+
+  void cancelDownload() {
+    if (_downloadCancelToken?.isCancelled == false) {
+      _downloadCancelToken?.cancel('Cancelled by user');
     }
   }
 
