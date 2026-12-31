@@ -597,7 +597,7 @@ jobs:
 
           info = Path("release/BUILD-INFO.txt").read_text(encoding="utf-8")
           def field(label):
-              match = re.search(rf"^{re.escape(label)}:\\s*(.+)$", info, re.MULTILINE)
+              match = re.search(rf"^{re.escape(label)}:\s*(.+)$", info, re.MULTILINE)
               if not match:
                   raise SystemExit(f"Missing build metadata: {label}")
               return match.group(1).strip()
@@ -606,7 +606,11 @@ jobs:
           version_code = int(field("Version code / build number"))
           package_id = field("Package")
           apk = Path("release/app-release.apk")
-          digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+          checksum = hashlib.sha256()
+          with apk.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  checksum.update(block)
+          digest = checksum.hexdigest()
           size = apk.stat().st_size
           if package_id != "com.saip.awan" or version_name != "1.2.4":
               raise SystemExit("The release metadata does not match the expected application/version.")
@@ -631,7 +635,7 @@ jobs:
               "publishedAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
           }
           Path("release/update.json").write_text(
-              json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n",
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
               encoding="utf-8",
           )
           PY
@@ -640,7 +644,7 @@ jobs:
           CURRENT_CODE=0
           CONTENT_SHA=""
           if [[ -n "${EXISTING}" ]]; then
-            CONTENT="$(printf '%s' "${EXISTING}" | jq -r '.content' | tr -d '\\n' | base64 --decode)"
+            CONTENT="$(printf '%s' "${EXISTING}" | jq -r '.content' | tr -d '\n' | base64 --decode)"
             CURRENT_CODE="$(printf '%s' "${CONTENT}" | jq -r '.versionCode // 0')"
             CONTENT_SHA="$(printf '%s' "${EXISTING}" | jq -r '.sha')"
           fi
