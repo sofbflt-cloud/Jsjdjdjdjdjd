@@ -227,6 +227,7 @@ class ApkInstaller(
                 val callbackIntent = Intent(context, ApkInstallResultActivity::class.java).apply {
                     action = ApkInstallResultActivity.ACTION_INSTALL_STATUS
                     data = Uri.parse("packageinstaller://session/$sessionId")
+                    putExtra(ApkInstallResultActivity.EXTRA_APK_PATH, apk.absolutePath)
                 }
                 val mutableFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     PendingIntent.FLAG_MUTABLE
