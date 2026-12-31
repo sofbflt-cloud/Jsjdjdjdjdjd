@@ -181,7 +181,7 @@ class DownloadState extends Equatable {
   /// tenth of the size the user expected.
   final bool viaPatch;
 
-  double get progress => total <= 0 ? 0 : (received / total).clamp(0.0, 1.0);
+  double get progress => total <= 0 ? 0.0 : (received / total).clamp(0.0, 1.0).toDouble();
 
   DownloadState copyWith({
     DownloadPhase? phase,
