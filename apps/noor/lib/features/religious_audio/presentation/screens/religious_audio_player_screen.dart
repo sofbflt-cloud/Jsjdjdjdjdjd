@@ -28,7 +28,7 @@ class _ReligiousAudioPlayerScreenState
     super.initState();
     _sleepTimerEndsAt = widget.handler.sleepTimerEnd;
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && _sleepTimerEndsAt != null) setState(() {});
+      if (mounted) setState(() {});
     });
   }
 

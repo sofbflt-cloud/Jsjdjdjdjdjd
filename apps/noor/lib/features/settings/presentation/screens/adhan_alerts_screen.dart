@@ -307,9 +307,7 @@ class AdhanAlertsScreen extends ConsumerWidget {
             },
           ),
           FutureBuilder<Map<String, Object?>>(
-            future: ref
-                .read(notificationServiceProvider)
-                .readAdhanScheduleDiagnostics(),
+            future: ref.watch(adhanScheduleDiagnosticsProvider.future),
             builder: (BuildContext context,
                 AsyncSnapshot<Map<String, Object?>> snapshot) {
               final Map<String, Object?>? data = snapshot.data;
@@ -517,6 +515,7 @@ class AdhanAlertsScreen extends ConsumerWidget {
     // Recreate the OS-owned alarms after the special-access screens return.
     // This upgrades any previous inexact alarms to exact alarms immediately.
     await _rearm(ref);
+    ref.invalidate(adhanScheduleDiagnosticsProvider);
     if (!context.mounted) return;
 
     final bool complete = access.exactAlarm && access.fullScreen;
