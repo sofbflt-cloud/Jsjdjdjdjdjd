@@ -43,6 +43,10 @@ class UpdateCard extends ConsumerWidget {
       subtitle = ar
           ? 'يتوفر الإصدار ${release.version}${check!.isForced ? ' — تحديث مطلوب' : ''}'
           : 'Version ${release.version} is available${check!.isForced ? ' — required update' : ''}';
+    } else if (check?.status == UpdateStatus.notPublished) {
+      subtitle = ar
+          ? 'لا يوجد تحديث منشور حالياً. حاول مرة أخرى لاحقاً.'
+          : 'No update has been published yet. Please check again later.';
     } else if (check?.status == UpdateStatus.failed) {
       subtitle = ar
           ? 'تعذر التحقق حالياً. تحقق من اتصال الإنترنت وحاول مرة أخرى.'
