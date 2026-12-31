@@ -571,13 +571,14 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
                                       : taskDownloading
                                           ? (arabic ? 'جارٍ التنزيل' : 'Downloading')
                                           : (arabic ? 'في الانتظار' : 'Queued');
+                          final DateTime? publishedAt = track.publishedAt;
                           final String metadata = <String>[
                             track.publisher,
                             if (track.creator.isNotEmpty &&
                                 track.creator != track.publisher) track.creator,
                             if (track.duration != null) _duration(track.duration),
-                            if (track.publishedAt != null)
-                              track.publishedAt.toLocal().toString().split(' ').first,
+                            if (publishedAt != null)
+                              publishedAt.toLocal().toString().split(' ').first,
                           ].join(' · ');
                           final bool hadith =
                               track.categories.contains(ReligiousAudioCategory.hadith);
