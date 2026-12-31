@@ -11,7 +11,6 @@ import 'package:awan/features/updates/data/datasources/chunk_patch.dart';
 import 'package:awan/features/updates/data/datasources/github_releases.dart';
 import 'package:awan/features/updates/domain/entities/update_entities.dart';
 import 'package:awan/features/updates/domain/entities/update_manifest.dart';
-import 'package:awan/features/updates/domain/usecases/compare_versions.dart';
 
 /// The update pipeline: read a static manifest, decide, download, verify,
 /// validate the package identity/signature, then submit it to Android.
@@ -175,17 +174,6 @@ class UpdateRepository {
       publishedAt: DateTime.tryParse(json['published_at'] as String? ?? ''),
       patches: patches,
     );
-  }
-
-  static String? _checksumAssetUrl(Map<String, dynamic> json) {
-    for (final dynamic raw in (json['assets'] as List<dynamic>?) ?? <dynamic>[]) {
-      if (raw is! Map<String, dynamic>) continue;
-      final String name = (raw['name'] as String? ?? '').toUpperCase();
-      if (name.startsWith('SHA256') || name == 'CHECKSUMS.TXT') {
-        return raw['browser_download_url'] as String?;
-      }
-    }
-    return null;
   }
 
   /// Accepts `sha256: <hex>`, `<hex>  file.apk`, or a bare 64-hex line.
