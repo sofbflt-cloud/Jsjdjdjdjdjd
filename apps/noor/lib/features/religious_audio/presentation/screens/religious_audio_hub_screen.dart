@@ -205,29 +205,37 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
         icon: const Icon(Icons.refresh_rounded),
       );
     }
-    if (task?.status == QuranDownloadStatus.downloading) {
+    if (task != null &&
+        (task.status == QuranDownloadStatus.downloading ||
+            task.status == QuranDownloadStatus.queued)) {
+      final double? progress =
+          task.totalBytes > 0 ? task.progress : null;
       return IconButton(
-        tooltip: (task!.progress * 100).toStringAsFixed(0) + '%',
-        onPressed: manager.pauseAll,
+        tooltip: arabic
+            ? 'إيقاف تنزيل هذه المادة مؤقتاً'
+            : 'Pause this download',
+        onPressed: () => manager.pauseDownload(key),
         icon: SizedBox(
           width: 21,
           height: 21,
           child: CircularProgressIndicator(
-            value: task!.totalBytes > 0 ? task.progress : null,
+            value: progress,
             strokeWidth: 2,
           ),
         ),
       );
     }
+    if (task?.status == QuranDownloadStatus.paused) {
+      return IconButton(
+        tooltip: arabic ? 'استئناف التنزيل' : 'Resume download',
+        onPressed: () => unawaited(manager.enqueueAudioItem(item)),
+        icon: const Icon(Icons.play_circle_outline_rounded),
+      );
+    }
     return IconButton(
       tooltip: arabic ? 'تنزيل الحلقة' : 'Download episode',
       onPressed: () => unawaited(manager.enqueueAudioItem(item)),
-      icon: Icon(
-        task?.status == QuranDownloadStatus.paused ||
-                task?.status == QuranDownloadStatus.queued
-            ? Icons.downloading_rounded
-            : Icons.download_for_offline_outlined,
-      ),
+      icon: const Icon(Icons.download_for_offline_outlined),
     );
   }
 
@@ -460,13 +468,26 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
                           OutlinedButton.icon(
                             onPressed: manager.isPaused
                                 ? manager.resumeAll
-                                : manager.pauseAll,
-                            icon: Icon(manager.isPaused
-                                ? Icons.play_arrow_rounded
-                                : Icons.pause_rounded),
-                            label: Text(manager.isPaused
-                                ? (arabic ? 'استئناف' : 'Resume')
-                                : (arabic ? 'إيقاف مؤقت' : 'Pause')),
+                                : manager.isDomainPaused(_domain)
+                                    ? () => manager.resumeDomain(_domain)
+                                    : () => manager.pauseDomain(_domain),
+                            icon: Icon(
+                              manager.isPaused ||
+                                      manager.isDomainPaused(_domain)
+                                  ? Icons.play_arrow_rounded
+                                  : Icons.pause_rounded,
+                            ),
+                            label: Text(
+                              manager.isPaused
+                                  ? (arabic ? 'استئناف الكل' : 'Resume all')
+                                  : manager.isDomainPaused(_domain)
+                                      ? (arabic
+                                          ? 'استئناف هذا التصنيف'
+                                          : 'Resume category')
+                                      : (arabic
+                                          ? 'إيقاف هذا التصنيف'
+                                          : 'Pause category'),
+                            ),
                           ),
                         ],
                       ),
@@ -627,7 +648,7 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
                                   Padding(
                                     padding: const EdgeInsets.only(top: 4),
                                     child: LinearProgressIndicator(
-                                      value: task!.totalBytes > 0 ? task.progress : null,
+                                      value: task.totalBytes > 0 ? task.progress : null,
                                       minHeight: 3,
                                     ),
                                   ),

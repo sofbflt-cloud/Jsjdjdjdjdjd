@@ -31,6 +31,14 @@ class AudioDownloadItem {
     this.expectedSha256,
   });
 
+  static const Set<String> supportedDomains = <String>{
+    'quran',
+    'podcasts',
+    'hadith',
+    'stories',
+    'seerah',
+  };
+
   final String domain;
   final String collectionId;
   final String itemId;
@@ -70,7 +78,10 @@ class AudioDownloadItem {
     final String domain = (json['domain'] ?? '').toString();
     final String collectionId = (json['collectionId'] ?? '').toString();
     final String itemId = (json['itemId'] ?? '').toString();
-    if (domain.isEmpty || collectionId.isEmpty || itemId.isEmpty || urls.isEmpty) {
+    if (!supportedDomains.contains(domain) ||
+        collectionId.trim().isEmpty ||
+        itemId.trim().isEmpty ||
+        urls.isEmpty) {
       return null;
     }
     final String publishedRaw = (json['publishedAt'] ?? '').toString();
@@ -147,6 +158,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
   final List<String> _queue = <String>[];
   final Set<String> _running = <String>{};
   final Set<String> _enqueuing = <String>{};
+  final Set<String> _userPausedKeys = <String>{};
   Map<String, Map<String, dynamic>> _manifest =
       <String, Map<String, dynamic>>{};
 
@@ -180,8 +192,18 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     String collectionId,
     String itemId,
   ) {
+    if (!AudioDownloadItem.supportedDomains.contains(domain) ||
+        collectionId.trim().isEmpty ||
+        itemId.trim().isEmpty) {
+      throw ArgumentError('Unsupported audio identity.');
+    }
     if (domain == 'quran') {
-      return storageKey(collectionId, int.parse(itemId));
+      final int? surahId = int.tryParse(itemId);
+      if (surahId == null) throw ArgumentError.value(itemId, 'itemId');
+      if (surahId < 1 || surahId > 114) {
+        throw RangeError.range(surahId, 1, 114, 'itemId');
+      }
+      return storageKey(collectionId, surahId);
     }
     return sha256
         .convert(utf8.encode(
@@ -234,7 +256,38 @@ class QuranAudioDownloadManager extends ChangeNotifier {
       final String storedStatus = (value['status'] ?? '').toString();
       final bool completed = value['localPath'] != null ||
           storedStatus == QuranDownloadStatus.completed.name;
-      if (completed) continue;
+      if (completed) {
+        final String? localPath = value['localPath'] as String?;
+        final int expectedBytes = (value['bytes'] as num?)?.toInt() ?? 0;
+        final String? expectedHash = value['sha256'] as String?;
+        bool validFile = false;
+        if (localPath != null &&
+            expectedBytes > 0 &&
+            expectedHash != null &&
+            expectedHash.isNotEmpty) {
+          try {
+            final File file = File(localPath);
+            validFile =
+                await file.exists() && await file.length() == expectedBytes;
+          } on FileSystemException {
+            validFile = false;
+          }
+        }
+        if (!validFile) {
+          if (localPath != null) {
+            try {
+              final File stale = File(localPath);
+              if (await stale.exists()) await stale.delete();
+            } on FileSystemException {
+              // A locked/unreadable stale file is removed from the manifest.
+            }
+          }
+          _manifest.remove(entry.key);
+          await _clearPartial(entry.key);
+          changed = true;
+        }
+        continue;
+      }
 
       final Map<String, dynamic> rawItem = value['item'] is Map
           ? Map<String, dynamic>.from(value['item'] as Map)
@@ -475,6 +528,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
         if (existing.status == QuranDownloadStatus.failed ||
             existing.status == QuranDownloadStatus.paused ||
             existing.status == QuranDownloadStatus.queued) {
+          _userPausedKeys.remove(key);
           existing
             ..status = QuranDownloadStatus.queued
             ..retryCount = 0
@@ -528,9 +582,12 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     bool priorityHigh = true,
     String? batchId,
   }) async {
-    if (item.streamUrls.isEmpty ||
+    if (!AudioDownloadItem.supportedDomains.contains(item.domain) ||
+        item.collectionId.trim().isEmpty ||
+        item.itemId.trim().isEmpty ||
+        item.streamUrls.isEmpty ||
         item.streamUrls.any((String url) => !url.startsWith('https://'))) {
-      throw ArgumentError('Audio item requires at least one HTTPS source.');
+      throw ArgumentError('Audio item requires a supported domain and HTTPS source.');
     }
     await initialize();
     final String key =
@@ -544,6 +601,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
         if (existing.status == QuranDownloadStatus.failed ||
             existing.status == QuranDownloadStatus.paused ||
             existing.status == QuranDownloadStatus.queued) {
+          _userPausedKeys.remove(key);
           existing
             ..status = QuranDownloadStatus.queued
             ..retryCount = 0
@@ -634,6 +692,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
         task.cancelToken = null;
         if (identical(_tasks[key], task) &&
             !_paused &&
+            !_userPausedKeys.contains(key) &&
             task.status == QuranDownloadStatus.paused &&
             !_queue.contains(key)) {
           task.status = QuranDownloadStatus.queued;
@@ -1003,6 +1062,76 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     return 'تعذر تنزيل الملف: ' + message;
   }
 
+  /// Pauses one transfer without pausing unrelated categories or readers.
+  /// The per-key lock prevents the active worker from silently re-queueing it.
+  void pauseDownload(String key) {
+    final QuranDownloadTask? task = _tasks[key];
+    if (task == null ||
+        task.status == QuranDownloadStatus.completed ||
+        task.status == QuranDownloadStatus.failed ||
+        task.status == QuranDownloadStatus.paused) {
+      return;
+    }
+    _userPausedKeys.add(key);
+    _queue.remove(key);
+    if (task.status == QuranDownloadStatus.downloading) {
+      task.cancelToken?.cancel('Paused by user');
+    }
+    task.status = QuranDownloadStatus.paused;
+    unawaited(_persistTask(task));
+    notifyListeners();
+  }
+
+  /// Pauses active and queued work in one audio domain only.
+  void pauseDomain(String domain) {
+    final List<String> keys = _tasks.values
+        .where((QuranDownloadTask task) =>
+            task.domain == domain &&
+            (task.status == QuranDownloadStatus.downloading ||
+                task.status == QuranDownloadStatus.queued))
+        .map((QuranDownloadTask task) => task.storageKey)
+        .toList(growable: false);
+    for (final String key in keys) {
+      pauseDownload(key);
+    }
+  }
+
+  /// True only when the domain has pending work and every pending item is paused.
+  bool isDomainPaused(String domain) {
+    final List<QuranDownloadTask> pending = _tasks.values
+        .where((QuranDownloadTask task) =>
+            task.domain == domain &&
+            (task.status == QuranDownloadStatus.downloading ||
+                task.status == QuranDownloadStatus.queued ||
+                task.status == QuranDownloadStatus.paused))
+        .toList(growable: false);
+    return pending.isNotEmpty &&
+        pending.every((QuranDownloadTask task) =>
+            task.status == QuranDownloadStatus.paused);
+  }
+
+  /// Resumes only paused work in the requested domain.
+  void resumeDomain(String domain) {
+    if (_paused || _storageBlocked) return;
+    for (final QuranDownloadTask task in _tasks.values) {
+      if (task.domain != domain ||
+          task.status != QuranDownloadStatus.paused) {
+        continue;
+      }
+      _userPausedKeys.remove(task.storageKey);
+      // An active worker is still unwinding its cancellation. Its completion
+      // callback will enqueue the task once it releases the key lock.
+      if (_running.contains(task.storageKey)) continue;
+      task.status = QuranDownloadStatus.queued;
+      if (!_queue.contains(task.storageKey)) {
+        _queue.add(task.storageKey);
+      }
+      unawaited(_persistTask(task));
+    }
+    notifyListeners();
+    _pump();
+  }
+
   void pauseAll() {
     _paused = true;
     for (final QuranDownloadTask task in _tasks.values) {
@@ -1019,6 +1148,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
   }
 
   void resumeAll() {
+    _userPausedKeys.clear();
     _paused = false;
     _storageBlocked = false;
     _globalError = null;
@@ -1042,6 +1172,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     _storageBlocked = false;
     _paused = false;
     _globalError = null;
+    _userPausedKeys.remove(key);
     task
       ..retryCount = 0
       ..error = null
@@ -1064,6 +1195,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
           (reciterId == null || task.reciter?.id == reciterId) &&
           (domain == null || task.domain == domain) &&
           (collectionId == null || task.collectionId == collectionId)) {
+        _userPausedKeys.remove(task.storageKey);
         task
           ..retryCount = 0
           ..error = null
@@ -1085,6 +1217,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
       if (await file.exists()) await file.delete();
     }
     final QuranDownloadTask? task = _tasks.remove(key);
+    _userPausedKeys.remove(key);
     task?.cancelToken?.cancel('Deleted by user');
     _queue.remove(key);
     await _clearPartial(key);
@@ -1130,16 +1263,32 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     return total;
   }
 
+  bool _hasCompletedFileSync(Map<String, dynamic>? entry) {
+    if (entry == null ||
+        entry['status'] != QuranDownloadStatus.completed.name) {
+      return false;
+    }
+    final String? path = entry['localPath'] as String?;
+    final int expectedBytes = (entry['bytes'] as num?)?.toInt() ?? 0;
+    final String? expectedHash = entry['sha256'] as String?;
+    if (path == null || expectedBytes <= 0 ||
+        expectedHash == null || expectedHash.isEmpty) {
+      return false;
+    }
+    try {
+      final File file = File(path);
+      return file.existsSync() && file.lengthSync() == expectedBytes;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
   int downloadedCountForReciter(QuranReciter reciter) {
     final List<int> ids = reciter.surahNumbers.isEmpty
         ? List<int>.generate(114, (int index) => index + 1)
         : reciter.surahNumbers;
-    return ids.where((int id) {
-      final Map<String, dynamic>? entry =
-          _manifest[storageKey(reciter.id, id)];
-      final String? path = entry?['localPath'] as String?;
-      return path != null && File(path).existsSync();
-    }).length;
+    return ids.where((int id) =>
+        _hasCompletedFileSync(_manifest[storageKey(reciter.id, id)])).length;
   }
 
   int availableCountForReciter(QuranReciter reciter) =>
@@ -1232,13 +1381,10 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     return (completed / totalItems).clamp(0.0, 1.0).toDouble();
   }
 
-  bool isAudioItemDownloaded(AudioDownloadItem item) {
-    final Map<String, dynamic>? entry = _manifest[
-      storageKeyFor(item.domain, item.collectionId, item.itemId)
-    ];
-    final String? path = entry?['localPath'] as String?;
-    return path != null && File(path).existsSync();
-  }
+  bool isAudioItemDownloaded(AudioDownloadItem item) =>
+      _hasCompletedFileSync(
+        _manifest[storageKeyFor(item.domain, item.collectionId, item.itemId)],
+      );
 
   Future<List<Map<String, dynamic>>> downloadedAudioItems({
     String? domain,

@@ -64,9 +64,8 @@ class ReligiousAudioTrack {
     if (!audioUrl.startsWith('https://')) return null;
     final String rawDate = (value['publishedAt'] ?? '').toString();
     final dynamic rawCategories = value['categories'];
-    final Set<ReligiousAudioCategory> categories = <ReligiousAudioCategory>{
-      ReligiousAudioCategory.podcast,
-    };
+    final Set<ReligiousAudioCategory> categories =
+        <ReligiousAudioCategory>{};
     if (rawCategories is List) {
       for (final dynamic raw in rawCategories) {
         for (final ReligiousAudioCategory category
@@ -74,6 +73,9 @@ class ReligiousAudioTrack {
           if (raw.toString() == category.name) categories.add(category);
         }
       }
+    }
+    if (categories.isEmpty) {
+      categories.add(ReligiousAudioCategory.podcast);
     }
     return ReligiousAudioTrack(
       id: (value['id'] ?? '').toString(),

@@ -31,6 +31,48 @@ void main() {
       )));
     });
 
+    test('accepts each supported offline audio domain', () {
+      for (final String domain in <String>[
+        'quran', 'podcasts', 'hadith', 'stories', 'seerah',
+      ]) {
+        expect(
+          QuranAudioDownloadManager.storageKeyFor(
+            domain, 'collection-1', domain == 'quran' ? '1' : 'item-1',
+          ),
+          hasLength(64),
+        );
+      }
+    });
+
+    test('rejects an unsupported audio domain during manifest restoration', () {
+      final AudioDownloadItem? restored = AudioDownloadItem.fromJson(
+        <String, dynamic>{
+          'domain': 'unknown',
+          'collectionId': 'series-1',
+          'itemId': 'episode-1',
+          'title': 'عنوان',
+          'creator': 'الراوي',
+          'streamUrls': <String>['https://example.org/audio.mp3'],
+        },
+      );
+      expect(restored, isNull);
+      expect(
+        () => QuranAudioDownloadManager.storageKeyFor(
+          'unknown', 'series-1', 'episode-1',
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('rejects invalid Quran item ids before deriving storage keys', () {
+      expect(
+        () => QuranAudioDownloadManager.storageKeyFor(
+          'quran', 'reciter-a', '115',
+        ),
+        throwsRangeError,
+      );
+    });
+
     test('normalized religious audio item round-trips its metadata', () {
       final AudioDownloadItem item = AudioDownloadItem(
         domain: 'seerah',

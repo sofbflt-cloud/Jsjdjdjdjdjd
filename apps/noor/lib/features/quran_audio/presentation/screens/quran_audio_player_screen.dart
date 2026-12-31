@@ -497,7 +497,7 @@ class _QuranAudioPlayerScreenState extends ConsumerState<QuranAudioPlayerScreen>
                                           crossAxisCount: 2,
                                           crossAxisSpacing: 8,
                                           mainAxisSpacing: 8,
-                                          childAspectRatio: 1.55,
+                                          childAspectRatio: 1.18,
                                         ),
                                         itemBuilder: (_, __) => Container(
                                           decoration: BoxDecoration(
@@ -535,7 +535,8 @@ class _QuranAudioPlayerScreenState extends ConsumerState<QuranAudioPlayerScreen>
                                                 crossAxisCount: columns,
                                                 crossAxisSpacing: 8,
                                                 mainAxisSpacing: 8,
-                                                childAspectRatio: 1.45,
+                                                childAspectRatio:
+                                                    columns == 2 ? 1.18 : 1.32,
                                               ),
                                               itemBuilder: (BuildContext context,
                                                       int index) =>
