@@ -30,6 +30,14 @@ class ApkInstaller(
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "canInstall" -> result.success(canInstall())
+            "availableStorageBytes" -> {
+                try {
+                    val stats = StatFs(context.cacheDir.absolutePath)
+                    result.success(stats.availableBytes)
+                } catch (_: Exception) {
+                    result.success(null)
+                }
+            }
             "installedAppInfo" -> {
                 try {
                     val info = installedPackageInfo()
