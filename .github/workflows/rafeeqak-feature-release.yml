@@ -667,7 +667,7 @@ jobs:
           EXISTING="$(gh api "repos/${TARGET}/contents/update.json?ref=main" 2>/dev/null || true)"
           CURRENT_CODE=0
           CONTENT_SHA=""
-          if [[ -n "${EXISTING}" ]]; then
+          if [[ -n "${EXISTING}" ]] && printf '%s' "${EXISTING}" | jq -e '.sha != null and .content != null' >/dev/null 2>&1; then
             CONTENT="$(printf '%s' "${EXISTING}" | jq -r '.content' | tr -d '\n' | base64 --decode)"
             CURRENT_CODE="$(printf '%s' "${CONTENT}" | jq -r '.versionCode // 0')"
             CONTENT_SHA="$(printf '%s' "${EXISTING}" | jq -r '.sha')"
