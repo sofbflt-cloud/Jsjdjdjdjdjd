@@ -40,6 +40,10 @@ object AdhanAlarm {
     private const val PREFS = "awan_adhan_alarms"
     private const val KEY_PLAN = "plan"
     private const val KEY_CLOCK_WALL = "clock_wall"
+    private const val KEY_EXACT_PERMISSION = "exact_permission"
+    private const val KEY_EXACT_ARMED = "exact_armed"
+    private const val KEY_FALLBACK_ARMED = "fallback_armed"
+    private const val KEY_LAST_SCHEDULED = "last_scheduled"
     private const val KEY_CLOCK_ELAPSED = "clock_elapsed"
     private const val DELIVERED_KEY_PREFIX = "delivered_"
     private const val SNOOZE_ID_BASE = 800000
@@ -52,10 +56,22 @@ object AdhanAlarm {
 
     /** How many alarms are still ahead — the settings tile shows a real number. */
     fun pending(context: Context): Int {
-        val stored = JSONArray(
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_PLAN, "[]") ?: "[]"
-        )
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            manager.canScheduleExactAlarms()
+        val exactWasAllowed = preferences.getBoolean(KEY_EXACT_PERMISSION, false)
+        val exactWasArmed = preferences.getInt(KEY_EXACT_ARMED, 0) > 0
+
+        // Android revokes every exact alarm when the user revokes special access.
+        // The JSON plan alone is therefore not proof that the OS still owns it.
+        // Return zero to force the foreground maintenance pass to rebuild it.
+        if (exactWasAllowed && exactWasArmed && !exactAllowed) {
+            Log.w(TAG, "stored exact-alarm plan invalid: access was revoked")
+            return 0
+        }
+
+        val stored = readPlan(context)
         val now = System.currentTimeMillis()
         var live = 0
         for (i in 0 until stored.length()) {
@@ -64,12 +80,30 @@ object AdhanAlarm {
         return live
     }
 
+    fun diagnostics(context: Context): Map<String, Any> {
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            manager.canScheduleExactAlarms()
+        return mapOf(
+            "pending" to pending(context),
+            "exactAllowed" to exactAllowed,
+            "exactArmed" to preferences.getInt(KEY_EXACT_ARMED, 0),
+            "fallbackArmed" to preferences.getInt(KEY_FALLBACK_ARMED, 0),
+            "scheduledAt" to preferences.getLong(KEY_LAST_SCHEDULED, 0L),
+        )
+    }
+
     fun schedule(context: Context, items: List<Map<String, Any?>>): Int {
         val manager =
             context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val stored = JSONArray()
         val now = System.currentTimeMillis()
         var armed = 0
+        var exactArmed = 0
+        var fallbackArmed = 0
+        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            manager.canScheduleExactAlarms()
 
         // A rebuilt plan may renumber the prayers; cancel what the previous
         // plan left armed so the phone cannot fire the same adhan twice.
@@ -102,7 +136,7 @@ object AdhanAlarm {
                 }
                 val actualPrayerAlarm = payload.startsWith("prayer:") ||
                     payload.startsWith("prayer-snooze:")
-                arm(
+                val exact = arm(
                     context,
                     manager,
                     at,
@@ -110,6 +144,7 @@ object AdhanAlarm {
                     id,
                     actualPrayerAlarm,
                 )
+                if (exact) exactArmed++ else fallbackArmed++
                 // Persist only alarms the OS actually accepted. Otherwise the
                 // settings screen could report a full schedule even though a
                 // rejected PendingIntent would never reach the receiver.
@@ -129,8 +164,15 @@ object AdhanAlarm {
             .putString(KEY_PLAN, stored.toString())
             .putLong(KEY_CLOCK_WALL, System.currentTimeMillis())
             .putLong(KEY_CLOCK_ELAPSED, SystemClock.elapsedRealtime())
+            .putBoolean(KEY_EXACT_PERMISSION, exactAllowed)
+            .putInt(KEY_EXACT_ARMED, exactArmed)
+            .putInt(KEY_FALLBACK_ARMED, fallbackArmed)
+            .putLong(KEY_LAST_SCHEDULED, System.currentTimeMillis())
             .apply()
-        Log.i(TAG, "armed ${stored.length()} of ${items.size} requested adhan alarms")
+        Log.i(
+            TAG,
+            "schedule accepted=${stored.length()}/${items.size} exact=$exactArmed fallback=$fallbackArmed exactPermission=$exactAllowed"
+        )
         return armed
     }
 
@@ -149,6 +191,10 @@ object AdhanAlarm {
             .remove(KEY_PLAN)
             .remove(KEY_CLOCK_WALL)
             .remove(KEY_CLOCK_ELAPSED)
+            .remove(KEY_EXACT_PERMISSION)
+            .remove(KEY_EXACT_ARMED)
+            .remove(KEY_FALLBACK_ARMED)
+            .remove(KEY_LAST_SCHEDULED)
             .apply()
     }
 
@@ -395,13 +441,13 @@ object AdhanAlarm {
         pending: PendingIntent,
         id: Int,
         actualPrayerAlarm: Boolean,
-    ) {
+    ): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             !manager.canScheduleExactAlarms()
         ) {
-            Log.w(TAG, "exact-alarm access missing; using inexact fallback for id=$id")
+            Log.w(TAG, "exact-alarm access missing; using inexact fallback for id=$id at=$at")
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
-            return
+            return false
         }
 
         try {
@@ -424,9 +470,11 @@ object AdhanAlarm {
                 manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
                 Log.i(TAG, "armed exact follow-up id=$id at=$at")
             }
+            return true
         } catch (error: SecurityException) {
             Log.e(TAG, "exact alarm rejected for id=$id; using inexact fallback", error)
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            return false
         }
     }
 
@@ -462,16 +510,25 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             ?: AdhanNotification.FALLBACK_CHANNEL
         val countdown = intent.getLongExtra("countdown", 0L)
         val payload = intent.getStringExtra("payload") ?: ""
-        AdhanAlarm.markDelivered(context, intent.getIntExtra("id", -1), payload)
+        val id = intent.getIntExtra("id", -1)
         // Only the two complete adhan recordings use the media-playback
-        // service. Short tanbih tones and the phone's system alarm sound remain
-        // on their selected notification channels; quiet/vibrate never plays audio.
+        // service. Quiet/vibrate/tanbih modes remain on their chosen channels.
         val isFullAdhan = channel.contains("s-adhan1") || channel.contains("s-adhan2")
-        if ((payload.startsWith("prayer:") || payload.startsWith("prayer-snooze:")) && isFullAdhan) {
+        val prayerAlarm = payload.startsWith("prayer:") ||
+            payload.startsWith("prayer-snooze:")
+        val delivered = if (prayerAlarm && isFullAdhan) {
             AdhanPlaybackService.start(context, title, body, channel, countdown, payload)
-            return
+        } else {
+            AdhanNotification.post(context, title, body, channel, countdown, payload)
         }
-        AdhanNotification.post(context, title, body, channel, countdown, payload)
+        if (delivered) {
+            // Do not record delivery until the service was accepted or the
+            // notification fallback was posted successfully.
+            AdhanAlarm.markDelivered(context, id, payload)
+            Log.i("AwanAdhanAlarm", "delivered id=$id payload=$payload fullAdhan=$isFullAdhan")
+        } else {
+            Log.e("AwanAdhanAlarm", "delivery failed id=$id payload=$payload")
+        }
     }
 }
 
@@ -481,6 +538,7 @@ class AdhanBootReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_TIMEZONE_CHANGED -> AdhanAlarm.rearmAfterTimeZoneChange(context)
             Intent.ACTION_TIME_CHANGED -> AdhanAlarm.rearmAfterClockChange(context)
+            Intent.ACTION_DATE_CHANGED -> AdhanAlarm.rearmAfterBoot(context)
             Intent.ACTION_BOOT_COMPLETED,
             "android.intent.action.QUICKBOOT_POWERON",
             "com.htc.intent.action.QUICKBOOT_POWERON" ->
@@ -524,7 +582,7 @@ object AdhanNotification {
         channelId: String,
         countdownTo: Long = 0L,
         payload: String = ""
-    ) {
+    ): Boolean {
         val manager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = ensureChannel(context, manager, channelId)
@@ -631,10 +689,12 @@ object AdhanNotification {
             }
             .build()
 
-        try {
+        return try {
             manager.notify(ID, notification)
+            true
         } catch (error: Exception) {
             Log.w(TAG, "notify failed: $error")
+            false
         }
     }
 

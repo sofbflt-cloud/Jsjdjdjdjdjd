@@ -548,6 +548,7 @@ class MainActivity : AudioServiceActivity() {
                         }
                     }
                     "count" -> result.success(AdhanAlarm.pending(this))
+                    "diagnostics" -> result.success(AdhanAlarm.diagnostics(this))
                     else -> result.notImplemented()
                 }
             }

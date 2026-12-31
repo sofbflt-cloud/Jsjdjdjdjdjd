@@ -42,7 +42,7 @@ class AdhanPlaybackService : Service() {
             soundChannel: String,
             countdownTo: Long,
             payload: String,
-        ) {
+        ): Boolean {
             val intent = Intent(context, AdhanPlaybackService::class.java).apply {
                 action = ACTION_START
                 putExtra("title", title)
@@ -57,9 +57,10 @@ class AdhanPlaybackService : Service() {
                 } else {
                     context.startService(intent)
                 }
+                return true
             } catch (error: Exception) {
                 Log.e(TAG, "Could not start adhan playback service; using notification fallback", error)
-                AdhanNotification.post(context, title, body, soundChannel, countdownTo, payload)
+                return AdhanNotification.post(context, title, body, soundChannel, countdownTo, payload)
             }
         }
     }
