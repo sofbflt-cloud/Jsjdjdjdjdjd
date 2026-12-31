@@ -117,6 +117,26 @@ void main() {
       );
     });
 
+    test('compares remote and installed version codes', () {
+      final UpdateManifest manifest =
+          UpdateManifest.fromJson(validManifest());
+      expect(manifest.isNewerThan(4200), isTrue);
+      expect(manifest.isNewerThan(4201), isFalse);
+      expect(manifest.isNewerThan(4202), isFalse);
+    });
+
+    test('applies optional and minimum-supported update policy', () {
+      final UpdateManifest optional =
+          UpdateManifest.fromJson(validManifest());
+      expect(optional.requiresForcedUpdate(4200), isFalse);
+      expect(optional.requiresForcedUpdate(4199), isTrue);
+
+      final UpdateManifest forced = UpdateManifest.fromJson(
+        validManifest(overrides: <String, dynamic>{'forceUpdate': true}),
+      );
+      expect(forced.requiresForcedUpdate(4200), isTrue);
+    });
+
     test('normalizes SHA-256 and publication time', () {
       final UpdateManifest manifest = UpdateManifest.fromJson(
         validManifest(
