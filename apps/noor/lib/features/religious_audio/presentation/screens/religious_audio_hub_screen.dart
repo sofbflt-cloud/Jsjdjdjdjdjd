@@ -26,6 +26,7 @@ class _ReligiousAudioHubScreenState
   late Future<List<ReligiousAudioTrack>> _catalog;
   QuranAudioHandler? _handler;
   String _query = '';
+  Set<String> _listenedTrackIds = <String>{};
   ReligiousAudioCategory _category = ReligiousAudioCategory.podcast;
   String? _collectionId;
   String _sortMode = 'series';
@@ -34,6 +35,7 @@ class _ReligiousAudioHubScreenState
   void initState() {
     super.initState();
     _catalog = ReligiousAudioCatalog.load();
+    unawaited(_loadListenedState());
     unawaited(_preparePlayer());
   }
 
@@ -48,6 +50,23 @@ class _ReligiousAudioHubScreenState
       setState(() => _handler = handler);
     } catch (error) {
       debugPrint('Religious audio player setup failed: ' + error.toString());
+    }
+  }
+
+  Future<void> _loadListenedState() async {
+    try {
+      final List<ReligiousAudioTrack> tracks = await _catalog;
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final Set<String> listened = tracks
+          .where((ReligiousAudioTrack track) =>
+              preferences.getBool('religious_audio_listened_v1_' + track.id) ??
+              false)
+          .map((ReligiousAudioTrack track) => track.id)
+          .toSet();
+      if (mounted) setState(() => _listenedTrackIds = listened);
+    } catch (_) {
+      // Listening history is optional.
     }
   }
 
@@ -153,9 +172,9 @@ class _ReligiousAudioHubScreenState
         if (ad != bd) return ad ? -1 : 1;
       }
       if (_sortMode == 'listened') {
-        final SharedPreferences? unused = null;
-        // Keep the existing listened-first ordering without requiring a network call.
-        if (unused != null) return 0;
+        final bool aListened = _listenedTrackIds.contains(a.id);
+        final bool bListened = _listenedTrackIds.contains(b.id);
+        if (aListened != bListened) return aListened ? -1 : 1;
       }
       final int series = a.publisher.compareTo(b.publisher);
       if (series != 0) return series;
@@ -197,6 +216,7 @@ class _ReligiousAudioHubScreenState
     setState(() => _catalog = next);
     try {
       await next;
+      await _loadListenedState();
     } catch (_) {
       // Cached items remain available if every feed is offline.
     }
