@@ -128,8 +128,6 @@ class _BootstrapperState extends ConsumerState<_Bootstrapper> {
   }
 
   /// A lightweight launch check, deliberately detached from first-frame work.
-  /// Optional results are cached for six hours; forced updates are rechecked on
-  /// every launch until the user completes the Android installation.
   Future<void> _checkForUpdates() async {
     try {
       // This check runs independently of app bootstrap and never delays the
