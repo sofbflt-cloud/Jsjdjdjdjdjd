@@ -81,7 +81,9 @@ void main() {
       final Set<String> keys = expected
           .map((String domain) =>
               QuranAudioDownloadManager.storageKeyFor(
-                domain, 'collection-1', 'item-1',
+                domain,
+                'collection-1',
+                domain == 'quran' ? '1' : 'item-1',
               ))
           .toSet();
       expect(keys, hasLength(5));
