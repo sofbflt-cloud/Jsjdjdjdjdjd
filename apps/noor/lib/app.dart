@@ -17,6 +17,8 @@ import 'package:awan/features/updates/presentation/providers/updates_providers.d
 import 'package:awan/features/updates/presentation/widgets/update_card.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
+final GlobalKey<NavigatorState> _appNavigatorKey = GlobalKey<NavigatorState>();
+
 /// The root widget (Task 5 of Step 2).
 ///
 /// * `ScreenUtilInit` sits directly above `MaterialApp`, so every screen can
@@ -38,6 +40,7 @@ class AwanApp extends ConsumerWidget {
       minTextAdapt: true,
       splitScreenMode: true,
       builder: (BuildContext context, Widget? child) => MaterialApp(
+        navigatorKey: _appNavigatorKey,
         onGenerateTitle: (BuildContext context) =>
             AppLocalizations.of(context).appName,
         debugShowCheckedModeBanner: false,
@@ -148,7 +151,10 @@ class _BootstrapperState extends ConsumerState<_Bootstrapper> {
 
       if (!result.hasUpdate || result.release == null || !mounted) return;
       final bool forced = result.isForced;
-      await showUpdateDialog(context, forced: forced);
+      final BuildContext? navigatorContext = _appNavigatorKey.currentContext;
+      if (navigatorContext != null) {
+        await showUpdateDialog(navigatorContext, forced: forced);
+      }
     } catch (_) {
       // Update availability is non-critical: offline or malformed metadata
       // must never prevent the normal application from opening.
