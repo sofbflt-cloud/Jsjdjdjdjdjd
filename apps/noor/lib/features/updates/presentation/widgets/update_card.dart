@@ -4,6 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:awan/features/updates/domain/entities/update_entities.dart';
 import 'package:awan/features/updates/presentation/providers/updates_providers.dart';
 
+/// Shows the shared update flow from startup checks and settings.
+Future<void> showUpdateDialog(
+  BuildContext context, {
+  required bool forced,
+}) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: !forced,
+    builder: (_) => const _UpdateDialog(),
+  );
+}
+
 /// In-app update entry point. No browser, external URL, or distribution source
 /// is exposed to the user.
 class UpdateCard extends ConsumerWidget {
@@ -11,11 +23,7 @@ class UpdateCard extends ConsumerWidget {
 
   Future<void> _showUpdate(BuildContext context, WidgetRef ref) async {
     final bool forced = ref.read(updateControllerProvider).check?.isForced ?? false;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: !forced,
-      builder: (_) => const _UpdateDialog(),
-    );
+    await showUpdateDialog(context, forced: forced);
   }
 
   @override
