@@ -211,26 +211,76 @@ class UpdateRepository {
     final File out = File(p.join(dir.path, 'awan-${release.version}.apk'));
     final File partial = File('${out.path}.part');
     if (await out.exists()) await out.delete();
-    if (await partial.exists()) await partial.delete();
 
-    try {
-      await _dio.download(
+    int offset = await partial.exists() ? await partial.length() : 0;
+    if (offset >= release.apkBytes) {
+      if (offset == release.apkBytes) return await partial.rename(out.path);
+      await partial.delete();
+      offset = 0;
+    }
+
+    Future<Response<dynamic>> transfer({required bool append, required int startAt}) {
+      return _dio.download(
         release.apkUrl,
         partial.path,
-        onReceiveProgress: onProgress,
+        onReceiveProgress: (int received, int total) {
+          onProgress?.call(startAt + received, release.apkBytes);
+        },
         cancelToken: cancelToken,
+        deleteOnError: false,
+        fileAccessMode: append ? FileAccessMode.append : FileAccessMode.write,
         options: Options(
           followRedirects: true,
           receiveTimeout: const Duration(minutes: 10),
-          headers: const <String, String>{'Accept': 'application/octet-stream'},
+          headers: <String, String>{
+            'Accept': 'application/octet-stream',
+            if (startAt > 0) 'Range': 'bytes=$startAt-',
+          },
         ),
       );
-      if (!await partial.exists() || await partial.length() == 0) {
+    }
+
+    try {
+      Response<dynamic> response = await transfer(
+        append: offset > 0,
+        startAt: offset,
+      );
+
+      // Some mirrors ignore Range and return the whole file with HTTP 200.
+      // Discard that appended result and perform one clean full download.
+      if (offset > 0) {
+        final String? contentRange = response.headers.value('content-range');
+        if (response.statusCode != 206 ||
+            contentRange == null ||
+            !contentRange.startsWith('bytes $offset-')) {
+          await partial.delete();
+          offset = 0;
+          response = await transfer(append: false, startAt: 0);
+        }
+      }
+
+      if (response.statusCode != 200 && response.statusCode != 206) {
+        if (await partial.exists()) await partial.delete();
+        throw const DownloadValidationException('http_download_failed');
+      }
+
+      if (!await partial.exists()) {
         throw const DownloadValidationException('empty_download');
       }
+
+      final int completedBytes = await partial.length();
+      if (completedBytes != release.apkBytes) {
+        if (completedBytes > release.apkBytes) {
+          await partial.delete();
+        }
+        // A short file is retained so the next attempt can resume with Range.
+        throw const DownloadValidationException('incomplete_download');
+      }
+
       return await partial.rename(out.path);
     } catch (_) {
-      if (await partial.exists()) await partial.delete();
+      // Keep a short partial file for a later Range request. Integrity checks
+      // still run against the complete file before it can be installed.
       rethrow;
     }
   }
