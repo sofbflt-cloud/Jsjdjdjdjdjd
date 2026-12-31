@@ -81,6 +81,16 @@ class ApkInstallerBridge {
 
   /// Verifies package id, a strictly newer build number, and signing-certificate
   /// continuity against the installed package before installation is offered.
+  Future<int?> availableStorageBytes() async {
+    try {
+      return await _channel.invokeMethod<int>('availableStorageBytes');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   Future<void> validateApk(
     String path, {
     required String expectedPackageId,
