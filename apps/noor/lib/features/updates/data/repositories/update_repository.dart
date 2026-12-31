@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart' show Digest, sha256;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -100,13 +101,16 @@ class UpdateRepository {
         isForced: forced,
       );
     } on ReleasesUnavailable catch (error) {
+      debugPrint('UPDATE_CHECK ${error.code}');
       return UpdateCheck(
         status: UpdateStatus.failed,
         currentVersion: currentVersion,
         currentVersionCode: AppConstants.currentVersionCode,
         message: error.code,
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('UPDATE_CHECK manifest processing failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       return UpdateCheck(
         status: UpdateStatus.failed,
         currentVersion: currentVersion,
