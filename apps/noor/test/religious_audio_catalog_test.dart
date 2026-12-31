@@ -27,6 +27,13 @@ void main() {
       expect(restored.primaryCategory, 'seerah');
     });
 
+    test('removes the legacy implicit podcast tag from seerah cache records', () {
+      final ReligiousAudioTrack restored =
+          track(<String>['podcast', 'seerah']);
+      expect(restored.primaryCategory, 'seerah');
+      expect(restored.categories, isNot(contains(ReligiousAudioCategory.podcast)));
+    });
+
     test('restores hadith and stories as their own domains', () {
       expect(track(<String>['hadith']).primaryCategory, 'hadith');
       expect(track(<String>['stories']).primaryCategory, 'stories');

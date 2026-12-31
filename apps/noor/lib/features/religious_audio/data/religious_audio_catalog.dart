@@ -74,6 +74,12 @@ class ReligiousAudioTrack {
         }
       }
     }
+    // Older cache versions added podcast to every item before storing it.
+    // Remove that legacy default whenever a specific category is present.
+    if (categories.any((ReligiousAudioCategory category) =>
+        category != ReligiousAudioCategory.podcast)) {
+      categories.remove(ReligiousAudioCategory.podcast);
+    }
     if (categories.isEmpty) {
       categories.add(ReligiousAudioCategory.podcast);
     }
