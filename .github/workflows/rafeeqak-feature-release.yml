@@ -693,3 +693,82 @@ jobs:
           fi
 
           echo "Update release and manifest published successfully."
+
+  stage-update-apk:
+    name: Stage verified APK for the update distribution pipeline
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/feature/in-app-updater-distribution-repo' && needs.android.result == 'success' }}
+    needs: [android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the successful build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: RAFIQAK-build-candidate
+          path: release
+
+      - name: Verify APK and extract version metadata
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -c SHA256SUMS.txt
+          test -s RAFIQAK-Android.apk
+          cp RAFIQAK-Android.apk app-release.apk
+          test -s app-release.apk
+          APK_BYTES="$(stat -c '%s' app-release.apk)"
+          (( APK_BYTES > 1048576 ))
+
+          VERSION_NAME="$(sed -n 's/^Version: //p' BUILD-INFO.txt | head -n 1)"
+          VERSION_CODE="$(sed -n 's/^Version code \/ build number: //p' BUILD-INFO.txt | head -n 1)"
+          PACKAGE_ID="$(sed -n 's/^Package: //p' BUILD-INFO.txt | head -n 1)"
+          [[ "$PACKAGE_ID" == "com.saip.awan" ]]
+          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]
+          (( VERSION_CODE > 4201 )) || {
+            echo "The staged build must be newer than installed build 4201." >&2
+            exit 1
+          }
+
+          CERTIFICATE="$(sed -n 's/^Signing certificate SHA-256: //p' BUILD-INFO.txt | head -n 1)"
+          [[ "$CERTIFICATE" == "50cb735e3accb79ffdefdb7908b8274d7f94ec9a56cd3d24bf5a08444df4ae54" ]] || {
+            echo "The staged APK does not use the known public installation certificate." >&2
+            exit 1
+          }
+
+          TAG="ota-v${VERSION_NAME}-build-${VERSION_CODE}-run-${GITHUB_RUN_NUMBER}"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "size=$APK_BYTES" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum app-release.apk | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+
+      - name: Publish a temporary public download asset for the distribution pipeline
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: Rafeeqak update package ${{ steps.release.outputs.version_name }} (${{ steps.release.outputs.version_code }})
+          body: |
+            Temporary distribution handoff for the verified Rafeeqak Android package.
+            This package is signed with the existing public installation certificate.
+          files: release/app-release.apk
+          fail_on_unmatched_files: true
+
+      - name: Print the exact handoff URL
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION_NAME: ${{ steps.release.outputs.version_name }}
+          VERSION_CODE: ${{ steps.release.outputs.version_code }}
+          SIZE: ${{ steps.release.outputs.size }}
+          SHA256: ${{ steps.release.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          echo "VERSION_NAME=$VERSION_NAME"
+          echo "VERSION_CODE=$VERSION_CODE"
+          echo "APK_SIZE_BYTES=$SIZE"
+          echo "APK_SHA256=$SHA256"
+          echo "APK_URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/app-release.apk"
+
