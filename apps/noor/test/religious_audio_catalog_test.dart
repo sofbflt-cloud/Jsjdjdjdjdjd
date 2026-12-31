@@ -39,6 +39,16 @@ void main() {
       expect(track(<String>['stories']).primaryCategory, 'stories');
     });
 
+    test('normalizes ambiguous legacy tags to one canonical domain', () {
+      final ReligiousAudioTrack restored =
+          track(<String>['hadith', 'stories', 'podcast']);
+      expect(restored.primaryCategory, 'hadith');
+      expect(
+        restored.categories,
+        <ReligiousAudioCategory>{ReligiousAudioCategory.hadith},
+      );
+    });
+
     test('uses podcast only when a cached item has no category metadata', () {
       final ReligiousAudioTrack restored = track(const <String>[]);
       expect(

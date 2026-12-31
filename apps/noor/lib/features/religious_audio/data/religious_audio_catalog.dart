@@ -74,12 +74,22 @@ class ReligiousAudioTrack {
         }
       }
     }
-    // Older cache versions added podcast to every item before storing it.
-    // Remove that legacy default whenever a specific category is present.
-    if (categories.any((ReligiousAudioCategory category) =>
-        category != ReligiousAudioCategory.podcast)) {
-      categories.remove(ReligiousAudioCategory.podcast);
-    }
+    // Keep one canonical domain per item. Older caches may contain multiple
+    // tags; normalizing them prevents duplicate storage keys and ensures
+    // category-level pause/retry/storage controls address the same task.
+    final ReligiousAudioCategory? canonicalCategory =
+        categories.contains(ReligiousAudioCategory.seerah)
+            ? ReligiousAudioCategory.seerah
+            : categories.contains(ReligiousAudioCategory.hadith)
+                ? ReligiousAudioCategory.hadith
+                : categories.contains(ReligiousAudioCategory.stories)
+                    ? ReligiousAudioCategory.stories
+                    : categories.contains(ReligiousAudioCategory.podcast)
+                        ? ReligiousAudioCategory.podcast
+                        : null;
+    categories
+      ..clear()
+      ..add(canonicalCategory ?? ReligiousAudioCategory.podcast);
     if (categories.isEmpty) {
       categories.add(ReligiousAudioCategory.podcast);
     }
@@ -245,10 +255,15 @@ class ReligiousAudioCatalog {
       'قصة', 'قصص', 'الأنبياء', 'الصحابة', 'غزوة', 'حكاية',
       'story', 'stories', 'prophet stories', 'قصص القرآن',
     ];
-    if (hadithTerms.any(value.contains)) result.add(ReligiousAudioCategory.hadith);
-    if (seerahTerms.any(value.contains)) result.add(ReligiousAudioCategory.seerah);
-    if (storyTerms.any(value.contains)) result.add(ReligiousAudioCategory.stories);
-    if (result.isEmpty) result.add(ReligiousAudioCategory.podcast);
+    if (seerahTerms.any(value.contains)) {
+      result.add(ReligiousAudioCategory.seerah);
+    } else if (hadithTerms.any(value.contains)) {
+      result.add(ReligiousAudioCategory.hadith);
+    } else if (storyTerms.any(value.contains)) {
+      result.add(ReligiousAudioCategory.stories);
+    } else {
+      result.add(ReligiousAudioCategory.podcast);
+    }
     return result;
   }
 

@@ -228,7 +228,7 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
     if (task?.status == QuranDownloadStatus.paused) {
       return IconButton(
         tooltip: arabic ? 'استئناف التنزيل' : 'Resume download',
-        onPressed: () => unawaited(manager.enqueueAudioItem(item)),
+        onPressed: () => manager.resumeDownload(key),
         icon: const Icon(Icons.play_circle_outline_rounded),
       );
     }
@@ -577,7 +577,7 @@ class _ReligiousAudioHubScreenState extends ConsumerState<ReligiousAudioHubScree
                                 track.creator != track.publisher) track.creator,
                             if (track.duration != null) _duration(track.duration),
                             if (track.publishedAt != null)
-                              track.publishedAt!.toLocal().toString().split(' ').first,
+                              track.publishedAt.toLocal().toString().split(' ').first,
                           ].join(' · ');
                           final bool hadith =
                               track.categories.contains(ReligiousAudioCategory.hadith);

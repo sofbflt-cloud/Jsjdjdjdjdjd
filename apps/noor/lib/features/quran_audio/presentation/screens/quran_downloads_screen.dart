@@ -256,16 +256,9 @@ class _QuranDownloadsScreenState extends ConsumerState<QuranDownloadsScreen> {
       );
     }
     if (task.status == QuranDownloadStatus.paused) {
-      final int surahId = task.surahId ?? 0;
       return IconButton(
         tooltip: arabic ? 'استئناف تنزيل السورة' : 'Resume surah',
-        onPressed: surahId < 1
-            ? null
-            : () => unawaited(manager.enqueueSurah(
-                  widget.reciter,
-                  surahId,
-                  priorityHigh: true,
-                )),
+        onPressed: () => manager.resumeDownload(task.storageKey),
         icon: const Icon(Icons.play_circle_outline_rounded),
       );
     }

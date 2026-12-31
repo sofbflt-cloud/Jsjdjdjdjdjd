@@ -73,6 +73,26 @@ void main() {
       );
     });
 
+    test('all five audio domains have stable isolated storage keys', () {
+      const Set<String> expected = <String>{
+        'quran', 'podcasts', 'hadith', 'stories', 'seerah',
+      };
+      expect(AudioDownloadItem.supportedDomains, expected);
+      final Set<String> keys = expected
+          .map((String domain) =>
+              QuranAudioDownloadManager.storageKeyFor(
+                domain, 'collection-1', 'item-1',
+              ))
+          .toSet();
+      expect(keys, hasLength(5));
+      expect(
+        () => QuranAudioDownloadManager.storageKeyFor(
+          'unknown', 'collection-1', 'item-1',
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('normalized religious audio item round-trips its metadata', () {
       final AudioDownloadItem item = AudioDownloadItem(
         domain: 'seerah',

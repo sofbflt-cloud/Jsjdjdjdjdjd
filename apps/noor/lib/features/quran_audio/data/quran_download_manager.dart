@@ -159,6 +159,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
   final Set<String> _running = <String>{};
   final Set<String> _enqueuing = <String>{};
   final Set<String> _userPausedKeys = <String>{};
+  final Set<String> _retryWhenStopped = <String>{};
   Map<String, Map<String, dynamic>> _manifest =
       <String, Map<String, dynamic>>{};
 
@@ -691,6 +692,15 @@ class QuranAudioDownloadManager extends ChangeNotifier {
         _running.remove(key);
         task.cancelToken = null;
         if (identical(_tasks[key], task) &&
+            _retryWhenStopped.remove(key)) {
+          _userPausedKeys.remove(key);
+          task
+            ..retryCount = 0
+            ..error = null
+            ..status = QuranDownloadStatus.queued;
+          if (!_queue.contains(key)) _queue.insert(0, key);
+          unawaited(_persistTask(task));
+        } else if (identical(_tasks[key], task) &&
             !_paused &&
             !_userPausedKeys.contains(key) &&
             task.status == QuranDownloadStatus.paused &&
@@ -1076,6 +1086,28 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     return 'تعذر تنزيل الملف: ' + message;
   }
 
+  /// Resumes one paused transfer without affecting other reciters/categories.
+  /// If its cancelled worker is still releasing the per-item lock, the
+  /// completion callback re-queues it after that lock is released.
+  void resumeDownload(String key) {
+    final QuranDownloadTask? task = _tasks[key];
+    if (task == null || task.status != QuranDownloadStatus.paused) return;
+    if (_paused || _storageBlocked) return;
+
+    _userPausedKeys.remove(key);
+    if (_running.contains(key)) {
+      notifyListeners();
+      return;
+    }
+    task
+      ..error = null
+      ..status = QuranDownloadStatus.queued;
+    if (!_queue.contains(key)) _queue.insert(0, key);
+    unawaited(_persistTask(task));
+    notifyListeners();
+    _pump();
+  }
+
   /// Pauses one transfer without pausing unrelated categories or readers.
   /// The per-key lock prevents the active worker from silently re-queueing it.
   void pauseDownload(String key) {
@@ -1189,8 +1221,13 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     _userPausedKeys.remove(key);
     task
       ..retryCount = 0
-      ..error = null
-      ..status = QuranDownloadStatus.queued;
+      ..error = null;
+    if (_running.contains(key)) {
+      _retryWhenStopped.add(key);
+      notifyListeners();
+      return;
+    }
+    task.status = QuranDownloadStatus.queued;
     if (!_queue.contains(key)) _queue.insert(0, key);
     unawaited(_persistTask(task));
     notifyListeners();
@@ -1212,10 +1249,16 @@ class QuranAudioDownloadManager extends ChangeNotifier {
         _userPausedKeys.remove(task.storageKey);
         task
           ..retryCount = 0
-          ..error = null
-          ..status = QuranDownloadStatus.queued;
-        if (!_queue.contains(task.storageKey)) _queue.add(task.storageKey);
-        unawaited(_persistTask(task));
+          ..error = null;
+        if (_running.contains(task.storageKey)) {
+          _retryWhenStopped.add(task.storageKey);
+        } else {
+          task.status = QuranDownloadStatus.queued;
+          if (!_queue.contains(task.storageKey)) {
+            _queue.add(task.storageKey);
+          }
+          unawaited(_persistTask(task));
+        }
       }
     }
     notifyListeners();
@@ -1233,6 +1276,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     final QuranDownloadTask? task = _tasks.remove(key);
     _userPausedKeys.remove(key);
     task?.cancelToken?.cancel('Deleted by user');
+    _retryWhenStopped.remove(key);
     _queue.remove(key);
     await _clearPartial(key);
     await _saveManifest();
@@ -1334,7 +1378,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     for (final int id in ids) {
       final String key = storageKey(reciter.id, id);
       final Map<String, dynamic>? saved = _manifest[key];
-      if (saved != null && saved['localPath'] != null) {
+      if (_hasCompletedFileSync(saved)) {
         completedUnits += 1;
         continue;
       }
@@ -1354,7 +1398,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     return _manifest.values.where((Map<String, dynamic> entry) =>
         (entry['domain'] ?? 'quran') == domain &&
         entry['collectionId'] == collectionId &&
-        entry['localPath'] != null).length;
+        _hasCompletedFileSync(entry)).length;
   }
 
   int queuedCountForCollection(String domain, String collectionId) =>
@@ -1377,7 +1421,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
       final Map<String, dynamic> value = entry.value;
       if ((value['domain'] ?? 'quran') == domain &&
           value['collectionId'] == collectionId &&
-          value['localPath'] != null) {
+          _hasCompletedFileSync(value)) {
         progress[value['itemId'].toString()] = 1;
       }
     }
@@ -1408,7 +1452,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
     return _manifest.entries
         .where((MapEntry<String, Map<String, dynamic>> entry) {
           final Map<String, dynamic> value = entry.value;
-          return value['localPath'] != null &&
+          return _hasCompletedFileSync(value) &&
               (domain == null || value['domain'] == domain) &&
               (collectionId == null || value['collectionId'] == collectionId);
         })
@@ -1424,7 +1468,7 @@ class QuranAudioDownloadManager extends ChangeNotifier {
         .where((MapEntry<String, Map<String, dynamic>> entry) =>
             (entry.value['reciterId'] == reciterId ||
                 entry.value['collectionId'] == reciterId) &&
-            entry.value['localPath'] != null)
+            _hasCompletedFileSync(entry.value))
         .map((MapEntry<String, Map<String, dynamic>> entry) =>
             <String, dynamic>{'key': entry.key, ...entry.value})
         .toList(growable: false);
