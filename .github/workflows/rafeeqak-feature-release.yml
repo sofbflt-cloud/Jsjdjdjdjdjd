@@ -489,7 +489,7 @@ jobs:
 
   publish-release:
     name: Publish verified update to the distribution channel
-    if: ${{ always() && github.event_name == 'push' && (github.ref == 'refs/heads/feature/in-app-updater-distribution-repo' || github.ref == 'refs/heads/fix/warsh-native-reader-prayer-times') && needs.android.result == 'success' && (needs.android-emulator.result == 'success' || needs.android-emulator.result == 'skipped') }}
+    if: ${{ always() && github.event_name == 'push' && (github.ref == 'refs/heads/feature/in-app-updater-distribution-repo' || github.ref == 'refs/heads/fix/warsh-native-reader-prayer-times' || github.ref == 'refs/heads/main') && needs.android.result == 'success' && (needs.android-emulator.result == 'success' || needs.android-emulator.result == 'skipped') }}
     needs: [android, android-emulator]
     runs-on: ubuntu-latest
     permissions:
@@ -621,6 +621,7 @@ jobs:
           version_name = os.environ["VERSION_NAME"]
           version_code = int(os.environ["VERSION_CODE"])
           package_id = os.environ["PACKAGE_ID"]
+          tag = f"v{version_name}"
           policy = json.loads(Path("apps/noor/update_policy.json").read_text(encoding="utf-8"))
           min_supported_version_code = int(policy["minSupportedVersionCode"])
           force_update = policy["forceUpdate"]
