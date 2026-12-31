@@ -143,7 +143,7 @@ class _BootstrapperState extends ConsumerState<_Bootstrapper> {
         return;
       }
 
-      final BuildContext? navigatorContext = _appNavigatorKey.currentContext;
+      final BuildContext? navigatorContext = _appNavigatorKey.currentState?.overlay?.context;
       if (navigatorContext != null) {
         await showUpdateDialog(
           navigatorContext,
