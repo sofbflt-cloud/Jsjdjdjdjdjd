@@ -9,6 +9,7 @@ import 'package:awan/core/l10n/l10n.dart';
 import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/core/settings/app_settings.dart';
 import 'package:awan/core/utils/clock_shift.dart';
+import 'package:awan/core/utils/prayer_time_zone.dart';
 import 'package:awan/features/prayer_engine/domain/entities/prayer_entities.dart';
 import 'package:awan/features/prayer_engine/presentation/screens/prayer_commitment_screen.dart';
 import 'package:awan/features/prayer_engine/presentation/services/prayer_confirmation_store.dart';
@@ -159,7 +160,7 @@ class _AppShellState extends ConsumerState<AppShell>
       if (!settings.prayerFocusEnabled) return;
       final day = ref.read(dayPrayerTimesProvider(ref.read(todayProvider))).valueOrNull;
       if (day == null) return;
-      final DateTime now = DateTime.now();
+      final DateTime now = PrayerTimeZone.now(settings.timeZoneId);
       final int shift = resolveDstMinutes(settings.dstMode);
       ({PrayerName prayer, DateTime at})? candidate;
       for (final PrayerName prayer in PrayerName.obligatory) {

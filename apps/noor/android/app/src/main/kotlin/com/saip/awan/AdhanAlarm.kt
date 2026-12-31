@@ -60,18 +60,22 @@ object AdhanAlarm {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             manager.canScheduleExactAlarms()
+        val hasExactPermissionSnapshot = preferences.contains(KEY_EXACT_PERMISSION)
         val exactWasAllowed = preferences.getBoolean(KEY_EXACT_PERMISSION, false)
-        val exactWasArmed = preferences.getInt(KEY_EXACT_ARMED, 0) > 0
+        val stored = readPlan(context)
 
-        // Android revokes every exact alarm when the user revokes special access.
-        // The JSON plan alone is therefore not proof that the OS still owns it.
-        // Return zero to force the foreground maintenance pass to rebuild it.
-        if (exactWasAllowed && exactWasArmed && !exactAllowed) {
-            Log.w(TAG, "stored exact-alarm plan invalid: access was revoked")
+        // Permission changes invalidate AlarmManager's old exact registrations
+        // in either direction. Older releases did not persist this snapshot.
+        if (stored.length() > 0 &&
+            (!hasExactPermissionSnapshot || exactWasAllowed != exactAllowed)
+        ) {
+            Log.w(
+                TAG,
+                "stored alarm plan invalid: exact permission changed from " +
+                    "$exactWasAllowed to $exactAllowed",
+            )
             return 0
         }
-
-        val stored = readPlan(context)
         val now = System.currentTimeMillis()
         var live = 0
         for (i in 0 until stored.length()) {
@@ -516,18 +520,25 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
         val isFullAdhan = channel.contains("s-adhan1") || channel.contains("s-adhan2")
         val prayerAlarm = payload.startsWith("prayer:") ||
             payload.startsWith("prayer-snooze:")
-        val delivered = if (prayerAlarm && isFullAdhan) {
-            AdhanPlaybackService.start(context, title, body, channel, countdown, payload)
-        } else {
-            AdhanNotification.post(context, title, body, channel, countdown, payload)
+        if (prayerAlarm && isFullAdhan) {
+            // The service writes the delivery marker only after MediaPlayer starts
+            // or its notification fallback is posted successfully.
+            val accepted = AdhanPlaybackService.start(
+                context, title, body, channel, countdown, payload, id,
+            )
+            if (!accepted) {
+                Log.e("AwanAdhanAlarm", "service and fallback rejected id=$id payload=$payload")
+            }
+            return
         }
+
+        val delivered =
+            AdhanNotification.post(context, title, body, channel, countdown, payload)
         if (delivered) {
-            // Do not record delivery until the service was accepted or the
-            // notification fallback was posted successfully.
             AdhanAlarm.markDelivered(context, id, payload)
-            Log.i("AwanAdhanAlarm", "delivered id=$id payload=$payload fullAdhan=$isFullAdhan")
+            Log.i("AwanAdhanAlarm", "notification delivered id=$id payload=$payload")
         } else {
-            Log.e("AwanAdhanAlarm", "delivery failed id=$id payload=$payload")
+            Log.e("AwanAdhanAlarm", "notification delivery failed id=$id payload=$payload")
         }
     }
 }

@@ -124,6 +124,69 @@ void main() {
       expect(items.single.primaryCategory, 'seerah');
     });
 
+    test('parses Spreaker REST JSON wrapper and millisecond durations', () {
+      const String spreakerJson = '''
+        {
+          "response": {
+            "show": {"show_id": 5787010, "title": "قصص القرآن"},
+            "items": [{
+              "episode_id": 99,
+              "title": "قصة نوح عليه السلام",
+              "description": "قصة نبي الله نوح",
+              "duration": 754000,
+              "published_at": "2026-01-03 09:00:00",
+              "playback_url": "https://api.spreaker.com/v2/episodes/99/play.mp3",
+              "visibility": "PUBLIC",
+              "encoding_status": "READY",
+              "type": "RECORDED"
+            }]
+          }
+        }
+      ''';
+      final List<ReligiousAudioTrack> items =
+          ReligiousAudioCatalog.parseFeedPayload(
+        spreakerJson,
+        const ReligiousAudioFeedSource(
+          id: 'spreaker-rest',
+          url: 'https://api.spreaker.com/v2/shows/5787010/episodes?limit=100',
+          category: ReligiousAudioCategory.stories,
+          format: ReligiousAudioFeedFormat.restJson,
+        ),
+      );
+      expect(items, hasLength(1));
+      expect(items.single.id, '99');
+      expect(items.single.publisher, 'قصص القرآن');
+      expect(items.single.duration, const Duration(milliseconds: 754000));
+      expect(items.single.audioUrl,
+          'https://api.spreaker.com/v2/episodes/99/play.mp3');
+    });
+
+    test('filters private, pending and live Spreaker episodes', () {
+      const String spreakerJson = '''
+        {
+          "response": {
+            "items": [
+              {"title": "Private", "playback_url": "https://cdn.example.org/private.mp3", "visibility": "PRIVATE"},
+              {"title": "Pending", "playback_url": "https://cdn.example.org/pending.mp3", "encoding_status": "PROCESSING"},
+              {"title": "Live", "playback_url": "https://cdn.example.org/live.mp3", "type": "LIVE"}
+            ]
+          }
+        }
+      ''';
+      expect(
+        ReligiousAudioCatalog.parseFeedPayload(
+          spreakerJson,
+          const ReligiousAudioFeedSource(
+            id: 'spreaker-rest',
+            url: 'https://api.spreaker.com/v2/shows/5787010/episodes?limit=100',
+            category: ReligiousAudioCategory.stories,
+            format: ReligiousAudioFeedFormat.restJson,
+          ),
+        ),
+        isEmpty,
+      );
+    });
+
     test('parses JSON Feed attachments and API-style REST episode objects', () {
       const String jsonFeed = '''
         {

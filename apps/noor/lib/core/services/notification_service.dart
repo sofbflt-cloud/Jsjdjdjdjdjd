@@ -1079,6 +1079,41 @@ id: NotificationIds.lockScreenCard
         .length;
   }
 
+  /// Reads the native AlarmManager plan instead of trusting a stale Dart-side
+  /// approximation of the number of registered alarms.
+  Future<Map<String, Object?>> readAdhanScheduleDiagnostics() async {
+    if (!Platform.isAndroid) {
+      return <String, Object?>{
+        'pending': await pendingCount(),
+        'exactAllowed': true,
+        'exactArmed': 0,
+        'fallbackArmed': 0,
+        'scheduledAt': 0,
+      };
+    }
+    try {
+      final Map<String, Object?>? diagnostics =
+          await _adhanAlarms.invokeMapMethod<String, Object?>('diagnostics');
+      return <String, Object?>{
+        'pending': (diagnostics?['pending'] as num?)?.toInt() ?? 0,
+        'exactAllowed': diagnostics?['exactAllowed'] == true,
+        'exactArmed': (diagnostics?['exactArmed'] as num?)?.toInt() ?? 0,
+        'fallbackArmed': (diagnostics?['fallbackArmed'] as num?)?.toInt() ?? 0,
+        'scheduledAt': (diagnostics?['scheduledAt'] as num?)?.toInt() ?? 0,
+      };
+    } catch (error) {
+      _lastError = 'adhan_schedule_diagnostics:$error';
+      return <String, Object?>{
+        'pending': 0,
+        'exactAllowed': false,
+        'exactArmed': 0,
+        'fallbackArmed': 0,
+        'scheduledAt': 0,
+        'error': error.toString(),
+      };
+    }
+  }
+
   /// The plugin's cache load can fail on the platform side (it is a known
   /// release-build fragility in flutter_local_notifications + Gson). Reporting
   /// adhan state is not worth crashing a settings screen over, so a failure

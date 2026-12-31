@@ -306,6 +306,94 @@ class AdhanAlertsScreen extends ConsumerWidget {
               );
             },
           ),
+          FutureBuilder<Map<String, Object?>>(
+            future: ref
+                .read(notificationServiceProvider)
+                .readAdhanScheduleDiagnostics(),
+            builder: (BuildContext context,
+                AsyncSnapshot<Map<String, Object?>> snapshot) {
+              final Map<String, Object?>? data = snapshot.data;
+              final bool exactAllowed = data?['exactAllowed'] == true;
+              final int pending = (data?['pending'] as num?)?.toInt() ?? 0;
+              final int exactArmed =
+                  (data?['exactArmed'] as num?)?.toInt() ?? 0;
+              final int fallbackArmed =
+                  (data?['fallbackArmed'] as num?)?.toInt() ?? 0;
+              final Color statusColor = exactAllowed
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.error;
+              return Card(
+                child: Padding(
+                  padding: EdgeInsets.all(14.w),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Icon(Icons.schedule_rounded, color: statusColor),
+                          SizedBox(width: 8.w),
+                          Expanded(
+                            child: Text(
+                              settings.isArabic
+                                  ? 'حالة جدولة الأذان في النظام'
+                                  : 'System adhan schedule status',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                        ],
+                      ),
+                      SizedBox(height: 8.h),
+                      Text(
+                        snapshot.hasError || data == null
+                            ? (settings.isArabic
+                                ? 'تعذّر قراءة حالة المنبّهات من Android.'
+                                : 'Could not read the Android alarm schedule.')
+                            : (settings.isArabic
+                                ? (exactAllowed
+                                    ? 'إذن المنبّهات الدقيقة مفعّل.'
+                                    : 'إذن المنبّهات الدقيقة غير مفعّل؛ قد تتأخر التنبيهات.')
+                                : (exactAllowed
+                                    ? 'Exact-alarm access is enabled.'
+                                    : 'Exact-alarm access is disabled; delivery may be delayed.')),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: statusColor,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      if (data != null) ...<Widget>[
+                        SizedBox(height: 5.h),
+                        Text(
+                          settings.isArabic
+                              ? 'المواعيد المعلّقة: $pending · الدقيقة: $exactArmed · الاحتياطية: $fallbackArmed'
+                              : 'Pending: $pending · Exact: $exactArmed · Fallback: $fallbackArmed',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if (fallbackArmed > 0)
+                          Padding(
+                            padding: EdgeInsets.only(top: 5.h),
+                            child: Text(
+                              settings.isArabic
+                                  ? 'بعض المواعيد تعمل بجدولة احتياطية غير دقيقة. فعّل الإذن ثم أعد الجدولة.'
+                                  : 'Some alarms use an inexact fallback. Grant exact-alarm access and re-arm the schedule.',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
           SizedBox(height: 10.h),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

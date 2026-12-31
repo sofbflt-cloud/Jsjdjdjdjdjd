@@ -172,6 +172,13 @@ class ReligiousAudioCatalog {
       url: 'https://anchor.fm/s/11aff21a0/podcast/rss',
       category: ReligiousAudioCategory.podcast,
     ),
+    // Spreaker public REST API (JSON) mirrors the RSS show catalogue.
+    ReligiousAudioFeedSource(
+      id: 'quran-stories-spreaker-api',
+      url: 'https://api.spreaker.com/v2/shows/5787010/episodes?limit=100',
+      category: ReligiousAudioCategory.stories,
+      format: ReligiousAudioFeedFormat.restJson,
+    ),
     ReligiousAudioFeedSource(
       id: 'quran-stories-spreaker',
       url: 'https://www.spreaker.com/show/5787010/episodes/feed',
@@ -403,8 +410,9 @@ class ReligiousAudioCatalog {
         document.findAllElements('entry').toList(growable: false);
     final List<XmlElement> entries =
         rssItems.isNotEmpty ? rssItems : atomEntries;
-    final XmlElement? channel =
-        document.findAllElements('channel').firstOrNull;
+    final List<XmlElement> channels =
+        document.findAllElements('channel').toList(growable: false);
+    final XmlElement? channel = channels.isEmpty ? null : channels.first;
     final String publisher = _firstNonEmpty(<String>[
       if (channel != null) _childText(channel, 'title'),
       _childText(root, 'title'),
@@ -468,14 +476,22 @@ class ReligiousAudioCatalog {
     ReligiousAudioFeedSource source,
   ) {
     final dynamic decoded = jsonDecode(body);
-    final Map<String, dynamic> root = decoded is Map
+    final Map<String, dynamic> outer = decoded is Map
         ? Map<String, dynamic>.from(decoded)
         : <String, dynamic>{'items': decoded};
+    final dynamic response = outer['response'];
+    final bool spreakerApi = response is Map;
+    final Map<String, dynamic> root = spreakerApi
+        ? Map<String, dynamic>.from(response as Map)
+        : outer;
     final dynamic rawItems =
         root['items'] ?? root['episodes'] ?? root['results'] ?? root['data'];
     if (rawItems is! List) return <ReligiousAudioTrack>[];
 
+    final dynamic rawShow = root['show'];
     final String publisher = _firstNonEmpty(<String>[
+      if (rawShow is Map)
+        (rawShow['title'] ?? rawShow['name'] ?? '').toString(),
       (root['title'] ?? root['name'] ?? root['show'] ?? '').toString(),
       Uri.parse(source.url).host,
     ]);
@@ -488,6 +504,15 @@ class ReligiousAudioCatalog {
       final Map<String, dynamic> item = Map<String, dynamic>.from(raw);
       final String title =
           (item['title'] ?? item['name'] ?? '').toString().trim();
+      final String visibility =
+          (item['visibility'] ?? 'PUBLIC').toString().toUpperCase();
+      final String encodingStatus =
+          (item['encoding_status'] ?? 'READY').toString().toUpperCase();
+      if (visibility != 'PUBLIC' ||
+          encodingStatus != 'READY' ||
+          item['type']?.toString().toUpperCase() == 'LIVE') {
+        continue;
+      }
       final String audioUrl = _jsonAudioUrl(item);
       if (title.isEmpty || !_isSecureAudioUrl(audioUrl)) continue;
 
@@ -498,7 +523,8 @@ class ReligiousAudioCatalog {
       ]);
       final String creator = _firstNonEmpty(<String>[
         (item['author'] is Map
-                ? (item['author'] as Map)['name']
+                ? ((item['author'] as Map)['name'] ??
+                    (item['author'] as Map)['fullname'])
                 : item['author'])
             ?.toString() ??
             '',
@@ -514,16 +540,19 @@ class ReligiousAudioCatalog {
       final String identity = sha256.convert(utf8.encode(audioUrl)).toString();
 
       tracks.add(ReligiousAudioTrack(
-        id: (item['id'] ?? identity).toString(),
+        id: (item['id'] ?? item['episode_id'] ?? identity).toString(),
         collectionId: collectionId,
         title: title,
         publisher: publisher,
         creator: creator,
         description: _plainText(description),
         audioUrl: audioUrl,
-        sourceUrl: source.url,
-        publishedAt: _parseDate(rawDate),
-        duration: _jsonDuration(item),
+        sourceUrl: (item['site_url'] ?? item['episode_link'] ?? source.url).toString(),
+        publishedAt: spreakerApi ? _parseSpreakerDate(rawDate) : _parseDate(rawDate),
+        duration: _jsonDuration(
+          item,
+          durationInMilliseconds: spreakerApi || item.containsKey('playback_url'),
+        ),
         episodeNumber: (item['episodeNumber'] ??
                 item['episode_number'] ??
                 item['number']) is num
@@ -542,6 +571,8 @@ class ReligiousAudioCatalog {
 
   static String _jsonAudioUrl(Map<String, dynamic> item) {
     for (final String key in <String>[
+      'playback_url',
+      'media_url',
       'audioUrl',
       'audio_url',
       'enclosure_url',
@@ -577,9 +608,13 @@ class ReligiousAudioCatalog {
     return '';
   }
 
-  static Duration? _jsonDuration(Map<String, dynamic> item) {
-    final dynamic milliseconds =
-        item['durationMs'] ?? item['duration_ms'];
+  static Duration? _jsonDuration(
+    Map<String, dynamic> item, {
+    bool durationInMilliseconds = false,
+  }) {
+    final dynamic milliseconds = item['durationMs'] ??
+        item['duration_ms'] ??
+        (durationInMilliseconds ? item['duration'] : null);
     if (milliseconds is num && milliseconds > 0) {
       return Duration(milliseconds: milliseconds.toInt());
     }
@@ -726,6 +761,19 @@ class ReligiousAudioCatalog {
       if (value.trim().isNotEmpty) return value.trim();
     }
     return '';
+  }
+
+  static DateTime? _parseSpreakerDate(String value) {
+    if (value.trim().isEmpty) return null;
+    try {
+      // Spreaker documents its API timestamps as UTC without a trailing Z.
+      final String normalized = value.replaceFirst(' ', 'T');
+      return DateTime.parse(
+        normalized.endsWith('Z') ? normalized : normalized + 'Z',
+      ).toLocal();
+    } catch (_) {
+      return _parseDate(value);
+    }
   }
 
   static DateTime? _parseDate(String value) {

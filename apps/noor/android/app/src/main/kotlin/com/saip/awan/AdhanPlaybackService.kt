@@ -42,6 +42,7 @@ class AdhanPlaybackService : Service() {
             soundChannel: String,
             countdownTo: Long,
             payload: String,
+            id: Int,
         ): Boolean {
             val intent = Intent(context, AdhanPlaybackService::class.java).apply {
                 action = ACTION_START
@@ -50,6 +51,7 @@ class AdhanPlaybackService : Service() {
                 putExtra("soundChannel", soundChannel)
                 putExtra("countdown", countdownTo)
                 putExtra("payload", payload)
+                putExtra("id", id)
             }
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -60,7 +62,11 @@ class AdhanPlaybackService : Service() {
                 return true
             } catch (error: Exception) {
                 Log.e(TAG, "Could not start adhan playback service; using notification fallback", error)
-                return AdhanNotification.post(context, title, body, soundChannel, countdownTo, payload)
+                val posted = AdhanNotification.post(
+                    context, title, body, soundChannel, countdownTo, payload,
+                )
+                if (posted) AdhanAlarm.markDelivered(context, id, payload)
+                return posted
             }
         }
     }
@@ -139,7 +145,8 @@ class AdhanPlaybackService : Service() {
                 val channel = intent.getStringExtra("soundChannel") ?: ""
                 val countdown = intent.getLongExtra("countdown", 0L)
                 val payload = intent.getStringExtra("payload") ?: ""
-                startPlayback(title, body, channel, countdown, payload)
+                val id = intent.getIntExtra("id", -1)
+                startPlayback(title, body, channel, countdown, payload, id)
                 START_REDELIVER_INTENT
             }
             else -> {
@@ -155,6 +162,7 @@ class AdhanPlaybackService : Service() {
         soundChannel: String,
         countdownTo: Long,
         payload: String,
+        id: Int,
     ) {
         releasePlayerAndFocus()
         releaseWakeLock()
@@ -220,11 +228,13 @@ class AdhanPlaybackService : Service() {
             player.prepare()
             mediaPlayer = player
             player.start()
-            Log.i(TAG, "Started full adhan playback from raw resource $rawId")
+            AdhanAlarm.markDelivered(this, id, payload)
+            Log.i(TAG, "Started full adhan playback from raw resource $rawId for id=$id")
         } catch (error: Exception) {
             Log.e(TAG, "Adhan playback failed; falling back to notification sound", error)
             stopPlayback()
-            AdhanNotification.post(this, title, body, soundChannel, countdownTo, payload)
+            val posted = AdhanNotification.post(this, title, body, soundChannel, countdownTo, payload)
+            if (posted) AdhanAlarm.markDelivered(this, id, payload)
         }
     }
 
