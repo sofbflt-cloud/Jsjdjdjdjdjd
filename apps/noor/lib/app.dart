@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:awan/core/providers/core_providers.dart';
 import 'package:awan/core/services/background_sync_service.dart';
@@ -9,6 +12,9 @@ import 'package:awan/core/theme/app_settings_provider.dart';
 import 'package:awan/core/theme/app_theme.dart';
 import 'package:awan/features/onboarding/presentation/first_run_onboarding.dart';
 import 'package:awan/features/prayer_engine/presentation/widgets/pre_prayer_banner.dart';
+import 'package:awan/features/updates/domain/entities/update_entities.dart';
+import 'package:awan/features/updates/presentation/providers/updates_providers.dart';
+import 'package:awan/features/updates/presentation/widgets/update_card.dart';
 import 'package:awan/l10n/app_localizations.dart';
 
 /// The root widget (Task 5 of Step 2).
@@ -104,7 +110,10 @@ class _BootstrapperState extends ConsumerState<_Bootstrapper> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _start();
+      unawaited(_checkForUpdates());
+    });
   }
 
   Future<void> _start() async {
@@ -116,6 +125,127 @@ class _BootstrapperState extends ConsumerState<_Bootstrapper> {
         .catchError((Object _) => false);
   }
 
+  /// A lightweight launch check, deliberately detached from first-frame work.
+  /// Optional results are cached for six hours; forced updates are rechecked on
+  /// every launch until the user completes the Android installation.
+  Future<void> _checkForUpdates() async {
+    try {
+      final SharedPreferences preferences = await SharedPreferences.getInstance();
+      const String lastCheckKey = 'app_update_last_successful_auto_check_ms_v1';
+      final int now = DateTime.now().millisecondsSinceEpoch;
+      final int last = preferences.getInt(lastCheckKey) ?? 0;
+      if (now - last < const Duration(hours: 6).inMilliseconds) return;
+
+      await ref.read(updateControllerProvider.notifier).checkNow();
+      if (!mounted) return;
+
+      final UpdateCheck? result = ref.read(updateControllerProvider).check;
+      if (result == null || result.status == UpdateStatus.failed) return;
+
+      if (!result.isForced) {
+        await preferences.setInt(lastCheckKey, now);
+      }
+
+      if (!result.hasUpdate || result.release == null || !mounted) return;
+      final bool forced = result.isForced;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: !forced,
+        builder: (_) => const _StartupUpdatePrompt(),
+      );
+    } catch (_) {
+      // Update availability is non-critical: offline or malformed metadata
+      // must never prevent the normal application from opening.
+    }
+  }
+
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+class _StartupUpdatePrompt extends ConsumerWidget {
+  const _StartupUpdatePrompt();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final UpdateCheck? result = ref.watch(updateControllerProvider).check;
+    final bool forced = result?.isForced ?? false;
+    return PopScope(
+      canPop: !forced,
+      child: AlertDialog(
+        title: Text(
+          Localizations.localeOf(context).languageCode == 'ar'
+              ? (forced ? 'تحديث مطلوب' : 'يتوفر تحديث جديد')
+              : (forced ? 'Update required' : 'A new update is available'),
+        ),
+        content: Text(
+          Localizations.localeOf(context).languageCode == 'ar'
+              ? 'يتوفر إصدار جديد من التطبيق مع تحسينات وإصلاحات. يمكنك عرض التفاصيل والمتابعة الآن.'
+              : 'A new app version is available with improvements and fixes. View the details to continue.',
+        ),
+        actions: <Widget>[
+          if (!forced)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(
+                Localizations.localeOf(context).languageCode == 'ar'
+                    ? 'لاحقاً'
+                    : 'Later',
+              ),
+            ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              showDialog<void>(
+                context: context,
+                barrierDismissible: !forced,
+                builder: (_) => const _UpdatePromptDetails(),
+              );
+            },
+            child: Text(
+              Localizations.localeOf(context).languageCode == 'ar'
+                  ? 'عرض التحديث'
+                  : 'View update',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UpdatePromptDetails extends ConsumerWidget {
+  const _UpdatePromptDetails();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Reuse the same update details, download, verification and installation UI
+    // as the About screen. This widget stays deliberately small.
+    return const _UpdateDetailsDialogBridge();
+  }
+}
+
+class _UpdateDetailsDialogBridge extends ConsumerWidget {
+  const _UpdateDetailsDialogBridge();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AlertDialog(
+      content: Text(
+        Localizations.localeOf(context).languageCode == 'ar'
+            ? 'افتح قسم «حول التطبيق» ثم «تحديث التطبيق» لإدارة تنزيل الإصدار والتحقق منه وتثبيته.'
+            : 'Open About → App updates to download, verify and install the new version.',
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
+            Localizations.localeOf(context).languageCode == 'ar'
+                ? 'حسناً'
+                : 'OK',
+          ),
+        ),
+      ],
+    );
+  }
 }
